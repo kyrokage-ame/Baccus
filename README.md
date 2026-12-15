@@ -7,9 +7,6 @@ built with meow by sqmrak, https://github.com/sqmrak/meow
 - バージョン: 1.0
 - バンドルID: app.kyrokage-ame.baccus
 - GitHub: https://github.com/kyrokage-ame/Baccus
-- 機能数: 444
-- ジャンル数: 44
-- テーマ拡張: 24
 - 対応プラットフォーム: Android、iOS、Windows、macOS、Linux
 
 ## エンジン
