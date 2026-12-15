@@ -1,0 +1,289 @@
+--- a/dom/reporting/ReportingHeader.cpp
++++ b/dom/reporting/ReportingHeader.cpp
+@@ -2,6 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
+  * You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include <algorithm>
+ #include "mozilla/dom/ReportingHeader.h"
+ 
+ #include <limits>
+@@ -880,8 +881,8 @@
+ }
+ 
+ void EndpointsList::RemoveEndpoint(const nsACString& aEndpointName) {
+-  const auto it = std::ranges::find_if(
+-      mData, [&aEndpointName](const ReportingHeader::Endpoint& aEndpoint) {
++  const auto it = std::find_if(
++      std::begin(mData), std::end(mData), [&aEndpointName](const ReportingHeader::Endpoint& aEndpoint) {
+         return aEndpoint.mEndpointName == aEndpointName;
+       });
+   if (it != std::end(mData)) {
+--- a/dom/svg/SVGAnimatedIntegerPair.cpp
++++ b/dom/svg/SVGAnimatedIntegerPair.cpp
+@@ -2,6 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include <algorithm>
+ #include "SVGAnimatedIntegerPair.h"
+ 
+ #include "SVGAttrTearoffTable.h"
+@@ -144,7 +145,7 @@
+ void SVGAnimatedIntegerPair::SetAnimValue(const int32_t aValue[2],
+                                           SVGElement* aSVGElement) {
+   PairValues value(aValue[0], aValue[1]);
+-  if (mIsAnimated && std::ranges::equal(mAnimVal, value)) {
++  if (mIsAnimated && std::equal(std::begin(mAnimVal), std::end(mAnimVal), std::begin(value))) {
+     return;
+   }
+   mAnimVal = value;
+--- a/dom/svg/SVGAnimatedNumberPair.cpp
++++ b/dom/svg/SVGAnimatedNumberPair.cpp
+@@ -2,6 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include <algorithm>
+ #include "SVGAnimatedNumberPair.h"
+ 
+ #include "SVGAttrTearoffTable.h"
+@@ -136,7 +137,7 @@
+ void SVGAnimatedNumberPair::SetBaseValues(float aValue1, float aValue2,
+                                           SVGElement* aSVGElement) {
+   PairValues value(aValue1, aValue2);
+-  if (mIsBaseSet && std::ranges::equal(mBaseVal, value)) {
++  if (mIsBaseSet && std::equal(std::begin(mBaseVal), std::end(mBaseVal), std::begin(value))) {
+     return;
+   }
+ 
+@@ -152,7 +153,7 @@
+ void SVGAnimatedNumberPair::SetAnimValue(const float aValue[2],
+                                          SVGElement* aSVGElement) {
+   PairValues value(aValue[0], aValue[1]);
+-  if (mIsAnimated && std::ranges::equal(mAnimVal, value)) {
++  if (mIsAnimated && std::equal(std::begin(mAnimVal), std::end(mAnimVal), std::begin(value))) {
+     return;
+   }
+   mAnimVal = value;
+--- a/gfx/2d/FilterNodeSoftware.cpp
++++ b/gfx/2d/FilterNodeSoftware.cpp
+@@ -2,6 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include <algorithm>
+ #include "FilterNodeSoftware.h"
+ 
+ #include <cmath>
+@@ -896,8 +897,8 @@
+ void FilterNodeSoftware::Invalidate() {
+   mCachedOutput = nullptr;
+   mCachedRect = IntRect();
+-  std::ranges::for_each(
+-      mInvalidationListeners,
++  std::for_each(
++      std::begin(mInvalidationListeners), std::end(mInvalidationListeners),
+       [&](FilterInvalidationListener* i) { i->FilterInvalidated(this); });
+ }
+ 
+@@ -908,7 +909,7 @@
+       mInvalidationListeners.empty(),
+       "All invalidation listeners should have unsubscribed themselves by now!");
+ 
+-  std::ranges::for_each(mInputFilters, [&](RefPtr<FilterNodeSoftware>& i) {
++  std::for_each(std::begin(mInputFilters), std::end(mInputFilters), [&](RefPtr<FilterNodeSoftware>& i) {
+     if (i) {
+       i->RemoveInvalidationListener(this);
+     }
+--- a/js/src/builtin/intl/NumberFormat.cpp
++++ b/js/src/builtin/intl/NumberFormat.cpp
+@@ -291,14 +291,14 @@
+  */
+ static mozilla::Maybe<uint8_t> IsSanctionedSingleUnitIdentifier(
+     std::string_view unitIdentifier) {
+-  auto comp = [](const auto& a, const auto& b) { return a < b; };
+-  auto proj = [](const auto& unit) { return std::string_view{unit.name}; };
+-
+   const auto* first = std::begin(simpleMeasureUnits);
+   const auto* last = std::end(simpleMeasureUnits);
+ 
+-  const auto* it =
+-      std::ranges::lower_bound(first, last, unitIdentifier, comp, proj);
++  const auto* it = std::lower_bound(
++      first, last, unitIdentifier,
++      [](const auto& unit, std::string_view value) {
++        return std::string_view{unit.name} < value;
++      });
+   if (it == last || (unitIdentifier != it->name)) {
+     return mozilla::Nothing();
+   }
+--- a/dom/smil/SMILInterval.cpp
++++ b/dom/smil/SMILInterval.cpp
+@@ -2,6 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include "mozilla/ReverseIterator.h"
+ #include "SMILInterval.h"
+ 
+ #include <ranges>
+@@ -36,7 +37,7 @@
+ }
+ 
+ void SMILInterval::Unlink(bool aFiltered) {
+-  for (auto& dependentTime : std::views::reverse(mDependentTimes)) {
++  for (auto& dependentTime : mozilla::Reversed(mDependentTimes)) {
+     if (aFiltered) {
+       dependentTime->HandleFilteredInterval();
+     } else {
+--- a/dom/smil/SMILTimedElement.cpp
++++ b/dom/smil/SMILTimedElement.cpp
+@@ -2,6 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include "mozilla/ReverseIterator.h"
+ #include "SMILTimedElement.h"
+ 
+ #include <algorithm>
+@@ -1192,7 +1193,7 @@
+   ResetCurrentInterval();
+ 
+   // Remove old intervals
+-  for (auto& oldInterval : std::views::reverse(mOldIntervals)) {
++  for (auto& oldInterval : mozilla::Reversed(mOldIntervals)) {
+     oldInterval->Unlink();
+   }
+   mOldIntervals.Clear();
+--- a/dom/svg/SVGAnimatedLength.cpp
++++ b/dom/svg/SVGAnimatedLength.cpp
+@@ -680,7 +680,7 @@
+     endValue = aEnd.ConvertUnits(aStart);
+   }
+   aResult.mElement = aEnd.mElement;
+-  aResult.mValue = std::lerp(startValue, endValue, aUnitDistance);
++  aResult.mValue = std::lerp(startValue, endValue, float(aUnitDistance));
+ }
+ 
+ }  // namespace mozilla
+--- a/dom/svg/SVGIntegerPairSMILType.cpp
++++ b/dom/svg/SVGIntegerPairSMILType.cpp
+@@ -80,9 +80,9 @@
+   MOZ_ASSERT(aResult.mType == this, "Unexpected result type");
+ 
+   aResult.mU.mIntPair[0] = NS_lround(std::lerp(
+-      aStartVal.mU.mIntPair[0], aEndVal.mU.mIntPair[0], aUnitDistance));
++      float(aStartVal.mU.mIntPair[0]), float(aEndVal.mU.mIntPair[0]), float(aUnitDistance)));
+   aResult.mU.mIntPair[1] = NS_lround(std::lerp(
+-      aStartVal.mU.mIntPair[1], aEndVal.mU.mIntPair[1], aUnitDistance));
++      float(aStartVal.mU.mIntPair[1]), float(aEndVal.mU.mIntPair[1]), float(aUnitDistance)));
+   return NS_OK;
+ }
+ 
+--- a/dom/svg/SVGLengthListSMILType.cpp
++++ b/dom/svg/SVGLengthListSMILType.cpp
+@@ -266,7 +266,7 @@
+       s = start[i].GetValueInCurrentUnits();
+       e = end[i].GetValueInSpecifiedUnit(unit, start.Element(), start.Axis());
+     }
+-    result[i].SetValueAndUnit(std::lerp(s, e, aUnitDistance), unit);
++    result[i].SetValueAndUnit(std::lerp(s, e, float(aUnitDistance)), unit);
+   }
+ 
+   // In the case that start.Length() != end.Length(), one of the following
+--- a/dom/svg/SVGMotionSMILType.cpp
++++ b/dom/svg/SVGMotionSMILType.cpp
+@@ -389,7 +389,7 @@
+ 
+   // Get the interpolated distance along our path.
+   float resultDist =
+-      std::lerp(startDist, endParams.mDistToPoint, aUnitDistance);
++      std::lerp(startDist, endParams.mDistToPoint, float(aUnitDistance));
+ 
+   // Construct the intermediate result segment, and put it in our outparam.
+   // AppendElement has guaranteed success here, since InitValue() allocates
+--- a/dom/svg/SVGNumberListSMILType.cpp
++++ b/dom/svg/SVGNumberListSMILType.cpp
+@@ -193,7 +193,7 @@
+   }
+   std::transform(start.begin(), start.end(), end.begin(), result.begin(),
+                  [&aUnitDistance](float s, float e) {
+-                   return std::lerp(s, e, aUnitDistance);
++                   return std::lerp(s, e, float(aUnitDistance));
+                  });
+   return NS_OK;
+ }
+--- a/dom/svg/SVGNumberPairSMILType.cpp
++++ b/dom/svg/SVGNumberPairSMILType.cpp
+@@ -83,9 +83,9 @@
+   MOZ_ASSERT(aResult.mType == this, "Unexpected result type");
+ 
+   aResult.mU.mNumberPair[0] = std::lerp(
+-      aStartVal.mU.mNumberPair[0], aEndVal.mU.mNumberPair[0], aUnitDistance);
++      aStartVal.mU.mNumberPair[0], aEndVal.mU.mNumberPair[0], float(aUnitDistance));
+   aResult.mU.mNumberPair[1] = std::lerp(
+-      aStartVal.mU.mNumberPair[1], aEndVal.mU.mNumberPair[1], aUnitDistance);
++      aStartVal.mU.mNumberPair[1], aEndVal.mU.mNumberPair[1], float(aUnitDistance));
+   return NS_OK;
+ }
+ 
+--- a/dom/svg/SVGOrientSMILType.cpp
++++ b/dom/svg/SVGOrientSMILType.cpp
+@@ -124,7 +124,7 @@
+   }
+ 
+   float result = std::lerp(ValueInDegrees(aStartVal), ValueInDegrees(aEndVal),
+-                           aUnitDistance);
++                           float(aUnitDistance));
+ 
+   // we use the unit of the nearest value for the result:
+   if (aUnitDistance > 0.5) {
+--- a/dom/svg/SVGPointListSMILType.cpp
++++ b/dom/svg/SVGPointListSMILType.cpp
+@@ -160,7 +160,7 @@
+ 
+   result.SetInfo(end.Element());  // propagate target element info!
+ 
+   if (start.Length() != end.Length()) {
+     MOZ_ASSERT(start.Length() == 0, "Not an identity value");
+     std::transform(
+@@ -170,8 +170,8 @@
+   }
+   std::transform(start.begin(), start.end(), end.begin(), result.begin(),
+                  [&unitDistance](const gfx::Point& s, const gfx::Point& e) {
+-                   return gfx::Point(std::lerp(s.x, e.x, unitDistance),
+-                                     std::lerp(s.y, e.y, unitDistance));
++                   return gfx::Point(std::lerp(s.x, e.x, float(unitDistance)),
++                                     std::lerp(s.y, e.y, float(unitDistance)));
+                  });
+   return NS_OK;
+ }
+--- a/dom/svg/SVGTransformListSMILType.cpp
++++ b/dom/svg/SVGTransformListSMILType.cpp
+@@ -209,7 +209,7 @@
+     if (startTransform.TransformType() == endTransform.TransformType()) {
+       for (size_t i = 0; i < newParams.size(); ++i) {
+         newParams[i] =
+-            std::lerp(startTransform[i], endTransform[i], aUnitDistance);
++            std::lerp(startTransform[i], endTransform[i], float(aUnitDistance));
+       }
+       transformed = true;
+     }
+--- a/dom/svg/SVGViewBoxSMILType.cpp
++++ b/dom/svg/SVGViewBoxSMILType.cpp
+@@ -118,10 +118,10 @@
+ 
+   SVGViewBox* current = static_cast<SVGViewBox*>(aResult.mU.mPtr);
+ 
+-  float x = std::lerp(start->x, end->x, aUnitDistance);
+-  float y = std::lerp(start->y, end->y, aUnitDistance);
+-  float width = std::lerp(start->width, end->width, aUnitDistance);
+-  float height = std::lerp(start->height, end->height, aUnitDistance);
++  float x = std::lerp(start->x, end->x, float(aUnitDistance));
++  float y = std::lerp(start->y, end->y, float(aUnitDistance));
++  float width = std::lerp(start->width, end->width, float(aUnitDistance));
++  float height = std::lerp(start->height, end->height, float(aUnitDistance));
+ 
+   *current = SVGViewBox(x, y, width, height);
+ 

@@ -2,6 +2,10 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/release/Baccus-v1.0-arm64.ipa}"
+case "$OUT" in
+    /*) ;;
+    *) OUT="$PWD/$OUT" ;;
+esac
 TOOLS="${BACCUS_TOOLS:-$HOME/workspace/tools}"
 GECKO="$ROOT/platform/ios/gecko"
 ENGINE_BIN="${BACCUS_IOS_ENGINE_BIN:-$HOME/workspace/iphone7-browser/engine-src/obj-baccus-ios/dist/bin}"
@@ -30,43 +34,22 @@ if [ -z "$TOR_A" ] || [ ! -f "$TOR_A" ]; then
     echo "tor.a not found; set BACCUS_TOR_A to Tor.framework ios-arm64 tor.a" >&2
     exit 1
 fi
-COPIED=0
-if [ ! -f "$ROOT/platform/ios/tor/tor.a" ]; then
-    cp "$TOR_A" "$ROOT/platform/ios/tor/tor.a"
-    COPIED=1
-fi
 WORK="$(mktemp -d "$ROOT/.ios-gecko-build.XXXXXX")"
-STASH=""
 cleanup() {
-    if [ "$COPIED" = "1" ]; then
-        rm -f "$ROOT/platform/ios/tor/tor.a"
-    fi
     rm -rf "$WORK"
-    if [ -L "$ROOT/build" ]; then
-        rm -f "$ROOT/build"
-    fi
-    if [ -n "$STASH" ] && [ -d "$STASH" ]; then
-        mv "$STASH" "$ROOT/build"
-    fi
 }
 trap cleanup EXIT
-if [ -d "$ROOT/build" ] && [ ! -L "$ROOT/build" ]; then
-    STASH="$WORK/build-stash"
-    mv "$ROOT/build" "$STASH"
-fi
-rm -rf /tmp/baccus-meow-build
-mkdir -p /tmp/baccus-meow-build "$(dirname "$OUT")"
-ln -s /tmp/baccus-meow-build "$ROOT/build"
-"$MEOW" doctor
-"$MEOW" build Baccus-ipa
-rm -f "$ROOT/build"
-if [ -n "$STASH" ] && [ -d "$STASH" ]; then
-    mv "$STASH" "$ROOT/build"
-    STASH=""
-fi
+PROJECT="$WORK/project"
+mkdir -p "$PROJECT/platform" "$(dirname "$OUT")"
+cp "$ROOT/meow.toml" "$PROJECT/meow.toml"
+cp -R "$ROOT/platform/ios" "$PROJECT/platform/ios"
+mkdir -p "$PROJECT/platform/ios/tor"
+cp "$TOR_A" "$PROJECT/platform/ios/tor/tor.a"
+"$MEOW" -C "$PROJECT" doctor
+"$MEOW" -C "$PROJECT" build Baccus-ipa
 
 mkdir -p "$WORK/unpack"
-unzip -q /tmp/baccus-meow-build/Baccus_1.0.ipa -d "$WORK/unpack"
+unzip -q "$PROJECT/build/Baccus_1.0.ipa" -d "$WORK/unpack"
 APP="$WORK/unpack/Payload/Baccus.app"
 test -x "$APP/Baccus"
 mkdir -p "$APP/Frameworks/GeckoView.framework/Frameworks" \

@@ -1,0 +1,60 @@
+--- a/dom/media/platforms/apple/AppleUtils.h
++++ b/dom/media/platforms/apple/AppleUtils.h
+@@ -15,6 +15,13 @@
+ #include "mozilla/Attributes.h"
+ 
+ #if TARGET_OS_IPHONE
++extern "C" {
++extern const CFStringRef kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder;
++extern const CFStringRef kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder;
++extern const CFStringRef kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder;
++extern const CFStringRef kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder;
++extern const CFStringRef kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder;
++}
+ inline bool OSSupportsSVC() {
+   // TODO
+   return false;
+--- a/dom/media/platforms/apple/AppleDecoderModule.cpp
++++ b/dom/media/platforms/apple/AppleDecoderModule.cpp
+@@ -36,7 +36,7 @@
+     case MediaCodec::H264:
+       return kCMVideoCodecType_H264;
+     case MediaCodec::AV1:
+-      return kCMVideoCodecType_AV1;
++      return static_cast<CMVideoCodecType>('av01');
+     case MediaCodec::VP9:
+       return kCMVideoCodecType_VP9;
+     case MediaCodec::HEVC:
+--- a/dom/media/platforms/apple/AppleVTDecoder.cpp
++++ b/dom/media/platforms/apple/AppleVTDecoder.cpp
+@@ -734,7 +734,7 @@
+   } else if (mStreamType == StreamType::HEVC) {
+     streamType = kCMVideoCodecType_HEVC;
+   } else {
+-    streamType = kCMVideoCodecType_AV1;
++    streamType = static_cast<CMVideoCodecType>('av01');
+   }
+ 
+   rv = CMVideoFormatDescriptionCreate(
+--- a/dom/media/platforms/apple/AppleVTEncoder.cpp
++++ b/dom/media/platforms/apple/AppleVTEncoder.cpp
+@@ -97,6 +97,11 @@
+ 
+ bool AppleVTEncoder::SetConstantBitrate(uint32_t aBitsPerSec) {
+   MOZ_ASSERT(mSession);
++#if TARGET_OS_IPHONE && defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && \
++    __IPHONE_OS_VERSION_MAX_ALLOWED < 160000
++  return SetAverageBitrate(aBitsPerSec);
++#else
++
+   if (__builtin_available(macos 13.0, *)) {
+     SessionPropertyManager mgr(mSession);
+     OSStatus rv = mgr.Set(kVTCompressionPropertyKey_ConstantBitRate,
+@@ -107,6 +112,7 @@
+     return rv == noErr;
+   }
+   return false;
++#endif
+ }
+ 
+ bool AppleVTEncoder::SetBitrateAndMode(BitrateMode aBitrateMode,

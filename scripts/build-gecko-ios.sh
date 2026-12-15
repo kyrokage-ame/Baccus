@@ -26,8 +26,8 @@ export RANLIB="$LLVM_BIN/llvm-ranlib"
 export STRIP="$LLVM_BIN/llvm-strip"
 export NM="$LLVM_BIN/llvm-nm"
 export OBJDUMP="$LLVM_BIN/llvm-objdump"
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
-export RUSTFLAGS="${RUSTFLAGS:--C debuginfo=0 -C opt-level=s -C codegen-units=4}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+export RUSTFLAGS="${RUSTFLAGS:--C debuginfo=0}"
 export PATH="$ENGINE_SRC/host-tools/bin:$CARGO_HOME/bin:$LLVM_BIN:$TOOLS/theos/toolchain/linux/iphone/bin:$PATH"
 export MOZCONFIG="$ROOT/build/mozconfig.baccus-ios"
 export MOZ_BUILD_DATE="${MOZ_BUILD_DATE:-20261215000000}"
@@ -50,8 +50,41 @@ done
 mkdir -p "$SDK/usr/include/xpc"
 cp "$ROOT/build/ios-sdk-overlay/usr/include/xpc/xpc.h" "$SDK/usr/include/xpc/xpc.h"
 cp "$ROOT/build/ios-sdk-overlay/usr/include/c++/v1/source_location" "$SDK/usr/include/c++/v1/source_location"
+python3 - "$SRC/Cargo.toml" <<'PY'
+import pathlib
+import re
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+text = re.sub(
+    r"(\[profile\.release\]\nopt-level = )2\n",
+    r"\g<1>1\n",
+    text,
+    count=1,
+)
+for package in ("firefox-on-glean", "style"):
+    header = f"[profile.release.package.{package}]"
+    if header not in text:
+        text = text.replace(
+            "\n# Megazord profiles:",
+            f"\n{header}\nopt-level = 0\ncodegen-units = 16\n\n# Megazord profiles:",
+            1,
+        )
+path.write_text(text)
+PY
 rustup target add aarch64-apple-ios
 cd "$SRC"
 ./mach configure
-./mach build -j2
+attempt=1
+while :; do
+    if ./mach build -j2; then
+        break
+    fi
+    if [ "$attempt" -ge 12 ]; then
+        exit 1
+    fi
+    attempt=$((attempt + 1))
+    sleep 20
+done
 ls -la "$ENGINE_SRC/obj-baccus-ios/dist/bin"
