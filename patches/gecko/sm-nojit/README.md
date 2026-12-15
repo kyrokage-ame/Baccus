@@ -1,6 +1,6 @@
 # sm-nojit
 
-sm-nojit は Baccus 作者が以前に作り、未公開だった独自開発物である。SpiderMonkey の Portable Baseline Interpreter を土台にしたノーJIT高速化層で、JIT が使えない環境（実行可能メモリ確保失敗、W^X、iOS、JIT 未対応 CPU）、`MOZ_JS_NOJIT_TIER=1`、`javascript.options.disable_jit=true` のときに新層へ自動で切り替わる。それ以外は通常の JIT。
+sm-nojit は Baccus作者の私が以前に作り、未公開だった独自開発物である。SpiderMonkey の Portable Baseline Interpreter を土台にしたノーJIT高速化層で、JIT が使えない環境（実行可能メモリ確保失敗、W^X、iOS、JIT 未対応 CPU）、`MOZ_JS_NOJIT_TIER=1`、`javascript.options.disable_jit=true` のときに新層へ自動で切り替わる。それ以外は通常の JIT。
 
 ## 原版と移植版
 
