@@ -1,0 +1,34 @@
+diff --git a/js/xpconnect/src/nsXPConnect.cpp b/js/xpconnect/src/nsXPConnect.cpp
+--- a/js/xpconnect/src/nsXPConnect.cpp
++++ b/js/xpconnect/src/nsXPConnect.cpp
+@@ -97,10 +97,11 @@
+   JS::SetAVXEnabled(mozilla::StaticPrefs::javascript_options_wasm_simd_avx());
+ #endif
+ 
+-  if (XRE_IsParentProcess()
+-          ? mozilla::StaticPrefs::javascript_options_main_process_disable_jit()
+-          : mozilla::StaticPrefs::
+-                javascript_options_other_processes_disable_jit()) {
++  if (mozilla::StaticPrefs::javascript_options_disable_jit() ||
++      (XRE_IsParentProcess()
++           ? mozilla::StaticPrefs::javascript_options_main_process_disable_jit()
++           : mozilla::StaticPrefs::
++                 javascript_options_other_processes_disable_jit())) {
+     JS::DisableJitBackend();
+   }
+ #ifdef XP_IOS
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -10682,6 +10682,11 @@
+   value: true
+   mirror: always
+ 
++- name: javascript.options.disable_jit
++  type: bool
++  value: false
++  mirror: always
++
+ # Whether to disable the jit within the main process
+ - name: javascript.options.main_process_disable_jit
+   type: bool

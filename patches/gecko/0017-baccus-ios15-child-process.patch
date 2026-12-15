@@ -1,0 +1,607 @@
+diff --git a/ipc/chromium/src/base/message_pump_kqueue.cc b/ipc/chromium/src/base/message_pump_kqueue.cc
+index 7159a22..83fd22a 100644
+--- a/ipc/chromium/src/base/message_pump_kqueue.cc
++++ b/ipc/chromium/src/base/message_pump_kqueue.cc
+@@ -6,10 +6,6 @@
+ 
+ #include <sys/errno.h>
+ 
+-#ifdef XP_IOS
+-#  include <BrowserEngineCore/BEkevent.h>
+-#endif
+-
+ #include "mozilla/AutoRestore.h"
+ 
+ #include "base/logging.h"
+@@ -20,15 +16,9 @@ namespace base {
+ 
+ namespace {
+ 
+-// On iOS, the normal `kevent64` method is blocked by the content process
+-// sandbox, so instead we use `be_kevent64` from the BrowserEngineCore library.
+ static int platform_kevent64(int fd, const kevent64_s* changelist, int nchanges,
+                              kevent64_s* eventlist, int nevents, int flags) {
+-#ifdef XP_IOS
+-  return be_kevent64(fd, changelist, nchanges, eventlist, nevents, flags);
+-#else
+   return kevent64(fd, changelist, nchanges, eventlist, nevents, flags, nullptr);
+-#endif
+ }
+ 
+ int ChangeOneEvent(const mozilla::UniqueFileHandle& kqueue, kevent64_s* event) {
+diff --git a/ipc/glue/ExtensionKitUtils.h b/ipc/glue/ExtensionKitUtils.h
+index fbc21a6..e5772cd 100644
+--- a/ipc/glue/ExtensionKitUtils.h
++++ b/ipc/glue/ExtensionKitUtils.h
+@@ -5,7 +5,9 @@
+ #ifndef mozilla_ipc_ExtensionKitUtils_h
+ #define mozilla_ipc_ExtensionKitUtils_h
+ 
++#include <cstdint>
+ #include <functional>
++#include <sys/types.h>
+ #include <xpc/xpc.h>
+ #include "mozilla/DarwinObjectPtr.h"
+ #include "mozilla/Result.h"
+@@ -54,6 +56,8 @@ class ExtensionKitProcess {
+   // destroyed.
+   void Invalidate();
+ 
++  void SetPid(pid_t aPid) { mPid = aPid; }
++
+   // Explicit copy constructors
+   ExtensionKitProcess(const ExtensionKitProcess&);
+   ExtensionKitProcess& operator=(const ExtensionKitProcess&);
+@@ -68,11 +72,16 @@ class ExtensionKitProcess {
+   // Type tag for `mProcessObject`.
+   Kind mKind;
+ 
+-  // This is one of `BEWebContentProcess`, `BENetworkingProcess` or
+-  // `BERenderingProcess`. It has been type erased to be usable from C++ code.
+   void* mProcessObject;
++  pid_t mPid = 0;
+ };
+ 
++void BaccusRegisterChild(pid_t aPid, xpc_connection_t aConnection);
++void BaccusUnregisterChild(pid_t aPid);
++void BaccusNotifyChildStarted(pid_t aPid, const char* aProcessType);
++void BaccusWaitForJITReport(pid_t aPid,
++                            std::function<void(bool)>&& aCallback);
++
+ enum class ExtensionKitSandboxRevision {
+   // RestrictedSandboxRevision.revision1
+   Revision1,
+diff --git a/ipc/glue/ExtensionKitUtils.mm b/ipc/glue/ExtensionKitUtils.mm
+index 3105812..ec7f1ec 100644
+--- a/ipc/glue/ExtensionKitUtils.mm
++++ b/ipc/glue/ExtensionKitUtils.mm
+@@ -5,17 +5,266 @@
+ #include "ExtensionKitUtils.h"
+ #include "LaunchError.h"
+ 
+-#import <BrowserEngineKit/BrowserEngineKit.h>
++#import <Foundation/Foundation.h>
++
++#include <dlfcn.h>
++#include <map>
++#include <mutex>
++#include <signal.h>
++#include <stdlib.h>
++#include <unistd.h>
+ 
+ #import "mozilla/widget/GeckoViewSupport.h"
++#include "mozilla/Types.h"
+ 
+ using namespace mozilla::widget;
+ 
++@protocol BaccusBootstrapPing <NSObject>
++- (void)ping;
++@end
++
++@interface ExtensionHostContext : NSExtensionContext
++@end
++
++@implementation ExtensionHostContext
++@end
++
++@interface NSExtension : NSObject
+++ (instancetype)extensionWithIdentifier:(NSString*)aIdentifier
++                                  error:(NSError**)aError;
++- (NSUUID*)beginExtensionRequestWithInputItems:(NSArray*)aItems
++                                    completion:(void (^)(NSArray*,
++                                                         NSError*))aCompletion;
++- (void)cancelExtensionRequestWithIdentifier:(NSUUID*)aIdentifier;
++@end
++
++@interface BaccusHelperProcess : NSObject <NSXPCListenerDelegate,
++                                           BaccusBootstrapPing>
++@property(nonatomic, retain) NSExtension* extension;
++@property(nonatomic, retain) NSUUID* requestId;
++@property(nonatomic, retain) NSXPCListener* listener;
++@property(nonatomic, retain) NSXPCConnection* connection;
++@property(nonatomic, assign) xpc_connection_t xpc;
++@property(nonatomic, copy) void (^completion)(BaccusHelperProcess*, NSError*);
++@property(nonatomic, assign) BOOL completed;
++@property(nonatomic, assign) BOOL invalidated;
++- (void)start;
++- (void)invalidate;
++@end
++
++@implementation BaccusHelperProcess
++
++- (void)finishWithError:(NSError*)aError {
++  void (^completion)(BaccusHelperProcess*, NSError*) = nil;
++  @synchronized(self) {
++    if (self.completed) {
++      return;
++    }
++    self.completed = YES;
++    completion = [self.completion retain];
++    self.completion = nil;
++  }
++  if (completion) {
++    completion(aError ? nil : self, aError);
++    [completion release];
++  }
++}
++
++- (void)start {
++  self.listener = [NSXPCListener anonymousListener];
++  self.listener.delegate = self;
++  [self.listener resume];
++
++  const char* envId = getenv("BACCUS_HELPER_BUNDLE_ID");
++  NSString* bundleId = envId ? [NSString stringWithUTF8String:envId]
++                             : @"app.kyrokage-ame.baccus.Helper";
++  NSError* error = nil;
++  self.extension = [NSExtension extensionWithIdentifier:bundleId error:&error];
++  if (!self.extension) {
++    [self finishWithError:error ?: [NSError errorWithDomain:@"BaccusHelper"
++                                                        code:1
++                                                    userInfo:nil]];
++    return;
++  }
++
++  NSExtensionItem* item = [[NSExtensionItem alloc] init];
++  item.userInfo = @{@"BaccusXPCListenerEndpoint" : self.listener.endpoint};
++  BaccusHelperProcess* retained = [self retain];
++  self.requestId = [self.extension
++      beginExtensionRequestWithInputItems:@[ item ]
++                               completion:^(NSArray* aItems, NSError* aError) {
++                                 if (aError) {
++                                   [retained finishWithError:aError];
++                                 }
++                                 [retained release];
++                               }];
++  [item release];
++
++  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC),
++                 dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
++                   if (!self.completed) {
++                     [self finishWithError:[NSError
++                                                errorWithDomain:@"BaccusHelper"
++                                                           code:2
++                                                       userInfo:nil]];
++                     [self invalidate];
++                   }
++                 });
++}
++
++- (BOOL)listener:(NSXPCListener*)aListener
++    shouldAcceptNewConnection:(NSXPCConnection*)aConnection {
++  @synchronized(self) {
++    if (self.connection || self.invalidated) {
++      return NO;
++    }
++    self.connection = aConnection;
++  }
++  aConnection.exportedInterface =
++      [NSXPCInterface interfaceWithProtocol:@protocol(BaccusBootstrapPing)];
++  aConnection.exportedObject = self;
++  [aConnection resume];
++
++  typedef xpc_connection_t (*BridgeFn)(NSXPCConnection*);
++  BridgeFn bridge = (BridgeFn)dlsym(RTLD_DEFAULT, "XPCConnectionFromNSXPC");
++  xpc_connection_t xpc = bridge ? bridge(aConnection) : nullptr;
++  if (!xpc) {
++    [self finishWithError:[NSError errorWithDomain:@"BaccusHelper"
++                                               code:3
++                                           userInfo:nil]];
++    return YES;
++  }
++  self.xpc = xpc;
++  [self finishWithError:nil];
++  return YES;
++}
++
++- (void)ping {
++}
++
++- (void)invalidate {
++  @synchronized(self) {
++    if (self.invalidated) {
++      return;
++    }
++    self.invalidated = YES;
++  }
++  if (self.requestId && self.extension) {
++    [self.extension cancelExtensionRequestWithIdentifier:self.requestId];
++  }
++  [self.connection invalidate];
++  [self.listener invalidate];
++}
++
++- (void)dealloc {
++  [self invalidate];
++  [_extension release];
++  [_requestId release];
++  [_listener release];
++  [_connection release];
++  [_completion release];
++  [super dealloc];
++}
++
++@end
++
+ namespace mozilla::ipc {
+ 
++namespace {
++
++struct BaccusChildEntry {
++  xpc_connection_t mConnection = nullptr;
++  bool mReported = false;
++  bool mOk = false;
++  bool mResolved = false;
++  std::function<void(bool)> mWaiter;
++};
++
++std::mutex gBaccusChildMutex;
++std::map<pid_t, BaccusChildEntry> gBaccusChildren;
++
++void ResolveBaccusChildLocked(pid_t aPid, BaccusChildEntry& aEntry, bool aOk) {
++  if (aEntry.mResolved) {
++    return;
++  }
++  aEntry.mResolved = true;
++  aEntry.mOk = aOk;
++  if (aEntry.mConnection) {
++    xpc_object_t message = xpc_dictionary_create_empty();
++    xpc_dictionary_set_string(message, "message-name", "jit-status");
++    xpc_dictionary_set_bool(message, "ok", aOk);
++    xpc_connection_send_message(aEntry.mConnection, message);
++    xpc_release(message);
++  }
++  if (aEntry.mWaiter) {
++    auto waiter = std::move(aEntry.mWaiter);
++    aEntry.mWaiter = nullptr;
++    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
++                   [waiter, aOk] { waiter(aOk); });
++  }
++}
++
++}  // namespace
++
++void BaccusRegisterChild(pid_t aPid, xpc_connection_t aConnection) {
++  std::lock_guard<std::mutex> lock(gBaccusChildMutex);
++  auto& entry = gBaccusChildren[aPid];
++  if (entry.mConnection) {
++    xpc_release(entry.mConnection);
++  }
++  entry.mConnection = aConnection;
++  if (entry.mConnection) {
++    xpc_retain(entry.mConnection);
++  }
++}
++
++void BaccusUnregisterChild(pid_t aPid) {
++  std::lock_guard<std::mutex> lock(gBaccusChildMutex);
++  auto it = gBaccusChildren.find(aPid);
++  if (it == gBaccusChildren.end()) {
++    return;
++  }
++  if (it->second.mConnection) {
++    xpc_release(it->second.mConnection);
++  }
++  gBaccusChildren.erase(it);
++}
++
++void BaccusNotifyChildStarted(pid_t aPid, const char* aProcessType) {
++  id runtime = GetSwiftRuntime();
++  SEL selector = @selector(childProcessDidStartWithPID:processType:);
++  if (runtime && [runtime respondsToSelector:selector]) {
++    [runtime performSelector:selector
++                  withObject:[NSNumber numberWithInt:aPid]
++                  withObject:[NSString stringWithUTF8String:aProcessType
++                                                                 ?: "tab"]];
++  }
++}
++
++void BaccusWaitForJITReport(pid_t aPid,
++                            std::function<void(bool)>&& aCallback) {
++  {
++    std::lock_guard<std::mutex> lock(gBaccusChildMutex);
++    auto& entry = gBaccusChildren[aPid];
++    if (entry.mReported) {
++      entry.mWaiter = std::move(aCallback);
++      ResolveBaccusChildLocked(aPid, entry, entry.mOk);
++      return;
++    }
++    entry.mWaiter = std::move(aCallback);
++  }
++  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
++                 dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
++                   std::lock_guard<std::mutex> lock(gBaccusChildMutex);
++                   auto it = gBaccusChildren.find(aPid);
++                   if (it != gBaccusChildren.end() && !it->second.mResolved) {
++                     ResolveBaccusChildLocked(aPid, it->second, false);
++                   }
++                 });
++}
++
+ void BEProcessCapabilityGrantDeleter::operator()(void* aGrant) const {
+-  auto grant = static_cast<id<BEProcessCapabilityGrant>>(aGrant);
+-  [grant invalidate];
++  auto grant = static_cast<id>(aGrant);
+   [grant release];
+ }
+ 
+@@ -23,109 +272,61 @@ void ExtensionKitProcess::StartProcess(
+     Kind aKind,
+     const std::function<void(Result<ExtensionKitProcess, LaunchError>&&)>&
+         aCompletion) {
+-  auto callCompletion = [=](auto* aProcess, NSError* aError) {
++  BaccusHelperProcess* process = [[BaccusHelperProcess alloc] init];
++  process.completion = ^(BaccusHelperProcess* aProcess, NSError* aError) {
+     if (aProcess) {
+-      [aProcess retain];
+       aCompletion(ExtensionKitProcess(aKind, aProcess));
+     } else {
+-      NSLog(@"Error launching process, description '%@', reason '%@'",
++      NSLog(@"Error launching helper, description '%@', reason '%@'",
+             [aError localizedDescription], [aError localizedFailureReason]);
+       aCompletion(Err(LaunchError("ExtensionKitProcess::StartProcess")));
+     }
++    [process release];
+   };
+-
+-  switch (aKind) {
+-    case Kind::WebContent: {
+-      [BEWebContentProcess
+-          webContentProcessWithInterruptionHandler:^{
+-          }
+-          completion:^(BEWebContentProcess* process, NSError* error) {
+-            callCompletion(process, error);
+-          }];
+-      return;
+-    }
+-    case Kind::Networking: {
+-      [BENetworkingProcess
+-          networkProcessWithInterruptionHandler:^{
+-          }
+-          completion:^(BENetworkingProcess* process, NSError* error) {
+-            callCompletion(process, error);
+-          }];
+-      return;
+-    }
+-    case Kind::Rendering: {
+-      [BERenderingProcess
+-          renderingProcessWithInterruptionHandler:^{
+-          }
+-          completion:^(BERenderingProcess* process, NSError* error) {
+-            callCompletion(process, error);
+-          }];
+-      return;
+-    }
+-  }
+-}
+-
+-template <typename F>
+-static void SwitchObject(ExtensionKitProcess::Kind aKind, void* aProcessObject,
+-                         F&& aMatcher) {
+-  switch (aKind) {
+-    case ExtensionKitProcess::Kind::WebContent:
+-      aMatcher(static_cast<BEWebContentProcess*>(aProcessObject));
+-      break;
+-    case ExtensionKitProcess::Kind::Networking:
+-      aMatcher(static_cast<BENetworkingProcess*>(aProcessObject));
+-      break;
+-    case ExtensionKitProcess::Kind::Rendering:
+-      aMatcher(static_cast<BERenderingProcess*>(aProcessObject));
+-      break;
+-  }
++  [process start];
+ }
+ 
+ DarwinObjectPtr<xpc_connection_t> ExtensionKitProcess::MakeLibXPCConnection() {
+-  NSError* error = nullptr;
+-  DarwinObjectPtr<xpc_connection_t> xpcConnection;
+-  SwitchObject(mKind, mProcessObject, [&](auto* aProcessObject) {
+-    xpcConnection = [aProcessObject makeLibXPCConnectionError:&error];
+-  });
+-  return xpcConnection;
++  auto* process = static_cast<BaccusHelperProcess*>(mProcessObject);
++  if (!process || !process.xpc) {
++    return DarwinObjectPtr<xpc_connection_t>();
++  }
++  return DarwinObjectPtr<xpc_connection_t>(process.xpc);
+ }
+ 
+ void ExtensionKitProcess::Invalidate() {
+-  SwitchObject(mKind, mProcessObject,
+-               [&](auto* aProcessObject) { [aProcessObject invalidate]; });
++  if (mPid > 0) {
++    BaccusUnregisterChild(mPid);
++  }
++  auto* process = static_cast<BaccusHelperProcess*>(mProcessObject);
++  [process invalidate];
+ }
+ 
+ UniqueBEProcessCapabilityGrant
+ ExtensionKitProcess::GrantForegroundCapability() {
+-  NSError* error = nullptr;
+-  BEProcessCapability* cap = [BEProcessCapability foreground];
+-  id<BEProcessCapabilityGrant> grant = nil;
+-  SwitchObject(mKind, mProcessObject, [&](auto* aProcessObject) {
+-    grant = [aProcessObject grantCapability:cap error:&error];
+-  });
+-  return UniqueBEProcessCapabilityGrant(grant ? [grant retain] : nil);
++  return UniqueBEProcessCapabilityGrant(nullptr);
+ }
+ 
+ ExtensionKitProcess::ExtensionKitProcess(const ExtensionKitProcess& aOther)
+-    : mKind(aOther.mKind), mProcessObject(aOther.mProcessObject) {
+-  SwitchObject(mKind, mProcessObject,
+-               [&](auto* aProcessObject) { [aProcessObject retain]; });
++    : mKind(aOther.mKind),
++      mProcessObject(aOther.mProcessObject),
++      mPid(aOther.mPid) {
++  [static_cast<BaccusHelperProcess*>(mProcessObject) retain];
+ }
+ 
+ ExtensionKitProcess& ExtensionKitProcess::operator=(
+     const ExtensionKitProcess& aOther) {
+   Kind oldKind = std::exchange(mKind, aOther.mKind);
++  (void)oldKind;
+   void* oldProcessObject = std::exchange(mProcessObject, aOther.mProcessObject);
+-  SwitchObject(mKind, mProcessObject,
+-               [&](auto* aProcessObject) { [aProcessObject retain]; });
+-  SwitchObject(oldKind, oldProcessObject,
+-               [&](auto* aProcessObject) { [aProcessObject release]; });
++  mPid = aOther.mPid;
++  [static_cast<BaccusHelperProcess*>(mProcessObject) retain];
++  [static_cast<BaccusHelperProcess*>(oldProcessObject) release];
+   return *this;
+ }
+ 
+ ExtensionKitProcess::~ExtensionKitProcess() {
+-  SwitchObject(mKind, mProcessObject,
+-               [&](auto* aProcessObject) { [aProcessObject release]; });
++  [static_cast<BaccusHelperProcess*>(mProcessObject) release];
+ }
+ 
+ void LockdownExtensionKitProcess(ExtensionKitSandboxRevision aRevision) {
+@@ -135,10 +336,37 @@ void LockdownExtensionKitProcess(ExtensionKitSandboxRevision aRevision) {
+         [process lockdownSandbox:@"1.0"];
+         return;
+       default:
+-        NSLog(@"Unknown ExtensionKit sandbox revision");
++        NSLog(@"Unknown sandbox revision");
+         return;
+     }
+   }
+ }
+ 
+ }  // namespace mozilla::ipc
++
++extern "C" MOZ_EXPORT void ReportJITStatusForChild(int aPid, bool aOk,
++                                                   uint64_t aReserved1,
++                                                   uint64_t aReserved2) {
++  (void)aReserved1;
++  (void)aReserved2;
++  std::lock_guard<std::mutex> lock(mozilla::ipc::gBaccusChildMutex);
++  auto& entry = mozilla::ipc::gBaccusChildren[aPid];
++  entry.mReported = true;
++  entry.mOk = aOk;
++  if (entry.mWaiter) {
++    mozilla::ipc::ResolveBaccusChildLocked(aPid, entry, aOk);
++  }
++}
++
++extern "C" MOZ_EXPORT void KillContentProcesses() {
++  std::vector<pid_t> pids;
++  {
++    std::lock_guard<std::mutex> lock(mozilla::ipc::gBaccusChildMutex);
++    for (auto& [pid, entry] : mozilla::ipc::gBaccusChildren) {
++      pids.push_back(pid);
++    }
++  }
++  for (pid_t pid : pids) {
++    kill(pid, SIGKILL);
++  }
++}
+diff --git a/ipc/glue/GeckoChildProcessHost.cpp b/ipc/glue/GeckoChildProcessHost.cpp
+index d3eb836..9231c7d 100644
+--- a/ipc/glue/GeckoChildProcessHost.cpp
++++ b/ipc/glue/GeckoChildProcessHost.cpp
+@@ -1659,7 +1659,15 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
+           CHROMIUM_LOG(INFO) << "ExtensionKit process started, pid: " << pid;
+ 
+           self->mResults.mHandle = pid;
+-          promise->Resolve(std::move(self->mResults), __func__);
++          if (self->mResults.mExtensionKitProcess) {
++            self->mResults.mExtensionKitProcess->SetPid(pid);
++          }
++          BaccusRegisterChild(pid, self->mResults.mXPCConnection.get());
++          BaccusNotifyChildStarted(
++              pid, XRE_GeckoProcessTypeToString(self->mProcessType));
++          BaccusWaitForJITReport(pid, [self, promise](bool) {
++            promise->Resolve(std::move(self->mResults), __func__);
++          });
+         });
+   });
+ 
+diff --git a/ipc/glue/moz.build b/ipc/glue/moz.build
+index af0c486..43667b5 100644
+--- a/ipc/glue/moz.build
++++ b/ipc/glue/moz.build
+@@ -294,7 +294,7 @@ FINAL_LIBRARY = "xul"
+ if CONFIG["TARGET_OS"] == "OSX":
+     OS_LIBS += ["bsm"]  # for audit_token_to_pid
+ elif CONFIG["TARGET_OS"] == "iOS":
+-    OS_LIBS += ["-framework BrowserEngineKit"]
++    OS_LIBS += ["-framework Foundation"]
+ elif CONFIG["MOZ_WIDGET_TOOLKIT"] == "android":
+     OS_LIBS += ["android"]
+ 
+diff --git a/toolkit/xre/IOSBootstrap.mm b/toolkit/xre/IOSBootstrap.mm
+index 264320a..e34b2f2 100644
+--- a/toolkit/xre/IOSBootstrap.mm
++++ b/toolkit/xre/IOSBootstrap.mm
+@@ -15,6 +15,11 @@
+ 
+ #include "application.ini.h"
+ 
++#include <chrono>
++#include <condition_variable>
++#include <mutex>
++#include <stdlib.h>
++
+ static id<SwiftGeckoViewRuntime> gRuntime;
+ 
+ id<SwiftGeckoViewRuntime> mozilla::widget::GetSwiftRuntime() {
+@@ -46,6 +51,10 @@ int MainProcessInit(int aArgc, char** aArgv,
+ 
+ static void HandleBootstrapMessage(xpc_object_t aEvent);
+ 
++static std::mutex gJitStatusMutex;
++static std::condition_variable gJitStatusCond;
++static bool gJitStatusReceived = false;
++
+ void ChildProcessInit(xpc_connection_t aXpcConnection,
+                       id<GeckoProcessExtension> aProcess,
+                       id<SwiftGeckoViewRuntime> aRuntime) {
+@@ -77,6 +86,12 @@ void ChildProcessInit(xpc_connection_t aXpcConnection,
+       HandleBootstrapMessage(aEvent);
+       // Errors on the XPC channel no longer indicate we should shut down.
+       geckoViewStarted = true;
++    } else if (!strcmp(messageName, "jit-status")) {
++      {
++        std::lock_guard<std::mutex> lock(gJitStatusMutex);
++        gJitStatusReceived = true;
++      }
++      gJitStatusCond.notify_all();
+     } else {
+       NS_WARNING(nsPrintfCString("Unknown XPC message: %s", messageName).get());
+     }
+@@ -86,6 +101,11 @@ void ChildProcessInit(xpc_connection_t aXpcConnection,
+ }
+ 
+ static int ChildProcessInitImpl(int aArgc, char** aArgv) {
++  if (!getenv("BACCUS_DISABLE_JIT_WAIT")) {
++    std::unique_lock<std::mutex> lock(gJitStatusMutex);
++    gJitStatusCond.wait_for(lock, std::chrono::seconds(6),
++                            [] { return gJitStatusReceived; });
++  }
+   auto bootstrap = mozilla::GetBootstrap();
+   if (bootstrap.isErr()) {
+     printf_stderr("Couldn't load XPCOM.\n");

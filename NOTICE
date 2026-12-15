@@ -1,0 +1,91 @@
+Baccus
+Copyright (c) kyrokage-ame
+
+This file records, per component, which license applies to what.
+It is a factual inventory, not legal advice.
+
+1. Baccus original code
+   core/, ui/, platform/, extensions/, profile/, scripts/, templates/,
+   README/, README-EN/, and the other files in this repository that are
+   not listed below are original Baccus code.
+   License: Mozilla Public License 2.0 (MPL-2.0). Full text: LICENSE.
+
+2. sm-nojit
+   patches/gecko/sm-nojit/ and patches/gecko/0022 to 0026 are sm-nojit,
+   an original work by the Baccus author, written earlier and previously
+   unpublished. The original in patches/gecko/sm-nojit/original/ targets
+   Firefox ESR 153.9.0; patches 0022 to 0026 are the port to Gecko 162.0.
+   License: MPL-2.0. Full text: LICENSE.
+   sm-nojit modifies SpiderMonkey files. The modified files, and the
+   patches that produce them, are MPL-2.0, the same license as the
+   SpiderMonkey files they modify.
+
+3. Gecko / SpiderMonkey / Firefox (not included in this repository)
+   The engine source is not in this repository. It is fetched from
+   Mozilla (scripts/fetch-gecko.sh) and the patches in patches/gecko/
+   are applied to it. Fetching the source this way does not change its
+   license: Gecko, SpiderMonkey, and Firefox are MPL-2.0, and files
+   modified by Baccus patches remain MPL-2.0. Some files inside the
+   Gecko tree carry other licenses (for example BSD, Apache-2.0, MIT);
+   those files keep their own license notices, which are in the fetched
+   tree (toolkit/content/license.html and per-directory license files).
+   No rights in the Firefox name, logo, or other Mozilla trademarks
+   are granted. Baccus is not Mozilla software.
+
+4. Tor
+   Tor is Copyright The Tor Project, Inc. and contributors.
+   License: BSD 3-Clause.
+   - iOS: Tor.framework release 409.18.1 (https://github.com/iCepa/Tor.framework),
+     MIT license, bundling Tor 0.4.9.18. Bundled dependencies include
+     OpenSSL (Apache License 2.0), libevent (BSD 3-Clause),
+     liblzma (public domain), and zstd (BSD 3-Clause).
+     See platform/ios/tor/NOTICE.txt and platform/ios/Resources/TorNotice.txt.
+   - Android: tor-android libtor and GeoIP data, fetched at build time
+     (scripts/fetch-tor.sh). License texts are included with the fetched
+     artifacts and must be kept with any binary that bundles them.
+   - Desktop: Tor Project expert bundle, fetched at build time.
+     License texts under platform/desktop/tor/licenses/ (tor.txt,
+     openssl.txt, libevent.txt) must be kept with any binary that
+     bundles them.
+   GeoIP data files (geoip, geoip6) are distributed with Tor and keep
+   the notices that ship with them.
+
+5. meow
+   built with meow by sqmrak, https://github.com/sqmrak/meow
+   meow is a build tool used for the iOS build. It is not part of the
+   Baccus source or binaries. The credit line above is required by
+   meow's license terms and is also at the top of README.md.
+
+6. Octane benchmark (not included in this repository)
+   patches/gecko/sm-nojit/bench/octane/ is fetched on demand by
+   patches/gecko/sm-nojit/scripts/fetch-octane.sh from
+   https://github.com/chromium/octane and is excluded by .gitignore.
+   Copyright (c) 2013, the V8 project authors. License: BSD 3-Clause
+   (the LICENSE file inside the fetched tree). It is a benchmark only
+   and is not part of Baccus binaries.
+
+7. Icons and artwork
+   icon.png, icons/, and the home page logo are Baccus artwork supplied
+   by the author. License: MPL-2.0, same as the rest of Baccus,
+   unless a file states otherwise.
+
+8. Other fetched dependencies
+   Anything else fetched at build time (Android SDK components,
+   GeckoView dependencies if used, toolchains, SDKs) is not part of
+   this repository and keeps its own license. Apple SDKs and Microsoft
+   SDKs/CRTs, when used to build, are not redistributed with Baccus.
+
+Source availability for binaries
+--------------------------------
+Baccus binaries that contain Gecko/SpiderMonkey code are built from:
+  - the official Mozilla Firefox 162.0 source
+    (https://github.com/mozilla-firefox/firefox, ref FIREFOX_162_0_RELEASE,
+    or firefox-162.0.source.tar.xz from Mozilla), plus
+  - the patches in patches/gecko/ in this repository, applied in order
+    (scripts/apply-gecko-patches.sh), plus
+  - the Baccus source in this repository.
+The Baccus source, including all patches, is at
+https://github.com/kyrokage-ame/Baccus and in the
+Baccus-v1.0-source.tar.xz release file. The exact Gecko version and
+patch set for a given binary are recorded in README/gecko.md
+(README-EN/gecko.md) and in the MANIFEST shipped with the binaries.

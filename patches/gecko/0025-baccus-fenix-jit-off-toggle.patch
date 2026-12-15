@@ -1,0 +1,153 @@
+diff --git a/mobile/android/android-components/components/browser/engine-gecko/src/main/java/mozilla/components/browser/engine/gecko/GeckoEngine.kt b/mobile/android/android-components/components/browser/engine-gecko/src/main/java/mozilla/components/browser/engine/gecko/GeckoEngine.kt
+--- a/mobile/android/android-components/components/browser/engine-gecko/src/main/java/mozilla/components/browser/engine/gecko/GeckoEngine.kt
++++ b/mobile/android/android-components/components/browser/engine-gecko/src/main/java/mozilla/components/browser/engine/gecko/GeckoEngine.kt
+@@ -1428,6 +1428,12 @@
+                         runtime.settings.javaScriptEnabled = value
+                     }
+ 
++                override var javascriptJitEnabled: Boolean
++                    get() = runtime.settings.javaScriptJitEnabled
++                    set(value) {
++                        runtime.settings.javaScriptJitEnabled = value
++                    }
++
+                 override var webFontsEnabled: Boolean
+                     get() = runtime.settings.webFontsEnabled
+                     set(value) {
+@@ -2002,6 +2008,7 @@
+             .apply {
+                 defaultSettings?.let {
+                     this.javascriptEnabled = it.javascriptEnabled
++                    this.javascriptJitEnabled = it.javascriptJitEnabled
+                     this.webFontsEnabled = it.webFontsEnabled
+                     this.automaticFontSizeAdjustment = it.automaticFontSizeAdjustment
+                     this.automaticLanguageAdjustment = it.automaticLanguageAdjustment
+diff --git a/mobile/android/android-components/components/concept/engine/src/main/java/mozilla/components/concept/engine/Settings.kt b/mobile/android/android-components/components/concept/engine/src/main/java/mozilla/components/concept/engine/Settings.kt
+--- a/mobile/android/android-components/components/concept/engine/src/main/java/mozilla/components/concept/engine/Settings.kt
++++ b/mobile/android/android-components/components/concept/engine/src/main/java/mozilla/components/concept/engine/Settings.kt
+@@ -21,6 +21,8 @@
+     /** Setting to control whether or not JavaScript is enabled. */
+     open var javascriptEnabled: Boolean by UnsupportedSetting()
+ 
++    open var javascriptJitEnabled: Boolean by UnsupportedSetting()
++
+     /** Setting to control whether or not DOM Storage is enabled. */
+     open var domStorageEnabled: Boolean by UnsupportedSetting()
+ 
+@@ -291,6 +293,7 @@
+ /** [Settings] implementation used to set defaults for [Engine] and [EngineSession]. */
+ data class DefaultSettings(
+     override var javascriptEnabled: Boolean = true,
++    override var javascriptJitEnabled: Boolean = true,
+     override var domStorageEnabled: Boolean = true,
+     override var webFontsEnabled: Boolean = true,
+     override var automaticFontSizeAdjustment: Boolean = true,
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/Core.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/Core.kt
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/Core.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/Core.kt
+@@ -174,6 +174,7 @@
+             DefaultSettings(
+                 requestInterceptor = requestInterceptor,
+                 remoteDebuggingEnabled = context.components.settings.isRemoteDebuggingEnabled,
++                javascriptJitEnabled = !context.components.settings.isJitOff,
+                 testingModeEnabled = false,
+                 trackingProtectionPolicy = trackingProtectionPolicyFactory.createTrackingProtectionPolicy(),
+                 historyTrackingDelegate = HistoryDelegate(lazyHistoryStorage),
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/gecko/GeckoProvider.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/gecko/GeckoProvider.kt
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/gecko/GeckoProvider.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/gecko/GeckoProvider.kt
+@@ -128,6 +128,7 @@
+                     )
+                 )
+                 .consoleOutput(context.components.settings.enableGeckoLogs)
++                .javaScriptJitEnabled(!context.components.settings.isJitOff)
+                 .debugLogging(Config.channel.isDebug || context.components.settings.enableGeckoLogs)
+                 .aboutConfigEnabled(Config.channel.isBeta || Config.channel.isNightlyOrDebug)
+                 .extensionsProcessEnabled(true)
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/SettingsFragment.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/SettingsFragment.kt
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/SettingsFragment.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/SettingsFragment.kt
+@@ -637,6 +637,15 @@
+             }
+         }
+ 
++        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_jit_off).apply {
++            isChecked = settings.isJitOff
++            setOnPreferenceChangeListener<Boolean> { _, newValue ->
++                settings.isJitOff = newValue
++                requireComponents.core.engine.settings.javascriptJitEnabled = !newValue
++                true
++            }
++        }
++
+         preferenceRemoteDebugging?.isVisible = true
+         preferenceRemoteDebugging?.setOnPreferenceChangeListener<Boolean> { preference, newValue ->
+             settings.preferences.edit { putBoolean(preference.key, newValue) }
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/utils/Settings.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/utils/Settings.kt
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/utils/Settings.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/utils/Settings.kt
+@@ -712,6 +712,12 @@
+             default = false,
+         )
+ 
++    var isJitOff by
++        booleanPreference(
++            appContext.getPreferenceKey(R.string.pref_key_jit_off),
++            default = false,
++        )
++
+     var isTelemetryEnabled by
+         booleanPreference(
+             appContext.getPreferenceKey(R.string.pref_key_telemetry),
+diff --git a/mobile/android/fenix/app/src/main/res/values-ja/strings.xml b/mobile/android/fenix/app/src/main/res/values-ja/strings.xml
+--- a/mobile/android/fenix/app/src/main/res/values-ja/strings.xml
++++ b/mobile/android/fenix/app/src/main/res/values-ja/strings.xml
+@@ -865,6 +865,8 @@
+   <string name="preferences_data_collection">データ収集</string>
+   <!-- Preference for developers -->
+   <string name="preferences_remote_debugging">USB 経由でリモートデバッグする</string>
++  <string name="preferences_jit_off">JavaScript の JIT をオフにする</string>
++  <string name="preferences_jit_off_summary">スクリプトを JIT なしの高速層で動かします。すべてに反映するには再起動してください。</string>
+   <!-- Preference title for switch preference to show search suggestions -->
+   <string name="preferences_show_search_suggestions">検索語句の候補を表示する</string>
+   <!-- Preference title for switch preference to show voice search button -->
+diff --git a/mobile/android/fenix/app/src/main/res/values/preference_keys.xml b/mobile/android/fenix/app/src/main/res/values/preference_keys.xml
+--- a/mobile/android/fenix/app/src/main/res/values/preference_keys.xml
++++ b/mobile/android/fenix/app/src/main/res/values/preference_keys.xml
+@@ -82,6 +82,7 @@
+     <string name="pref_key_private_browsing" translatable="false">pref_key_private_browsing</string>
+     <string name="pref_key_leakcanary" translatable="false">pref_key_leakcanary</string>
+     <string name="pref_key_remote_debugging" translatable="false">pref_key_remote_debugging</string>
++    <string name="pref_key_jit_off" translatable="false">pref_key_jit_off</string>
+     <string name="pref_key_remote_improvements" translatable="false">pref_key_remote_improvements</string>
+     <string name="pref_key_crash_reporting_choice" translatable="false">pref_key_crash_reporting_choice</string>
+     <string name="pref_key_experimentation_v2" translatable="false">pref_key_experimentation_v2</string>
+diff --git a/mobile/android/fenix/app/src/main/res/values/strings.xml b/mobile/android/fenix/app/src/main/res/values/strings.xml
+--- a/mobile/android/fenix/app/src/main/res/values/strings.xml
++++ b/mobile/android/fenix/app/src/main/res/values/strings.xml
+@@ -811,6 +811,8 @@
+     <string name="preferences_data_collection">Data collection</string>
+     <!-- Preference for developers -->
+     <string name="preferences_remote_debugging">Remote debugging via USB</string>
++    <string name="preferences_jit_off">Turn off JavaScript JIT</string>
++    <string name="preferences_jit_off_summary">Runs scripts in the no-JIT tier. Restart to apply everywhere.</string>
+     <!-- Preference title for switch preference to show search suggestions -->
+     <string name="preferences_show_search_suggestions">Show search suggestions</string>
+     <!-- Preference title for switch preference to show voice search button -->
+diff --git a/mobile/android/fenix/app/src/main/res/xml/preferences.xml b/mobile/android/fenix/app/src/main/res/xml/preferences.xml
+--- a/mobile/android/fenix/app/src/main/res/xml/preferences.xml
++++ b/mobile/android/fenix/app/src/main/res/xml/preferences.xml
+@@ -230,6 +230,13 @@
+             app:iconSpaceReserved="false" />
+ 
+         <androidx.preference.SwitchPreferenceCompat
++            android:key="@string/pref_key_jit_off"
++            android:title="@string/preferences_jit_off"
++            android:summary="@string/preferences_jit_off_summary"
++            app:iconSpaceReserved="false"
++            android:defaultValue="false" />
++
++        <androidx.preference.SwitchPreferenceCompat
+             android:key="@string/pref_key_remote_debugging"
+             android:title="@string/preferences_remote_debugging"
+             app:iconSpaceReserved="false"

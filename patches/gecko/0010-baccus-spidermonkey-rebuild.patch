@@ -1,0 +1,57 @@
+diff --git a/modules/libpref/init/all.js b/modules/libpref/init/all.js
+index 525ed50..6a60ab1 100644
+--- a/modules/libpref/init/all.js
++++ b/modules/libpref/init/all.js
+@@ -874,11 +874,11 @@ pref("javascript.options.discardSystemSource", false);
+ // JSGC_MAX_BYTES
+ // SpiderMonkey defaults to 2^32-1 bytes, but this is measured in MB so that
+ // cannot be represented directly in order to show it in about:config.
+-pref("javascript.options.mem.max", -1);
++pref("javascript.options.mem.max", 1024);
+ 
+ // JSGC_MIN_NURSERY_BYTES / JSGC_MAX_NURSERY_BYTES
+ pref("javascript.options.mem.nursery.min_kb", 256);
+-pref("javascript.options.mem.nursery.max_kb", 65536);
++pref("javascript.options.mem.nursery.max_kb", 16384);
+ 
+ // JSGC_MODE
+ pref("javascript.options.mem.gc_per_zone", true);
+@@ -940,13 +940,13 @@ pref("javascript.options.mem.gc_small_heap_size_max_mb", 100);
+ pref("javascript.options.mem.gc_large_heap_size_min_mb", 500);
+ 
+ // JSGC_HIGH_FREQUENCY_SMALL_HEAP_GROWTH
+-pref("javascript.options.mem.gc_high_frequency_small_heap_growth", 300);
++pref("javascript.options.mem.gc_high_frequency_small_heap_growth", 200);
+ 
+ // JSGC_HIGH_FREQUENCY_LARGE_HEAP_GROWTH
+-pref("javascript.options.mem.gc_high_frequency_large_heap_growth", 150);
++pref("javascript.options.mem.gc_high_frequency_large_heap_growth", 130);
+ 
+ // JSGC_LOW_FREQUENCY_HEAP_GROWTH
+-pref("javascript.options.mem.gc_low_frequency_heap_growth", 150);
++pref("javascript.options.mem.gc_low_frequency_heap_growth", 130);
+ 
+ // JSGC_BALANCED_HEAP_LIMITS_ENABLED
+ pref("javascript.options.mem.gc_balanced_heap_limits", false);
+@@ -955,10 +955,10 @@ pref("javascript.options.mem.gc_balanced_heap_limits", false);
+ pref("javascript.options.mem.gc_heap_growth_factor", 50);
+ 
+ // JSGC_ALLOCATION_THRESHOLD
+-pref("javascript.options.mem.gc_allocation_threshold_mb", 27);
++pref("javascript.options.mem.gc_allocation_threshold_mb", 16);
+ 
+ // JSGC_MALLOC_THRESHOLD_BASE
+-pref("javascript.options.mem.gc_malloc_threshold_base_mb", 38);
++pref("javascript.options.mem.gc_malloc_threshold_base_mb", 24);
+ 
+ // JSGC_SMALL_HEAP_INCREMENTAL_LIMIT
+ pref("javascript.options.mem.gc_small_heap_incremental_limit", 150);
+@@ -976,7 +976,7 @@ pref("javascript.options.mem.gc_min_empty_chunk_count", 1);
+ pref("javascript.options.mem.gc_helper_thread_ratio", 50);
+ 
+ // JSGC_MAX_HELPER_THREADS
+-pref("javascript.options.mem.gc_max_helper_threads", 8);
++pref("javascript.options.mem.gc_max_helper_threads", 2);
+ 
+ // Eager nursery collection parameters:
+ // JSGC_NURSERY_EAGER_COLLECTION_THRESHOLD_KB

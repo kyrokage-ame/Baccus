@@ -1,0 +1,109 @@
+[
+ {
+  "id": 392,
+  "key": "disp01",
+  "title": "外部表示モード",
+  "origin": "Firefox",
+  "category": "表示",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "外部ディスプレイ",
+   "ミラーリング",
+   "拡張表示"
+  ]
+ },
+ {
+  "id": 393,
+  "key": "disp04",
+  "title": "解像度選択",
+  "origin": "Opera",
+  "category": "表示",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "自動",
+  "options": [
+   "自動",
+   "720p",
+   "1080p",
+   "4K"
+  ]
+ },
+ {
+  "id": 394,
+  "key": "disp05",
+  "title": "リフレッシュレート（Hz）",
+  "origin": "Vivaldi",
+  "category": "表示",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 60.0,
+  "min": 30.0,
+  "max": 120.0
+ },
+ {
+  "id": 395,
+  "key": "disp06",
+  "title": "色温度（K）",
+  "origin": "Edge",
+  "category": "表示",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 6500.0,
+  "min": 2700.0,
+  "max": 9300.0
+ },
+ {
+  "id": 396,
+  "key": "disp07",
+  "title": "端末設定との連動",
+  "origin": "Arc",
+  "category": "表示",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "明るさ",
+   "ダーク",
+   "回転",
+   "分割表示",
+   "すべて"
+  ]
+ },
+ {
+  "id": 397,
+  "key": "disp08",
+  "title": "HDR表示",
+  "origin": "Samsung Internet",
+  "category": "表示",
+  "type": "b",
+  "effect": "nav",
+  "param": "disp08",
+  "default": false
+ },
+ {
+  "id": 398,
+  "key": "disp16",
+  "title": "色覚補正",
+  "origin": "Firefox",
+  "category": "表示",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "赤緑",
+   "青黄",
+   "モノクロ"
+  ]
+ }
+]

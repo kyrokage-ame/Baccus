@@ -1,0 +1,103 @@
+{
+  "manifest_version": 2,
+  "name": "Baccus",
+  "version": "1.0",
+  "description": "Baccus",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "baccus@kyrokage-ame",
+      "strict_min_version": "115.0"
+    }
+  },
+  "permissions": [
+    "<all_urls>",
+    "alarms",
+    "bookmarks",
+    "browsingData",
+    "clipboardWrite",
+    "contextualIdentities",
+    "cookies",
+    "downloads",
+    "downloads.open",
+    "find",
+    "history",
+    "management",
+    "notifications",
+    "proxy",
+    "sessions",
+    "storage",
+    "tabs",
+    "theme",
+    "topSites",
+    "userScripts",
+    "webNavigation",
+    "webRequest",
+    "webRequestBlocking"
+  ],
+  "background": {
+    "scripts": [
+      "data.js",
+      "my-items.js",
+      "convert-shared.js",
+      "convert.js",
+      "background.js",
+      "actions.js"
+    ]
+  },
+  "chrome_url_overrides": {
+    "newtab": "home.html"
+  },
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "48": "icons/white-512.png",
+    "96": "icons/white-512.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "features-runtime.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "*://addons.mozilla.org/*",
+        "*://chromewebstore.google.com/*",
+        "*://chrome.google.com/webstore/*",
+        "*://addons.opera.com/*",
+        "*://apps.apple.com/*"
+      ],
+      "js": [
+        "store-content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "open-settings": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Comma"
+      },
+      "description": "設定"
+    },
+    "toggle-sidebar": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S"
+      },
+      "description": "サイドバー"
+    },
+    "split-view": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+D"
+      },
+      "description": "分割表示"
+    }
+  }
+}

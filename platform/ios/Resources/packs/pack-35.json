@@ -1,0 +1,72 @@
+[
+ {
+  "id": 379,
+  "key": "cam01",
+  "title": "カメラ読み取り",
+  "origin": "Windows Phone",
+  "category": "カメラ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "QR",
+  "options": [
+   "QR",
+   "バーコード",
+   "文字認識",
+   "画像検索",
+   "翻訳",
+   "文書",
+   "名刺",
+   "レシート"
+  ]
+ },
+ {
+  "id": 380,
+  "key": "cam09",
+  "title": "カメラ検出・測定",
+  "origin": "Opera",
+  "category": "カメラ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "顔検出",
+   "物体検出",
+   "色抽出",
+   "距離測定"
+  ]
+ },
+ {
+  "id": 381,
+  "key": "cam13",
+  "title": "カメラ操作",
+  "origin": "Samsung Internet",
+  "category": "カメラ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "カメラ切替",
+   "フラッシュ",
+   "撮影タイマー",
+   "すべて"
+  ]
+ },
+ {
+  "id": 382,
+  "key": "cam15",
+  "title": "カメラズーム",
+  "origin": "webOS",
+  "category": "カメラ",
+  "type": "s",
+  "effect": "num",
+  "param": "%",
+  "default": 100.0,
+  "min": 100.0,
+  "max": 500.0
+ }
+]

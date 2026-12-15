@@ -1,0 +1,122 @@
+[
+ {
+  "id": 418,
+  "key": "pwa01",
+  "title": "PWAインストール",
+  "origin": "Windows Phone",
+  "category": "PWA",
+  "type": "b",
+  "effect": "ui",
+  "param": "pwa01",
+  "default": false
+ },
+ {
+  "id": 419,
+  "key": "pwa02",
+  "title": "PWA管理（一覧・更新・削除・検索・履歴）",
+  "origin": "Android",
+  "category": "PWA",
+  "type": "a",
+  "effect": "action",
+  "param": "pwaDelete"
+ },
+ {
+  "id": 420,
+  "key": "pwa05",
+  "title": "PWA通知",
+  "origin": "Firefox for Android",
+  "category": "PWA",
+  "type": "b",
+  "effect": "notify",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 421,
+  "key": "pwa06",
+  "title": "PWAバッジ",
+  "origin": "Firefox",
+  "category": "PWA",
+  "type": "b",
+  "effect": "notify",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 422,
+  "key": "pwa07",
+  "title": "PWA共有",
+  "origin": "Chrome",
+  "category": "PWA",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 423,
+  "key": "pwa08",
+  "title": "PWAショートカット",
+  "origin": "Safari",
+  "category": "PWA",
+  "type": "b",
+  "effect": "nav",
+  "param": "pwa08",
+  "default": false
+ },
+ {
+  "id": 424,
+  "key": "pwa09",
+  "title": "PWAオフライン",
+  "origin": "Opera",
+  "category": "PWA",
+  "type": "b",
+  "effect": "media",
+  "param": "pwa09",
+  "default": false
+ },
+ {
+  "id": 425,
+  "key": "pwa10",
+  "title": "PWAストレージ",
+  "origin": "Vivaldi",
+  "category": "PWA",
+  "type": "b",
+  "effect": "perf",
+  "param": "pwa10",
+  "default": false
+ },
+ {
+  "id": 426,
+  "key": "pwa12",
+  "title": "PWAの見た目",
+  "origin": "Arc",
+  "category": "PWA",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "テーマ",
+   "アイコン",
+   "起動画面",
+   "すべて"
+  ]
+ },
+ {
+  "id": 427,
+  "key": "pwa15",
+  "title": "PWAの開き方",
+  "origin": "webOS",
+  "category": "PWA",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "自動",
+  "options": [
+   "自動",
+   "ウィンドウ",
+   "タブ"
+  ]
+ }
+]

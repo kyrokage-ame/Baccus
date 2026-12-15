@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-40",
+ "name": "ウィジェット",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-40.json",
+ "count": 2
+}

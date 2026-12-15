@@ -1,0 +1,77 @@
+[
+ {
+  "id": 297,
+  "key": "offlineSave",
+  "title": "オフライン保存する内容",
+  "origin": "Pocket",
+  "category": "オフライン",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "ページ",
+  "options": [
+   "ページ",
+   "検索",
+   "翻訳",
+   "辞書",
+   "地図",
+   "動画",
+   "音楽",
+   "文書"
+  ]
+ },
+ {
+  "id": 298,
+  "key": "off09",
+  "title": "オフライン同期",
+  "origin": "macOS",
+  "category": "オフライン",
+  "type": "b",
+  "effect": "media",
+  "param": "off09",
+  "default": false
+ },
+ {
+  "id": 299,
+  "key": "off10",
+  "title": "オフライン管理（容量・期限・更新・履歴・統計）",
+  "origin": "Firefox for Android",
+  "category": "オフライン",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 300,
+  "key": "off12",
+  "title": "オフライン自動保存",
+  "origin": "Chrome",
+  "category": "オフライン",
+  "type": "b",
+  "effect": "data",
+  "param": "off12",
+  "default": false
+ },
+ {
+  "id": 301,
+  "key": "off15",
+  "title": "オフライン共有",
+  "origin": "Vivaldi",
+  "category": "オフライン",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 302,
+  "key": "off17",
+  "title": "オフライン通知",
+  "origin": "Arc",
+  "category": "オフライン",
+  "type": "b",
+  "effect": "notify",
+  "param": "",
+  "default": false
+ }
+]

@@ -1,0 +1,246 @@
+[
+ {
+  "id": 303,
+  "key": "auto01",
+  "title": "起動時の表示",
+  "origin": "Firefox",
+  "category": "自動化",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "前回タブ復元",
+  "options": [
+   "前回タブ復元",
+   "ホーム",
+   "空白",
+   "スタートページ"
+  ]
+ },
+ {
+  "id": 304,
+  "key": "auto04",
+  "title": "一定時間で自動再読み込み",
+  "origin": "Firefox",
+  "category": "自動化",
+  "type": "s",
+  "effect": "num",
+  "param": "min",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 60.0
+ },
+ {
+  "id": 305,
+  "key": "auto05",
+  "title": "タブ自動グループ化",
+  "origin": "Chrome",
+  "category": "自動化",
+  "type": "b",
+  "effect": "data",
+  "param": "autoGroup",
+  "default": false
+ },
+ {
+  "id": 306,
+  "key": "auto06",
+  "title": "ダウンロード完了で自動表示",
+  "origin": "Chrome",
+  "category": "自動化",
+  "type": "b",
+  "effect": "data",
+  "param": "dlOpen",
+  "default": false
+ },
+ {
+  "id": 307,
+  "key": "auto07",
+  "title": "ブックマーク自動整理",
+  "origin": "Firefox",
+  "category": "自動化",
+  "type": "b",
+  "effect": "data",
+  "param": "bmSort",
+  "default": false
+ },
+ {
+  "id": 308,
+  "key": "auto08",
+  "title": "履歴自動削除期間",
+  "origin": "Firefox",
+  "category": "自動化",
+  "type": "s",
+  "effect": "num",
+  "param": "day",
+  "default": 90.0,
+  "min": 0.0,
+  "max": 365.0
+ },
+ {
+  "id": 309,
+  "key": "auto09",
+  "title": "自動削除",
+  "origin": "Firefox",
+  "category": "自動化",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "キャッシュ",
+   "Cookie",
+   "両方"
+  ]
+ },
+ {
+  "id": 310,
+  "key": "auto11",
+  "title": "テーマ自動切替",
+  "origin": "iOS",
+  "category": "自動化",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "夜間にダーク",
+   "時刻で切替"
+  ]
+ },
+ {
+  "id": 311,
+  "key": "auto13",
+  "title": "バッテリー低下で軽量モード",
+  "origin": "Edge",
+  "category": "自動化",
+  "type": "b",
+  "effect": "perf",
+  "param": "batteryLite",
+  "default": false
+ },
+ {
+  "id": 312,
+  "key": "auto14",
+  "title": "メモリ逼迫でタブ凍結",
+  "origin": "Edge",
+  "category": "自動化",
+  "type": "b",
+  "effect": "perf",
+  "param": "memFreeze",
+  "default": false
+ },
+ {
+  "id": 313,
+  "key": "auto15",
+  "title": "長時間未使用タブを閉じる",
+  "origin": "Chrome",
+  "category": "自動化",
+  "type": "s",
+  "effect": "num",
+  "param": "hour",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 72.0
+ },
+ {
+  "id": 314,
+  "key": "auto16",
+  "title": "重複タブ自動検出",
+  "origin": "Vivaldi",
+  "category": "自動化",
+  "type": "b",
+  "effect": "data",
+  "param": "dupTabDetect",
+  "default": false
+ },
+ {
+  "id": 315,
+  "key": "auto17",
+  "title": "自動スクロール",
+  "origin": "Samsung Internet",
+  "category": "自動化",
+  "type": "b",
+  "effect": "nav",
+  "param": "autoScroll",
+  "default": false
+ },
+ {
+  "id": 316,
+  "key": "auto18",
+  "title": "自動スクロール速度",
+  "origin": "Samsung Internet",
+  "category": "自動化",
+  "type": "s",
+  "effect": "num",
+  "param": "px",
+  "default": 5.0,
+  "min": 1.0,
+  "max": 20.0
+ },
+ {
+  "id": 317,
+  "key": "macro01",
+  "title": "マクロ記録・再生・編集",
+  "origin": "Edge",
+  "category": "自動化",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 318,
+  "key": "macro06",
+  "title": "マクロ実行タイミング",
+  "origin": "Windows Phone",
+  "category": "自動化",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "定時",
+   "ページ読み込み時",
+   "タブ作成時",
+   "ダウンロード時"
+  ]
+ },
+ {
+  "id": 319,
+  "key": "macro10",
+  "title": "マクロで自動化する操作",
+  "origin": "Firefox for Android",
+  "category": "自動化",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "フォーム入力",
+  "options": [
+   "フォーム入力",
+   "クリック",
+   "スクロール",
+   "検索",
+   "翻訳",
+   "保存",
+   "通知"
+  ]
+ },
+ {
+  "id": 320,
+  "key": "macro17",
+  "title": "マクロの条件・繰り返し",
+  "origin": "Arc",
+  "category": "自動化",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "条件分岐",
+   "繰り返し",
+   "両方"
+  ]
+ }
+]

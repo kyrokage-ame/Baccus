@@ -1,0 +1,232 @@
+[
+ {
+  "id": 102,
+  "key": "translatePage",
+  "title": "翻訳ボタン・翻訳バー",
+  "origin": "Edge",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "翻訳ボタン",
+  "options": [
+   "翻訳ボタン",
+   "翻訳バー",
+   "原文と訳文の切替",
+   "オフ"
+  ]
+ },
+ {
+  "id": 103,
+  "key": "lang02",
+  "title": "選択テキスト翻訳",
+  "origin": "Safari",
+  "category": "翻訳・言語",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 104,
+  "key": "lang03",
+  "title": "翻訳先言語",
+  "origin": "Edge",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "日本語",
+  "options": [
+   "日本語",
+   "英語",
+   "韓国語",
+   "中国語"
+  ]
+ },
+ {
+  "id": 105,
+  "key": "lang05",
+  "title": "自動翻訳",
+  "origin": "Chrome",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "確認して翻訳",
+   "自動翻訳",
+   "言語検出のみ"
+  ]
+ },
+ {
+  "id": 106,
+  "key": "lang07",
+  "title": "文字方向",
+  "origin": "Firefox",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "自動",
+  "options": [
+   "自動",
+   "右から左",
+   "左から右"
+  ]
+ },
+ {
+  "id": 107,
+  "key": "lang09",
+  "title": "ルビ表示の強調",
+  "origin": "日本語ブラウザ",
+  "category": "翻訳・言語",
+  "type": "b",
+  "effect": "css",
+  "param": "ruby{font-size:120%}",
+  "default": false
+ },
+ {
+  "id": 108,
+  "key": "lang10",
+  "title": "縦書き表示",
+  "origin": "日本語ブラウザ",
+  "category": "翻訳・言語",
+  "type": "b",
+  "effect": "css",
+  "param": "body{writing-mode:vertical-rl!important}",
+  "default": false
+ },
+ {
+  "id": 109,
+  "key": "lang12",
+  "title": "文字コード",
+  "origin": "Firefox",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "自動",
+  "options": [
+   "自動",
+   "UTF-8",
+   "Shift_JIS",
+   "EUC-JP"
+  ]
+ },
+ {
+  "id": 110,
+  "key": "lang13",
+  "title": "辞書ポップアップ",
+  "origin": "Safari",
+  "category": "翻訳・言語",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 111,
+  "key": "lang18",
+  "title": "翻訳結果の保存・共有",
+  "origin": "Edge",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "履歴",
+   "コピー",
+   "共有",
+   "ブックマーク"
+  ]
+ },
+ {
+  "id": 112,
+  "key": "lang19",
+  "title": "サイト言語の優先順位",
+  "origin": "Firefox",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "日本語優先",
+  "options": [
+   "日本語優先",
+   "英語優先"
+  ]
+ },
+ {
+  "id": 113,
+  "key": "lang20",
+  "title": "IME入力中の検索抑制",
+  "origin": "日本語入力",
+  "category": "翻訳・言語",
+  "type": "b",
+  "effect": "input",
+  "param": "imeGuard",
+  "default": false
+ },
+ {
+  "id": 114,
+  "key": "aix06",
+  "title": "AI翻訳支援",
+  "origin": "Windows Phone",
+  "category": "翻訳・言語",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 115,
+  "key": "trx05",
+  "title": "音声翻訳",
+  "origin": "Firefox for Android",
+  "category": "翻訳・言語",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 116,
+  "key": "trx11",
+  "title": "翻訳除外サイト",
+  "origin": "Edge",
+  "category": "翻訳・言語",
+  "type": "b",
+  "effect": "ui",
+  "param": "trx11",
+  "default": false
+ },
+ {
+  "id": 117,
+  "key": "trx12",
+  "title": "翻訳用語集",
+  "origin": "Arc",
+  "category": "翻訳・言語",
+  "type": "b",
+  "effect": "data",
+  "param": "trx12",
+  "default": false
+ },
+ {
+  "id": 118,
+  "key": "trx18",
+  "title": "翻訳の品質・速度",
+  "origin": "iOS",
+  "category": "翻訳・言語",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "品質優先",
+   "速度優先"
+  ]
+ }
+]

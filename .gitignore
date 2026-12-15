@@ -1,0 +1,10 @@
+build/
+.theos/
+gecko/
+*.ipa
+*.apk
+*.deb
+__pycache__/
+.DS_Store
+.build/
+patches/gecko/sm-nojit/bench/octane/

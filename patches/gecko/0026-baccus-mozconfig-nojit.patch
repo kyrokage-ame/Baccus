@@ -1,0 +1,50 @@
+diff --git a/.mozconfig.baccus b/.mozconfig.baccus
+--- a/.mozconfig.baccus
++++ b/.mozconfig.baccus
+@@ -1,4 +1,6 @@
+ ac_add_options --enable-application=browser
++ac_add_options --enable-jit
++ac_add_options --enable-portable-baseline-interp
+ ac_add_options --enable-optimize="-O2"
+ ac_add_options --enable-lto=thin
+ ac_add_options --disable-tests
+diff --git a/.mozconfig.baccus-android b/.mozconfig.baccus-android
+--- a/.mozconfig.baccus-android
++++ b/.mozconfig.baccus-android
+@@ -1,4 +1,6 @@
+ ac_add_options --enable-application=mobile/android
++ac_add_options --enable-jit
++ac_add_options --enable-portable-baseline-interp
+ ac_add_options --target=aarch64-linux-android
+ ac_add_options --enable-optimize="-Os"
+ ac_add_options --enable-lto=cross
+diff --git a/.mozconfig.baccus-ios b/.mozconfig.baccus-ios
+--- a/.mozconfig.baccus-ios
++++ b/.mozconfig.baccus-ios
+@@ -1,4 +1,6 @@
+ ac_add_options --enable-application=mobile/ios
++ac_add_options --enable-jit
++ac_add_options --enable-portable-baseline-interp
+ ac_add_options --target=aarch64-apple-ios
+ ac_add_options --enable-ios-target=15.0
+ ac_add_options --enable-optimize="-Os"
+diff --git a/.mozconfig.baccus-ios15 b/.mozconfig.baccus-ios15
+--- a/.mozconfig.baccus-ios15
++++ b/.mozconfig.baccus-ios15
+@@ -1,4 +1,6 @@
+ ac_add_options --enable-application=mobile/ios
++ac_add_options --enable-jit
++ac_add_options --enable-portable-baseline-interp
+ ac_add_options --target=aarch64-apple-ios
+ ac_add_options --enable-ios-target=15.0
+ ac_add_options --enable-optimize="-Os"
+diff --git a/.mozconfig.baccus-js b/.mozconfig.baccus-js
+--- a/.mozconfig.baccus-js
++++ b/.mozconfig.baccus-js
+@@ -1,4 +1,6 @@
+ ac_add_options --enable-application=js
++ac_add_options --enable-jit
++ac_add_options --enable-portable-baseline-interp
+ ac_add_options --enable-optimize="-O2"
+ ac_add_options --enable-lto=thin
+ ac_add_options --disable-tests

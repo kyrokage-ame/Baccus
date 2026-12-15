@@ -1,0 +1,291 @@
+[
+ {
+  "id": 206,
+  "key": "videoSpeed",
+  "title": "動画再生速度",
+  "origin": "YouTube / Safari",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "1.0",
+  "options": [
+   "0.5",
+   "1.0",
+   "1.25",
+   "1.5",
+   "2.0"
+  ]
+ },
+ {
+  "id": 207,
+  "key": "backgroundAudio",
+  "title": "バックグラウンド音声",
+  "origin": "Safari",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 208,
+  "key": "mediaAutoplayLimit",
+  "title": "メディア自動再生制限",
+  "origin": "Safari",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "全て",
+  "options": [
+   "オフ",
+   "音声のみ",
+   "全て",
+   "Wi-Fi時のみ許可",
+   "動画プレビュー停止",
+   "プリロード停止"
+  ]
+ },
+ {
+  "id": 209,
+  "key": "lang16",
+  "title": "字幕フォントサイズ",
+  "origin": "Chrome",
+  "category": "音声・動画",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "px",
+  "default": 18.0,
+  "min": 12.0,
+  "max": 32.0
+ },
+ {
+  "id": 210,
+  "key": "media202",
+  "title": "動画の再生開始動作",
+  "origin": "HTML5",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ループ再生",
+   "ミュート開始",
+   "両方"
+  ]
+ },
+ {
+  "id": 211,
+  "key": "media204",
+  "title": "音声のみ再生",
+  "origin": "Firefox",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "media",
+  "param": "audioOnly",
+  "default": false
+ },
+ {
+  "id": 212,
+  "key": "media205",
+  "title": "動画画質選択表示",
+  "origin": "YouTube",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "自動",
+  "options": [
+   "自動",
+   "低",
+   "中",
+   "高"
+  ]
+ },
+ {
+  "id": 213,
+  "key": "media206",
+  "title": "動画ダウンロード表示",
+  "origin": "Firefox",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "media",
+  "param": "videoDl",
+  "default": false
+ },
+ {
+  "id": 214,
+  "key": "media207",
+  "title": "字幕スタイル",
+  "origin": "Chrome",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "白地黒文字",
+   "黒地白文字",
+   "自動表示",
+   "オフ"
+  ]
+ },
+ {
+  "id": 215,
+  "key": "media208",
+  "title": "再生位置記憶",
+  "origin": "YouTube",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "data",
+  "param": "playPosMemory",
+  "default": false
+ },
+ {
+  "id": 216,
+  "key": "media210",
+  "title": "動画コントロール表示",
+  "origin": "YouTube",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "10秒送りボタン",
+   "音量スライダー",
+   "すべて"
+  ]
+ },
+ {
+  "id": 217,
+  "key": "media212",
+  "title": "音声処理",
+  "origin": "Firefox",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "音量均一化",
+   "イコライザ",
+   "ノイズ抑制",
+   "空間オーディオ",
+   "すべて"
+  ]
+ },
+ {
+  "id": 218,
+  "key": "media213",
+  "title": "モノラル音声",
+  "origin": "アクセシビリティ",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "media",
+  "param": "monoAudio",
+  "default": false
+ },
+ {
+  "id": 219,
+  "key": "media214",
+  "title": "左右バランス",
+  "origin": "アクセシビリティ",
+  "category": "音声・動画",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 50.0,
+  "min": 0.0,
+  "max": 100.0
+ },
+ {
+  "id": 220,
+  "key": "media215",
+  "title": "メディアキー対応",
+  "origin": "Safari",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "media",
+  "param": "mediaKeys",
+  "default": false
+ },
+ {
+  "id": 221,
+  "key": "media216",
+  "title": "音声タブ表示・ミュート",
+  "origin": "Chrome",
+  "category": "音声・動画",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "再生中アイコン",
+   "ミュート切替",
+   "両方"
+  ]
+ },
+ {
+  "id": 222,
+  "key": "media218",
+  "title": "自動再生の許可サイト一覧",
+  "origin": "Firefox",
+  "category": "音声・動画",
+  "type": "a",
+  "effect": "action",
+  "param": "autoplayAllowList"
+ },
+ {
+  "id": 223,
+  "key": "media219",
+  "title": "動画の全画面自動回転",
+  "origin": "Android",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "media",
+  "param": "videoRotate",
+  "default": false
+ },
+ {
+  "id": 224,
+  "key": "media220",
+  "title": "動画の明るさ調整",
+  "origin": "CSS filter",
+  "category": "音声・動画",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "%",
+  "default": 100.0,
+  "min": 50.0,
+  "max": 150.0
+ },
+ {
+  "id": 225,
+  "key": "audio11",
+  "title": "音声コマンド",
+  "origin": "Firefox",
+  "category": "音声・動画",
+  "type": "b",
+  "effect": "ui",
+  "param": "audio11",
+  "default": false
+ },
+ {
+  "id": 226,
+  "key": "audio12",
+  "title": "音声メモ・録音・共有",
+  "origin": "Chrome",
+  "category": "音声・動画",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ }
+]

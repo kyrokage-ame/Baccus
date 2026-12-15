@@ -1,0 +1,2050 @@
+diff --git a/js/src/builtin/TestingFunctions.cpp b/js/src/builtin/TestingFunctions.cpp
+index a6d4f4e900..5e8b37f99d 100644
+--- a/js/src/builtin/TestingFunctions.cpp
++++ b/js/src/builtin/TestingFunctions.cpp
+@@ -2000,7 +2000,7 @@ static bool DisassembleBaselineICs(JSContext* cx, unsigned argc, Value* vp) {
+ 
+   RootedFunction fun(cx, &args[0].toObject().as<JSFunction>());
+ 
+-  if (!fun->hasJitScript()) {
++  if (!fun->hasJitScript() || jit::IsPortableBaselineInterpreterEnabled()) {
+     args.rval().setUndefined();
+     return true;
+   }
+@@ -5693,7 +5693,9 @@ static bool TestingFunc_assertJitStackInvariants(JSContext* cx, unsigned argc,
+                                                  Value* vp) {
+   CallArgs args = CallArgsFromVp(argc, vp);
+ 
+-  jit::AssertJitStackInvariants(cx);
++  if (!jit::IsPortableBaselineInterpreterEnabled()) {
++    jit::AssertJitStackInvariants(cx);
++  }
+   args.rval().setUndefined();
+   return true;
+ }
+diff --git a/js/src/jit/BaselineCacheIRCompiler.cpp b/js/src/jit/BaselineCacheIRCompiler.cpp
+index 5ae04c6f6c..f0ce2a0f88 100644
+--- a/js/src/jit/BaselineCacheIRCompiler.cpp
++++ b/js/src/jit/BaselineCacheIRCompiler.cpp
+@@ -2320,7 +2320,9 @@ ICAttachResult js::jit::AttachBaselineCacheIRStubLocked(
+   newStub->setTypeData(writer.typeData());
+ 
+ #ifdef ENABLE_PORTABLE_BASELINE_INTERP
+-  newStub->updateRawJitCode(pbl::GetICInterpreter());
++  if (IsPortableBaselineInterpreterEnabled()) {
++    newStub->updateRawJitCode(pbl::SelectICHandler(stubInfo));
++  }
+ #endif
+ 
+   stub->addNewStub(icEntry, newStub);
+diff --git a/js/src/jit/BaselineIC.h b/js/src/jit/BaselineIC.h
+index 437f53cf3d..1ec837ee35 100644
+--- a/js/src/jit/BaselineIC.h
++++ b/js/src/jit/BaselineIC.h
+@@ -13,6 +13,7 @@
+ 
+ #include "jit/ICState.h"
+ #include "jit/JitCode.h"
++#include "jit/JitOptions.h"
+ #include "jit/shared/Assembler-shared.h"
+ #include "jit/TypeData.h"
+ #include "js/TypeDecls.h"
+@@ -191,7 +192,20 @@ class ICStub {
+     return isFallback();
+   }
+ 
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
++#if defined(JS_PBL_WITH_JIT)
++  JitCode* jitCode() {
++    MOZ_ASSERT(!usesTrampolineCode());
++    if (IsPortableBaselineInterpreterEnabled()) {
++      return nullptr;
++    }
++    return JitCode::FromExecutable(stubCode_);
++  }
++  bool hasJitCode() {
++    return !IsPortableBaselineInterpreterEnabled() && !!stubCode_;
++  }
++  uint8_t* rawJitCode() const { return stubCode_; }
++  void updateRawJitCode(uint8_t* ptr) { stubCode_ = ptr; }
++#elif !defined(ENABLE_PORTABLE_BASELINE_INTERP)
+   JitCode* jitCode() {
+     MOZ_ASSERT(!usesTrampolineCode());
+     return JitCode::FromExecutable(stubCode_);
+diff --git a/js/src/jit/CacheIR.cpp b/js/src/jit/CacheIR.cpp
+index 2e36b9a075..f6365c3b75 100644
+--- a/js/src/jit/CacheIR.cpp
++++ b/js/src/jit/CacheIR.cpp
+@@ -7716,8 +7716,11 @@ static bool HasOptimizableLastIndexSlot(RegExpObject* regexp, JSContext* cx) {
+ // We store a pointer to this in the IC stub to ensure GC doesn't discard it.
+ static JitCode* GetOrCreateRegExpStub(JSContext* cx, InlinableNative native) {
+ #ifdef ENABLE_PORTABLE_BASELINE_INTERP
+-  return nullptr;
+-#else
++  if (IsPortableBaselineInterpreterEnabled()) {
++    return nullptr;
++  }
++#endif
++#if !defined(ENABLE_PORTABLE_BASELINE_INTERP) || defined(JS_PBL_WITH_JIT)
+   // The stubs assume the global has non-null RegExpStatics and match result
+   // shape.
+   if (!GlobalObject::getRegExpStatics(cx, cx->global()) ||
+@@ -7750,6 +7753,8 @@ static JitCode* GetOrCreateRegExpStub(JSContext* cx, InlinableNative native) {
+     return nullptr;
+   }
+   return code;
++#else
++  return nullptr;
+ #endif
+ }
+ 
+diff --git a/js/src/jit/CacheIRWriter.h b/js/src/jit/CacheIRWriter.h
+index 08a44c134f..fd23a2ab4c 100644
+--- a/js/src/jit/CacheIRWriter.h
++++ b/js/src/jit/CacheIRWriter.h
+@@ -22,6 +22,7 @@
+ #include "jit/CacheIROpsGenerated.h"
+ #include "jit/CompactBuffer.h"
+ #include "jit/ICState.h"
++#include "jit/JitOptions.h"
+ #include "jit/Simulator.h"
+ #include "jit/TypeData.h"
+ #include "js/AllocPolicy.h"
+@@ -544,11 +545,11 @@ class MOZ_RAII CacheIRWriter : public JS::CustomAutoRooter {
+     CallFlags flags(CallFlags::Spread);
+     ValOperandId argId = loadArgumentFixedSlot(kind, argc, flags);
+ #ifdef ENABLE_PORTABLE_BASELINE_INTERP
+-    // PBL doesn't support implicit unboxing of objects.
+-    return guardToObject(argId);
+-#else
+-    return ObjOperandId(argId.id());
++    if (IsPortableBaselineInterpreterEnabled()) {
++      return guardToObject(argId);
++    }
+ #endif
++    return ObjOperandId(argId.id());
+   }
+ 
+   void callNativeFunction(ObjOperandId calleeId, Int32OperandId argc, JSOp op,
+diff --git a/js/src/jit/Jit.cpp b/js/src/jit/Jit.cpp
+index 5b3d0e93f2..f66308d49c 100644
+--- a/js/src/jit/Jit.cpp
++++ b/js/src/jit/Jit.cpp
+@@ -28,7 +28,7 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(JSContext* cx,
+   // We don't want to call the interpreter stub here (because
+   // C++ -> interpreterStub -> C++ is slower than staying in C++).
+   MOZ_ASSERT(code);
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
++#if !defined(ENABLE_PORTABLE_BASELINE_INTERP)
+   MOZ_ASSERT(code != cx->runtime()->jitRuntime()->interpreterStub().value);
+   MOZ_ASSERT(IsBaselineInterpreterEnabled());
+ #else
+@@ -96,31 +96,38 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(JSContext* cx,
+     AssertRealmUnchanged aru(cx);
+     JitActivation activation(cx);
+ 
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
+-    EnterJitCode enter = cx->runtime()->jitRuntime()->enterJit();
+-
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
++    if (IsPortableBaselineInterpreterEnabled()) {
++      (void)code;
+ #  ifdef DEBUG
+-    nogc.reset();
++      nogc.reset();
+ #  endif
+-    CALL_GENERATED_CODE(enter, code, maxArgc, maxArgv, /* osrFrame = */ nullptr,
+-                        calleeToken, envChain, /* osrNumStackValues = */ 0,
+-                        result.address());
+-#else  // !ENABLE_PORTABLE_BASELINE_INTERP
+-    (void)code;
++      if (!pbl::PortablebaselineInterpreterStackCheck(cx, state,
++                                                      numActualArgs)) {
++        return EnterJitStatus::NotEntered;
++      }
++      unsigned numFormals =
++          state.isInvoke() ? state.script()->function()->nargs() : 0;
++      if (!pbl::PortableBaselineTrampoline(cx, maxArgc, maxArgv, numFormals,
++                                           calleeToken, envChain,
++                                           result.address())) {
++        return EnterJitStatus::Error;
++      }
++    } else
++#endif
++    {
++#if !defined(ENABLE_PORTABLE_BASELINE_INTERP) || defined(JS_PBL_WITH_JIT)
++      EnterJitCode enter = cx->runtime()->jitRuntime()->enterJit();
++
+ #  ifdef DEBUG
+-    nogc.reset();
++      nogc.reset();
+ #  endif
+-    if (!pbl::PortablebaselineInterpreterStackCheck(cx, state, numActualArgs)) {
+-      return EnterJitStatus::NotEntered;
+-    }
+-    unsigned numFormals =
+-        state.isInvoke() ? state.script()->function()->nargs() : 0;
+-    if (!pbl::PortableBaselineTrampoline(cx, maxArgc, maxArgv, numFormals,
+-                                         calleeToken, envChain,
+-                                         result.address())) {
+-      return EnterJitStatus::Error;
++      CALL_GENERATED_CODE(enter, code, maxArgc, maxArgv, nullptr, calleeToken,
++                          envChain, 0, result.address());
++#else
++      MOZ_CRASH("no JIT backend");
++#endif
+     }
+-#endif  // ENABLE_PORTABLE_BASELINE_INTERP
+   }
+ 
+   // Ensure the counter was reset to zero after exiting from JIT code.
+@@ -187,7 +194,22 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, RunState& state) {
+ 
+     script->incWarmUpCounter();
+ 
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
++    if (IsPortableBaselineInterpreterEnabled()) {
++      jit::MethodStatus status =
++          pbl::CanEnterPortableBaselineInterpreter(cx, state);
++      if (status == jit::Method_Error) {
++        return EnterJitStatus::Error;
++      }
++      if (status == jit::Method_Compiled) {
++        code = script->jitCodeRaw();
++        break;
++      }
++      return EnterJitStatus::NotEntered;
++    }
++#endif
++
++#if !defined(ENABLE_PORTABLE_BASELINE_INTERP) || defined(JS_PBL_WITH_JIT)
+     // Try to Ion-compile.
+     if (jit::IsIonEnabled(cx)) {
+       jit::MethodStatus status = jit::CanEnterIon(cx, state);
+@@ -226,20 +248,6 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, RunState& state) {
+       }
+     }
+ 
+-#else  // !ENABLE_PORTABLE_BASELINE_INTERP
+-
+-    // Try to enter the Portable Baseline Interpreter.
+-    if (IsPortableBaselineInterpreterEnabled()) {
+-      jit::MethodStatus status =
+-          pbl::CanEnterPortableBaselineInterpreter(cx, state);
+-      if (status == jit::Method_Error) {
+-        return EnterJitStatus::Error;
+-      }
+-      if (status == jit::Method_Compiled) {
+-        code = script->jitCodeRaw();
+-        break;
+-      }
+-    }
+ #endif
+ 
+     return EnterJitStatus::NotEntered;
+diff --git a/js/src/jit/JitContext.cpp b/js/src/jit/JitContext.cpp
+index 871f8a99b6..4629b89f7b 100644
+--- a/js/src/jit/JitContext.cpp
++++ b/js/src/jit/JitContext.cpp
+@@ -85,6 +85,23 @@ JitContext::~JitContext() {
+   TlsJitContext.set(nullptr);
+ }
+ 
++#ifdef JS_PBL_WITH_JIT
++static bool ProbeExecutableMemory() {
++  size_t size = ExecutableCodePageSize;
++  void* p = AllocateExecutableMemory(size, ProtectionSetting::Writable,
++                                     MemCheckKind::MakeUndefined);
++  if (!p) {
++    return false;
++  }
++  bool ok = ReprotectRegion(p, size, ProtectionSetting::Executable,
++                            MustFlushICache::No) &&
++            ReprotectRegion(p, size, ProtectionSetting::Writable,
++                            MustFlushICache::No);
++  DeallocateExecutableMemory(p, size);
++  return ok;
++}
++#endif
++
+ bool jit::InitializeJit() {
+   if (!TlsJitContext.init()) {
+     return false;
+@@ -140,11 +157,35 @@ bool jit::InitializeJit() {
+   JitOptions.supportsUnalignedAccesses = supportsUnaligned;
+   JitOptions.enable_regexp_unaligned_accesses = supportsUnaligned;
+ 
++#ifdef JS_PBL_WITH_JIT
++  if (const char* env = getenv("MOZ_JS_NOJIT_TIER")) {
++    if (env[0] == '1') {
++      JitOptions.disableJitBackend = true;
++    }
++  }
++#endif
++
+   if (HasJitBackend()) {
++#ifdef JS_PBL_WITH_JIT
++    if (!InitProcessExecutableMemory()) {
++      JitOptions.disableJitBackend = true;
++    } else if (!ProbeExecutableMemory()) {
++      ReleaseProcessExecutableMemory();
++      JitOptions.disableJitBackend = true;
++    }
++#else
+     if (!InitProcessExecutableMemory()) {
+       return false;
+     }
++#endif
++  }
++
++#ifdef JS_PBL_WITH_JIT
++  if (!HasJitBackend()) {
++    JitOptions.portableBaselineInterpreter = true;
++    JitOptions.setEagerPortableBaselineInterpreter();
+   }
++#endif
+ 
+   PerfSpewer::Init();
+   return true;
+diff --git a/js/src/jit/JitFrames.cpp b/js/src/jit/JitFrames.cpp
+index dee518d7c9..ae23129db0 100644
+--- a/js/src/jit/JitFrames.cpp
++++ b/js/src/jit/JitFrames.cpp
+@@ -1197,10 +1197,12 @@ static void TraceBaselineStubFrame(JSTracer* trc, const JSJitFrameIter& frame) {
+       MOZ_ASSERT(stub->toCacheIRStub()->makesGCCalls());
+       stub->toCacheIRStub()->trace(trc);
+ 
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
+-      for (int i = 0; i < stub->jitCode()->localTracingSlots(); ++i) {
+-        TraceRoot(trc, layout->locallyTracedValuePtr(i),
+-                  "baseline-local-tracing-slot");
++#if !defined(ENABLE_PORTABLE_BASELINE_INTERP) || defined(JS_PBL_WITH_JIT)
++      if (!IsPortableBaselineInterpreterEnabled()) {
++        for (int i = 0; i < stub->jitCode()->localTracingSlots(); ++i) {
++          TraceRoot(trc, layout->locallyTracedValuePtr(i),
++                    "baseline-local-tracing-slot");
++        }
+       }
+ #endif
+     }
+diff --git a/js/src/jit/JitOptions.h b/js/src/jit/JitOptions.h
+index 7a65eadd0d..2586fd6b2f 100644
+--- a/js/src/jit/JitOptions.h
++++ b/js/src/jit/JitOptions.h
+@@ -10,6 +10,10 @@
+ #include "jit/IonTypes.h"
+ #include "js/TypeDecls.h"
+ 
++#if defined(ENABLE_PORTABLE_BASELINE_INTERP) && !defined(JS_CODEGEN_NONE)
++#  define JS_PBL_WITH_JIT 1
++#endif
++
+ namespace js {
+ namespace jit {
+ 
+@@ -199,7 +203,11 @@ inline bool IsBaselineInterpreterEnabled() {
+   return HasJitBackend() && JitOptions.baselineInterpreter;
+ }
+ 
+-#ifdef ENABLE_PORTABLE_BASELINE_INTERP
++#if defined(JS_PBL_WITH_JIT)
++inline bool IsPortableBaselineInterpreterEnabled() {
++  return JitOptions.portableBaselineInterpreter && !HasJitBackend();
++}
++#elif defined(ENABLE_PORTABLE_BASELINE_INTERP)
+ inline bool IsPortableBaselineInterpreterEnabled() {
+   return JitOptions.portableBaselineInterpreter;
+ }
+diff --git a/js/src/jit/JitScript.h b/js/src/jit/JitScript.h
+index 694e4f6f72..4bdafe3b03 100644
+--- a/js/src/jit/JitScript.h
++++ b/js/src/jit/JitScript.h
+@@ -397,6 +397,8 @@ class alignas(uintptr_t) JitScript final
+   // used for Ion hints.
+   uint32_t warmUpCountAtLastICStub_ = 0;
+ 
++  js::UniquePtr<uint8_t[], JS::FreePolicy> pblOps_;
++
+   ICScript icScript_;
+   // End of fields.
+ 
+@@ -410,6 +412,9 @@ class alignas(uintptr_t) JitScript final
+ 
+   JSScript* owningScript() const { return owningScript_; }
+ 
++  uint8_t* pblOps() const { return pblOps_.get(); }
++  void setPblOps(uint8_t* ops) { pblOps_.reset(ops); }
++
+   [[nodiscard]] bool ensureHasCachedBaselineJitData(JSContext* cx,
+                                                     HandleScript script);
+   [[nodiscard]] bool ensureHasCachedIonData(JSContext* cx, HandleScript script);
+diff --git a/js/src/jsapi.cpp b/js/src/jsapi.cpp
+index cf8370cc81..89ec74294a 100644
+--- a/js/src/jsapi.cpp
++++ b/js/src/jsapi.cpp
+@@ -4712,6 +4712,14 @@ JS_PUBLIC_API bool JS_GetGlobalJitCompilerOption(JSContext* cx,
+     case JSJITCOMPILER_FULL_DEBUG_CHECKS:
+       *valueOut = jit::JitOptions.fullDebugChecks ? 1 : 0;
+       break;
++#  endif
++#  ifdef ENABLE_PORTABLE_BASELINE_INTERP
++    case JSJITCOMPILER_PORTABLE_BASELINE_ENABLE:
++      *valueOut = jit::JitOptions.portableBaselineInterpreter;
++      break;
++    case JSJITCOMPILER_PORTABLE_BASELINE_WARMUP_THRESHOLD:
++      *valueOut = jit::JitOptions.portableBaselineInterpreterWarmUpThreshold;
++      break;
+ #  endif
+     default:
+       return false;
+diff --git a/js/src/vm/PortableBaselineInterpret.cpp b/js/src/vm/PortableBaselineInterpret.cpp
+index deb4920a1c..139d816d50 100644
+--- a/js/src/vm/PortableBaselineInterpret.cpp
++++ b/js/src/vm/PortableBaselineInterpret.cpp
+@@ -164,7 +164,9 @@ struct StackValNative {
+ 
+ // Assert that the stack alignment is no more than the size of a
+ // StackValNative -- we rely on this when setting up call frames.
++#ifndef JS_PBL_WITH_JIT
+ static_assert(JitStackAlignment <= sizeof(StackValNative));
++#endif
+ 
+ #define PUSH(val) *--sp = (val)
+ #define POP() (*sp++)
+@@ -215,9 +217,9 @@ struct Stack {
+     return sizeof(StackVal) * (reinterpret_cast<StackVal*>(fp) - sp);
+   }
+ 
+-  [[nodiscard]] MOZ_ALWAYS_INLINE BaselineFrame* pushFrame(StackVal* sp,
+-                                                           JSContext* cx,
+-                                                           JSObject* envChain) {
++  [[nodiscard]] MOZ_ALWAYS_INLINE BaselineFrame* pushFrame(
++      StackVal* sp, JSContext* cx, JSObject* envChain,
++      JSScript* knownScript = nullptr) {
+     TRACE_PRINTF("pushFrame: sp = %p fp = %p\n", sp, fp);
+     if (sp == base) {
+       return nullptr;
+@@ -234,7 +236,7 @@ struct Stack {
+ 
+     frame->setFlags(BaselineFrame::Flags::RUNNING_IN_INTERPRETER);
+     frame->setEnvironmentChain(envChain);
+-    JSScript* script = frame->script();
++    JSScript* script = knownScript ? knownScript : frame->script();
+     frame->setICScript(script->jitScript()->icScript());
+     frame->setInterpreterFieldsForPrologue(script);
+ #ifdef DEBUG
+@@ -5476,17 +5478,19 @@ DEFINE_IC(GetName, 1, {
+ 
+ DEFINE_IC(Call, 1, {
+   uint32_t argc = uint32_t(arg0);
+-  uint32_t totalArgs =
+-      argc + ctx.icregs.extraArgs;  // this, callee, (constructing?), func args
++  uint32_t totalArgs = argc + ctx.icregs.extraArgs;
+   Value* args = reinterpret_cast<Value*>(&sp[0]);
+-  TRACE_PRINTF("Call fallback: argc %d totalArgs %d args %p\n", argc, totalArgs,
+-               args);
+-  // Reverse values on the stack.
+-  std::reverse(args, args + totalArgs);
+   {
+     PUSH_FALLBACK_IC_FRAME();
+-    if (!DoCallFallback(cx, ctx.frame, fallback, argc, args, &ctx.state.res)) {
+-      std::reverse(args, args + totalArgs);
++    JS::RootedValueVector argv(cx);
++    if (!argv.resize(totalArgs)) {
++      ReportOutOfMemory(cx);
++      goto error;
++    }
++    for (uint32_t i = 0; i < totalArgs; i++) {
++      argv[i].set(args[totalArgs - 1 - i]);
++    }
++    if (!DoCallFallback(cx, ctx.frame, fallback, argc, argv.begin(), &ctx.state.res)) {
+       goto error;
+     }
+   }
+@@ -5496,17 +5500,19 @@ DEFINE_IC_ALIAS(CallConstructing, Call);
+ 
+ DEFINE_IC(SpreadCall, 1, {
+   uint32_t argc = uint32_t(arg0);
+-  uint32_t totalArgs =
+-      argc + ctx.icregs.extraArgs;  // this, callee, (constructing?), func args
++  uint32_t totalArgs = argc + ctx.icregs.extraArgs;
+   Value* args = reinterpret_cast<Value*>(&sp[0]);
+-  TRACE_PRINTF("Call fallback: argc %d totalArgs %d args %p\n", argc, totalArgs,
+-               args);
+-  // Reverse values on the stack.
+-  std::reverse(args, args + totalArgs);
+   {
+     PUSH_FALLBACK_IC_FRAME();
+-    if (!DoSpreadCallFallback(cx, ctx.frame, fallback, args, &ctx.state.res)) {
+-      std::reverse(args, args + totalArgs);
++    JS::RootedValueVector argv(cx);
++    if (!argv.resize(totalArgs)) {
++      ReportOutOfMemory(cx);
++      goto error;
++    }
++    for (uint32_t i = 0; i < totalArgs; i++) {
++      argv[i].set(args[totalArgs - 1 - i]);
++    }
++    if (!DoSpreadCallFallback(cx, ctx.frame, fallback, argv.begin(), &ctx.state.res)) {
+       goto error;
+     }
+   }
+@@ -5580,8 +5586,14 @@ DEFINE_IC(BindName, 1, {
+ DEFINE_IC(SetProp, 2, {
+   IC_LOAD_VAL(value0, 0);
+   IC_LOAD_VAL(value1, 1);
++  JSOp setOp = JSOp(*ctx.frame->interpreterPC());
++  Value* setStack = (setOp == JSOp::SetProp || setOp == JSOp::StrictSetProp ||
++                     setOp == JSOp::SetName || setOp == JSOp::StrictSetName ||
++                     setOp == JSOp::SetGName || setOp == JSOp::StrictSetGName)
++                        ? reinterpret_cast<Value*>(ctx.sp())
++                        : nullptr;
+   PUSH_FALLBACK_IC_FRAME();
+-  if (!DoSetPropFallback(cx, ctx.frame, fallback, nullptr, value0, value1)) {
++  if (!DoSetPropFallback(cx, ctx.frame, fallback, setStack, value0, value1)) {
+     goto error;
+   }
+ });
+@@ -5757,12 +5769,527 @@ uint8_t* GetICInterpreter() {
+   return reinterpret_cast<uint8_t*>(&ICInterpretOps);
+ }
+ 
++namespace {
++
++constexpr uint32_t kW = sizeof(uintptr_t);
++
++MOZ_ALWAYS_INLINE const uint8_t* StubData(ICStub* stub) {
++  return reinterpret_cast<const uint8_t*>(stub) + sizeof(ICCacheIRStub);
++}
++MOZ_ALWAYS_INLINE uintptr_t StubWord(const uint8_t* d, uint32_t off) {
++  return *reinterpret_cast<const uintptr_t*>(d + off);
++}
++MOZ_ALWAYS_INLINE int32_t StubInt32(const uint8_t* d, uint32_t off) {
++  return *reinterpret_cast<const int32_t*>(d + off);
++}
++MOZ_ALWAYS_INLINE bool ShapeIs(JSObject* obj, const uint8_t* d, uint32_t off) {
++  return reinterpret_cast<uintptr_t>(obj->shape()) == StubWord(d, off);
++}
++MOZ_ALWAYS_INLINE uint64_t FixedSlotBits(JSObject* obj, int32_t off) {
++  return reinterpret_cast<const Value*>(reinterpret_cast<uintptr_t>(obj) + off)
++      ->asRawBits();
++}
++MOZ_ALWAYS_INLINE uint64_t DynamicSlotBits(JSObject* obj, int32_t off) {
++  return obj->as<NativeObject>()
++      .getSlotsUnchecked()[off / sizeof(Value)]
++      .get()
++      .asRawBits();
++}
++
++uint64_t ICObjShapeFixedLoad(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                             ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  if (MOZ_LIKELY(v.isObject())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      return FixedSlotBits(obj, StubInt32(d, kW));
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++uint64_t ICObjShapeDynamicLoad(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                               ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  if (MOZ_LIKELY(v.isObject())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      return DynamicSlotBits(obj, StubInt32(d, kW));
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++uint64_t ICObjProtoFixedLoad(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                             ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  if (MOZ_LIKELY(v.isObject())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      JSObject* holder = reinterpret_cast<JSObject*>(StubWord(d, kW));
++      if (MOZ_LIKELY(ShapeIs(holder, d, 2 * kW))) {
++        return FixedSlotBits(holder, StubInt32(d, 3 * kW));
++      }
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++uint64_t ICObjProtoDynamicLoad(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                               ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  if (MOZ_LIKELY(v.isObject())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      JSObject* holder = reinterpret_cast<JSObject*>(StubWord(d, kW));
++      if (MOZ_LIKELY(ShapeIs(holder, d, 2 * kW))) {
++        return DynamicSlotBits(holder, StubInt32(d, 3 * kW));
++      }
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++uint64_t ICGlobalDynamicLoad(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                             ICCtx& ctx) {
++  const uint8_t* d = StubData(stub);
++  const uint32_t* gen = reinterpret_cast<const uint32_t*>(StubWord(d, kW));
++  if (MOZ_LIKELY(*gen == uint32_t(StubInt32(d, 0)))) {
++    JSObject* holder = reinterpret_cast<JSObject*>(StubWord(d, 2 * kW));
++    return DynamicSlotBits(holder, StubInt32(d, 3 * kW));
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++uint64_t ICObjShapeFixedStore(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                              ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  if (MOZ_LIKELY(v.isObject())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      GCPtr<Value>* slot = reinterpret_cast<GCPtr<Value>*>(
++          reinterpret_cast<uintptr_t>(obj) + StubInt32(d, kW));
++      slot->set(Value::fromRawBits(arg1));
++      return 0;
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++uint64_t ICObjShapeDynamicStore(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                                ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  if (MOZ_LIKELY(v.isObject())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      NativeObject* nobj = &obj->as<NativeObject>();
++      size_t dynSlot = size_t(StubInt32(d, kW)) / sizeof(Value);
++      nobj->getSlotsUnchecked()[dynSlot].set(nobj, HeapSlot::Slot,
++                                             dynSlot + nobj->numFixedSlots(),
++                                             Value::fromRawBits(arg1));
++      return 0;
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++uint64_t ICDenseElementLoad(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                            ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  Value idx = Value::fromRawBits(arg1);
++  if (MOZ_LIKELY(v.isObject() && idx.isInt32())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      NativeObject* nobj = &obj->as<NativeObject>();
++      int32_t index = idx.toInt32();
++      if (MOZ_LIKELY(index >= 0 &&
++                     uint32_t(index) < nobj->getDenseInitializedLength())) {
++        Value val = nobj->getElementsHeader()->elements()[index].get();
++        if (MOZ_LIKELY(!val.isMagic())) {
++          return val.asRawBits();
++        }
++      }
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++template <int N>
++uint64_t ICAddFixedSlot(uint64_t arg0, uint64_t arg1, ICStub* stub,
++                        ICCtx& ctx) {
++  Value v = Value::fromRawBits(arg0);
++  if (MOZ_LIKELY(v.isObject())) {
++    JSObject* obj = &v.toObject();
++    const uint8_t* d = StubData(stub);
++    if (MOZ_LIKELY(ShapeIs(obj, d, 0))) {
++      for (int k = 0; k < N; k++) {
++        JSObject* proto =
++            reinterpret_cast<JSObject*>(StubWord(d, (1 + 2 * k) * kW));
++        if (!ShapeIs(proto, d, (2 + 2 * k) * kW)) {
++          return CallNextIC(arg0, arg1, stub, ctx);
++        }
++      }
++      obj->setShape(reinterpret_cast<Shape*>(StubWord(d, (2 + 2 * N) * kW)));
++      reinterpret_cast<GCPtr<Value>*>(reinterpret_cast<uintptr_t>(obj) +
++                                      StubInt32(d, (1 + 2 * N) * kW))
++          ->init(Value::fromRawBits(arg1));
++      return 0;
++    }
++  }
++  return CallNextIC(arg0, arg1, stub, ctx);
++}
++
++class StubMatcher {
++  CacheIRReader r_;
++  bool ok_ = true;
++
++ public:
++  explicit StubMatcher(const CacheIRStubInfo* info) : r_(info) {}
++  StubMatcher& op(CacheOp o) {
++    ok_ = ok_ && r_.more() && r_.readOp() == o;
++    return *this;
++  }
++  StubMatcher& id(uint8_t expected) {
++    ok_ = ok_ && r_.more() && r_.valOperandId().id() == expected;
++    return *this;
++  }
++  StubMatcher& field(uint32_t expected) {
++    ok_ = ok_ && r_.more() && r_.stubOffset() == expected;
++    return *this;
++  }
++  StubMatcher& flag(bool expected) {
++    ok_ = ok_ && r_.more() && r_.readBool() == expected;
++    return *this;
++  }
++  StubMatcher& take(uint8_t* out) {
++    ok_ = ok_ && r_.more();
++    if (ok_) {
++      *out = r_.valOperandId().id();
++    }
++    return *this;
++  }
++  bool done() const { return ok_ && !r_.more(); }
++};
++
++}
++
++uint8_t* SelectICHandler(const CacheIRStubInfo* info) {
++  auto h = [](ICStubFunc f) { return reinterpret_cast<uint8_t*>(f); };
++  if (info->stubDataOffset() != sizeof(ICCacheIRStub)) {
++    return GetICInterpreter();
++  }
++  CacheKind kind = info->kind();
++  if (kind == CacheKind::GetProp || kind == CacheKind::GetElem) {
++    for (CacheOp load :
++         {CacheOp::LoadFixedSlotResult, CacheOp::LoadDynamicSlotResult}) {
++      StubMatcher m(info);
++      m.op(CacheOp::GuardToObject).id(0).op(CacheOp::GuardShape).id(0).field(
++           0)
++          .op(load)
++          .id(0)
++          .field(kW);
++      if (m.done()) {
++        return load == CacheOp::LoadFixedSlotResult
++                   ? h(ICObjShapeFixedLoad)
++                   : h(ICObjShapeDynamicLoad);
++      }
++      StubMatcher p(info);
++      p.op(CacheOp::GuardToObject).id(0).op(CacheOp::GuardShape).id(0).field(
++           0)
++          .op(CacheOp::LoadObject)
++          .id(1)
++          .field(kW)
++          .op(CacheOp::GuardShape)
++          .id(1)
++          .field(2 * kW)
++          .op(load)
++          .id(1)
++          .field(3 * kW);
++      if (p.done()) {
++        return load == CacheOp::LoadFixedSlotResult
++                   ? h(ICObjProtoFixedLoad)
++                   : h(ICObjProtoDynamicLoad);
++      }
++    }
++  }
++  if (kind == CacheKind::GetElem) {
++    StubMatcher m(info);
++    m.op(CacheOp::GuardToObject).id(0).op(CacheOp::GuardToInt32).id(1)
++        .op(CacheOp::GuardShape)
++        .id(0)
++        .field(0)
++        .op(CacheOp::LoadDenseElementResult)
++        .id(0)
++        .id(1)
++        .flag(false);
++    if (m.done()) {
++      return h(ICDenseElementLoad);
++    }
++    StubMatcher n(info);
++    n.op(CacheOp::GuardToObject).id(0).op(CacheOp::GuardToInt32).id(1)
++        .op(CacheOp::GuardShape)
++        .id(0)
++        .field(0)
++        .op(CacheOp::LoadDenseElementResult)
++        .id(0)
++        .id(1)
++        .flag(true);
++    if (n.done()) {
++      return h(ICDenseElementLoad);
++    }
++  }
++  if (kind == CacheKind::GetName) {
++    StubMatcher m(info);
++    m.op(CacheOp::GuardGlobalGeneration).field(0).field(kW)
++        .op(CacheOp::LoadObject)
++        .id(1)
++        .field(2 * kW)
++        .op(CacheOp::LoadDynamicSlotResult)
++        .id(1)
++        .field(3 * kW);
++    if (m.done()) {
++      return h(ICGlobalDynamicLoad);
++    }
++  }
++  if (kind == CacheKind::SetProp) {
++    static constexpr ICStubFunc addFixed[] = {
++        ICAddFixedSlot<0>, ICAddFixedSlot<1>, ICAddFixedSlot<2>,
++        ICAddFixedSlot<3>, ICAddFixedSlot<4>};
++    for (int n = 0; n < 5; n++) {
++      StubMatcher m(info);
++      m.op(CacheOp::GuardToObject).id(0).op(CacheOp::GuardShape).id(0).field(
++          0);
++      for (int k = 0; k < n; k++) {
++        uint8_t result = 0xff;
++        uint8_t receiver = 0xff;
++        m.op(CacheOp::LoadProtoObject)
++            .take(&result)
++            .field((1 + 2 * k) * kW)
++            .take(&receiver);
++        m.op(CacheOp::GuardShape).id(result).field((2 + 2 * k) * kW);
++      }
++      m.op(CacheOp::AddAndStoreFixedSlot)
++          .id(0)
++          .field((1 + 2 * n) * kW)
++          .id(1)
++          .field((2 + 2 * n) * kW)
++          .flag(false);
++      if (m.done()) {
++        return h(addFixed[n]);
++      }
++    }
++    for (CacheOp store :
++         {CacheOp::StoreFixedSlot, CacheOp::StoreDynamicSlot}) {
++      StubMatcher m(info);
++      m.op(CacheOp::GuardToObject).id(0).op(CacheOp::GuardShape).id(0).field(
++           0)
++          .op(store)
++          .id(0)
++          .field(kW)
++          .id(1);
++      if (m.done()) {
++        return store == CacheOp::StoreFixedSlot ? h(ICObjShapeFixedStore)
++                                                : h(ICObjShapeDynamicStore);
++      }
++    }
++  }
++  return GetICInterpreter();
++}
++
++
+ /*
+  * -----------------------------------------------
+  * Main JSOp interpreter
+  * -----------------------------------------------
+  */
+ 
++enum : uint8_t {
++  kFSetLocalPop = JSOP_LIMIT,
++  kFSetLocalPopGetLocal,
++  kFSetArgPop,
++  kFGetLocalGetLocal,
++  kFGetLocalGetArg,
++  kFGetLocalGetProp,
++  kFGetArgGetProp,
++  kFIncLocal,
++  kFIncLocalNumeric,
++  kFCmpJumpIfFalse,
++  kFGetLocalArith,
++  kFInt8Arith,
++  kFPopGetLocal,
++  kFusedEnd
++};
++static_assert(kFusedEnd <= EnableInterruptsPseudoOpcode);
++static_assert(JSOpLength_Lt == JSOpLength_Le && JSOpLength_Lt == JSOpLength_Gt &&
++              JSOpLength_Lt == JSOpLength_Ge &&
++              JSOpLength_Lt == JSOpLength_StrictEq &&
++              JSOpLength_Lt == JSOpLength_StrictNe);
++static_assert(JSOpLength_Add == JSOpLength_Sub &&
++              JSOpLength_Add == JSOpLength_Mul &&
++              JSOpLength_Add == JSOpLength_BitAnd &&
++              JSOpLength_Add == JSOpLength_BitOr &&
++              JSOpLength_Add == JSOpLength_BitXor &&
++              JSOpLength_Add == JSOpLength_Lsh &&
++              JSOpLength_Add == JSOpLength_Rsh &&
++              JSOpLength_Add == JSOpLength_Ursh);
++
++static bool IsFusableArith(JSOp op) {
++  return op == JSOp::Add || op == JSOp::Sub || op == JSOp::Mul;
++}
++static bool IsFusableInt8Op(JSOp op) {
++  switch (op) {
++    case JSOp::Add:
++    case JSOp::Sub:
++    case JSOp::Mul:
++    case JSOp::BitAnd:
++    case JSOp::BitOr:
++    case JSOp::BitXor:
++    case JSOp::Lsh:
++    case JSOp::Rsh:
++    case JSOp::Ursh:
++      return true;
++    default:
++      return false;
++  }
++}
++static bool IsFusableCmp(JSOp op) {
++  switch (op) {
++    case JSOp::Lt:
++    case JSOp::Le:
++    case JSOp::Gt:
++    case JSOp::Ge:
++    case JSOp::StrictEq:
++    case JSOp::StrictNe:
++      return true;
++    default:
++      return false;
++  }
++}
++
++static uint8_t* BuildPblOps(JSScript* script) {
++  uint32_t length = script->length();
++  jsbytecode* code = script->code();
++  uint8_t* ops = js_pod_malloc<uint8_t>(length);
++  if (!ops) {
++    return nullptr;
++  }
++  memcpy(ops, code, length);
++  jsbytecode* end = code + length;
++  constexpr size_t W = 5;
++  jsbytecode* p[W];
++  JSOp o[W];
++  int ics[W];
++  jsbytecode* pc = code;
++  while (pc < end) {
++    jsbytecode* q = pc;
++    for (size_t i = 0; i < W; i++) {
++      p[i] = q;
++      if (q && q < end) {
++        o[i] = JSOp(*q);
++        ics[i] = BytecodeOpHasIC(o[i]) ? 1 : 0;
++        q += GetBytecodeLength(q);
++      } else {
++        o[i] = JSOp::Nop;
++        ics[i] = 0;
++        q = nullptr;
++      }
++    }
++    auto icsIs = [&](size_t n, int expected) {
++      int total = 0;
++      for (size_t i = 0; i < n; i++) {
++        total += ics[i];
++      }
++      return total == expected;
++    };
++    uint8_t fused = 0;
++    size_t span = 1;
++    if (o[0] == JSOp::GetLocal && o[1] == JSOp::ToNumeric &&
++        o[2] == JSOp::Inc && o[3] == JSOp::SetLocal && o[4] == JSOp::Pop &&
++        GET_LOCALNO(p[0]) == GET_LOCALNO(p[3]) && icsIs(5, 2)) {
++      fused = kFIncLocalNumeric;
++      span = 5;
++    } else if (o[0] == JSOp::GetLocal && o[1] == JSOp::Inc &&
++               o[2] == JSOp::SetLocal && o[3] == JSOp::Pop &&
++               GET_LOCALNO(p[0]) == GET_LOCALNO(p[2]) && icsIs(4, 1)) {
++      fused = kFIncLocal;
++      span = 4;
++    } else if (o[0] == JSOp::SetLocal && o[1] == JSOp::Pop &&
++               o[2] == JSOp::GetLocal && icsIs(3, 0)) {
++      fused = kFSetLocalPopGetLocal;
++      span = 3;
++    } else if (o[0] == JSOp::SetLocal && o[1] == JSOp::Pop && icsIs(2, 0)) {
++      fused = kFSetLocalPop;
++      span = 2;
++    } else if (o[0] == JSOp::SetArg && o[1] == JSOp::Pop && icsIs(2, 0)) {
++      fused = kFSetArgPop;
++      span = 2;
++    } else if (o[0] == JSOp::GetLocal && o[1] == JSOp::GetProp &&
++               icsIs(2, 1)) {
++      fused = kFGetLocalGetProp;
++      span = 2;
++    } else if (o[0] == JSOp::GetArg && o[1] == JSOp::GetProp &&
++               icsIs(2, 1)) {
++      fused = kFGetArgGetProp;
++      span = 2;
++    } else if (o[0] == JSOp::GetLocal && IsFusableArith(o[1]) &&
++               icsIs(2, 1)) {
++      fused = kFGetLocalArith;
++      span = 2;
++    } else if (o[0] == JSOp::GetLocal && o[1] == JSOp::GetLocal &&
++               icsIs(2, 0)) {
++      fused = kFGetLocalGetLocal;
++      span = 2;
++    } else if (o[0] == JSOp::GetLocal && o[1] == JSOp::GetArg &&
++               icsIs(2, 0)) {
++      fused = kFGetLocalGetArg;
++      span = 2;
++    } else if (o[0] == JSOp::Int8 && IsFusableInt8Op(o[1]) && icsIs(2, 1)) {
++      fused = kFInt8Arith;
++      span = 2;
++    } else if (IsFusableCmp(o[0]) && o[1] == JSOp::JumpIfFalse &&
++               icsIs(2, 2)) {
++      fused = kFCmpJumpIfFalse;
++      span = 2;
++    } else if (o[0] == JSOp::Pop && o[1] == JSOp::GetLocal && icsIs(2, 0)) {
++      fused = kFPopGetLocal;
++      span = 2;
++    }
++    if (fused) {
++      ops[pc - code] = fused;
++    }
++    pc = p[span - 1] + GetBytecodeLength(p[span - 1]);
++  }
++  return ops;
++}
++
++static MOZ_ALWAYS_INLINE ptrdiff_t PblOpsDelta(JSScript* script) {
++#ifdef ENABLE_COMPUTED_GOTO_DISPATCH
++  static const bool enabled = !getenv("MOZ_JS_NOJIT_TIER_NOFUSE");
++  if (!enabled) {
++    return 0;
++  }
++  JitScript* jitScript = script->jitScript();
++  uint8_t* ops = jitScript->pblOps();
++  if (MOZ_UNLIKELY(!ops)) {
++    ops = BuildPblOps(script);
++    if (!ops) {
++      return 0;
++    }
++    jitScript->setPblOps(ops);
++  }
++  return ops - script->code();
++#else
++  return 0;
++#endif
++}
++
+ static EnvironmentObject& getEnvironmentFromCoordinate(
+     BaselineFrame* frame, EnvironmentCoordinate ec) {
+   JSObject* env = frame->environmentChain();
+@@ -5784,7 +6311,7 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+     if (frame->isDebuggee()) {                                            \
+       TRACE_PRINTF(                                                       \
+           "Debug check: frame is debuggee, checking for debug script\n"); \
+-      if (frame->script()->hasDebugScript()) {                            \
++      if (frame->interpreterScript()->hasDebugScript()) {                            \
+         goto debug;                                                       \
+       }                                                                   \
+     }
+@@ -5797,7 +6324,7 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+ #  define CASE(op) label_##op:
+ #  define DISPATCH() \
+     DEBUG_CHECK();   \
+-    goto* addresses[*pc]
++    goto* addresses[pc[fdelta]]
+ #else
+ #  define CASE(op) label_##op : case JSOp::op:
+ #  define DISPATCH() \
+@@ -5822,7 +6349,9 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+ 
+ #define IC_SET_ARG_FROM_STACK(index, stack_index) \
+   ic_arg##index = sp[(stack_index)].asUInt64();
+-#define IC_POP_ARG(index) ic_arg##index = (*sp++).asUInt64();
++#define IC_POP_ARG(index)               \
++  ic_arg##index = (*sp++).asUInt64(); \
++  icPopped++;
+ #define IC_SET_VAL_ARG(index, expr) ic_arg##index = (expr).asRawBits();
+ #define IC_SET_OBJ_ARG(index, expr) \
+   ic_arg##index = reinterpret_cast<uint64_t>(expr);
+@@ -5830,8 +6359,8 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+ #define IC_PUSH_RESULT() VIRTPUSH(StackVal(ic_ret));
+ 
+ #if !defined(TRACE_INTERP)
+-#  define PREDICT_NEXT(op)       \
+-    if (JSOp(*pc) == JSOp::op) { \
++#  define PREDICT_NEXT(op)               \
++    if (JSOp(pc[fdelta]) == JSOp::op) { \
+       DEBUG_CHECK();             \
+       goto label_##op;           \
+     }
+@@ -5841,14 +6370,14 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+ 
+ #ifdef ENABLE_COVERAGE
+ #  define COUNT_COVERAGE_PC(PC)                                 \
+-    if (frame->script()->hasScriptCounts()) {                   \
+-      PCCounts* counts = frame->script()->maybeGetPCCounts(PC); \
++    if (frame->interpreterScript()->hasScriptCounts()) {                   \
++      PCCounts* counts = frame->interpreterScript()->maybeGetPCCounts(PC); \
+       MOZ_ASSERT(counts);                                       \
+       counts->numExec()++;                                      \
+     }
+ #  define COUNT_COVERAGE_MAIN()                                        \
+     {                                                                  \
+-      jsbytecode* main = frame->script()->main();                      \
++      jsbytecode* main = frame->interpreterScript()->main();                      \
+       if (!BytecodeIsJumpTarget(JSOp(*main))) COUNT_COVERAGE_PC(main); \
+     }
+ #else
+@@ -5859,7 +6388,8 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+ #define NEXT_IC() icEntry++
+ 
+ #define INVOKE_IC(kind, hasarg2)                                             \
+-  ctx.sp_ = sp;                                                              \
++  ctx.sp_ = sp - icPopped;                                                   \
++  icPopped = 0;                                                              \
+   frame->interpreterPC() = pc;                                               \
+   frame->interpreterICEntry() = icEntry;                                     \
+   SYNCSP();                                                                  \
+@@ -5919,11 +6449,25 @@ PBIResult PortableBaselineInterpret(
+   isd = new_script->immutableScriptData();                          \
+   icEntries = frame->icScript()->icEntries();                       \
+   icEntry = frame->interpreterICEntry();                            \
+-  argsObjAliasesFormals = frame->script()->argsObjAliasesFormals(); \
+-  resumeOffsets = isd->resumeOffsets().data();
++  argsObjAliasesFormals = new_script->argsObjAliasesFormals();      \
++  fdelta = PblOpsDelta(new_script);
+ 
+ #define OPCODE_LABEL(op, ...) LABEL(op),
+-#define TRAILING_LABEL(v) LABEL(default),
++#define TRAILING_LABEL(v)                                     \
++  ((v) == kFSetLocalPop                ? LABEL(FSetLocalPop)        \
++   : (v) == kFSetLocalPopGetLocal      ? LABEL(FSetLocalPopGetLocal) \
++   : (v) == kFSetArgPop                ? LABEL(FSetArgPop)          \
++   : (v) == kFGetLocalGetLocal         ? LABEL(FGetLocalGetLocal)   \
++   : (v) == kFGetLocalGetArg           ? LABEL(FGetLocalGetArg)     \
++   : (v) == kFGetLocalGetProp          ? LABEL(FGetLocalGetProp)    \
++   : (v) == kFGetArgGetProp            ? LABEL(FGetArgGetProp)      \
++   : (v) == kFIncLocal                 ? LABEL(FIncLocal)           \
++   : (v) == kFIncLocalNumeric          ? LABEL(FIncLocalNumeric)    \
++   : (v) == kFCmpJumpIfFalse           ? LABEL(FCmpJumpIfFalse)     \
++   : (v) == kFGetLocalArith            ? LABEL(FGetLocalArith)      \
++   : (v) == kFInt8Arith                ? LABEL(FInt8Arith)          \
++   : (v) == kFPopGetLocal              ? LABEL(FPopGetLocal)        \
++                                       : LABEL(default)),
+ 
+   static const void* const addresses[EnableInterruptsPseudoOpcode + 1] = {
+       FOR_EACH_OPCODE(OPCODE_LABEL)
+@@ -5949,16 +6493,17 @@ PBIResult PortableBaselineInterpret(
+   }
+ 
+   bool from_unwind = false;
+-  uint32_t nfixed = frame->script()->nfixed();
+-  bool argsObjAliasesFormals = frame->script()->argsObjAliasesFormals();
++  ptrdiff_t fdelta = PblOpsDelta(frame->interpreterScript());
++  uint32_t nfixed = frame->interpreterScript()->nfixed();
++  bool argsObjAliasesFormals = frame->interpreterScript()->argsObjAliasesFormals();
+ 
+   PBIResult ic_result = PBIResult::Ok;
+   uint64_t ic_arg0 = 0, ic_arg1 = 0, ic_arg2 = 0, ic_ret = 0;
++  uint32_t icPopped = 0;
+ 
+   ICCtx ctx(cx_, frame, state, stack);
+   auto* icEntries = frame->icScript()->icEntries();
+   auto* icEntry = icEntries;
+-  const uint32_t* resumeOffsets = isd->resumeOffsets().data();
+ 
+   if (IsRestart) {
+     ic_result = restartCode;
+@@ -5978,7 +6523,7 @@ PBIResult PortableBaselineInterpret(
+   // Check max stack depth once, so we don't need to check it
+   // otherwise below for ordinary stack-manipulation opcodes (just for
+   // exit frames).
+-  if (!ctx.stack.check(sp, sizeof(StackVal) * frame->script()->nslots())) {
++  if (!ctx.stack.check(sp, sizeof(StackVal) * frame->interpreterScript()->nslots())) {
+     PUSH_EXIT_FRAME();
+     ReportOverRecursed(ctx.frameMgr.cxForLocalUseOnly());
+     return PBIResult::Error;
+@@ -5993,7 +6538,7 @@ PBIResult PortableBaselineInterpret(
+ 
+   // Check if we are being debugged, and set a flag in the frame if so. This
+   // flag must be set before calling InitFunctionEnvironmentObjects.
+-  if (frame->script()->isDebuggee()) {
++  if (frame->interpreterScript()->isDebuggee()) {
+     TRACE_PRINTF("Script is debuggee\n");
+     frame->setIsDebuggee();
+   }
+@@ -6012,17 +6557,17 @@ PBIResult PortableBaselineInterpret(
+   }
+ 
+   // The debug prologue can't run until the function environment is set up.
+-  if (frame->script()->isDebuggee()) {
++  if (frame->interpreterScript()->isDebuggee()) {
+     PUSH_EXIT_FRAME();
+     if (!DebugPrologue(cx, frame)) {
+       GOTO_ERROR();
+     }
+   }
+ 
+-  if (!frame->script()->hasScriptCounts()) {
++  if (!frame->interpreterScript()->hasScriptCounts()) {
+     if (ctx.frameMgr.cxForLocalUseOnly()->realm()->collectCoverageForDebug()) {
+       PUSH_EXIT_FRAME();
+-      if (!frame->script()->initScriptCounts(cx)) {
++      if (!frame->interpreterScript()->initScriptCounts(cx)) {
+         GOTO_ERROR();
+       }
+     }
+@@ -6039,9 +6584,9 @@ PBIResult PortableBaselineInterpret(
+ #endif
+ 
+   TRACE_PRINTF("Entering: sp = %p fp = %p frame = %p, script = %p, pc = %p\n",
+-               sp, ctx.stack.fp, frame, frame->script(), pc);
+-  TRACE_PRINTF("nslots = %d nfixed = %d\n", int(frame->script()->nslots()),
+-               int(frame->script()->nfixed()));
++               sp, ctx.stack.fp, frame, frame->interpreterScript(), pc);
++  TRACE_PRINTF("nslots = %d nfixed = %d\n", int(frame->interpreterScript()->nslots()),
++               int(frame->interpreterScript()->nfixed()));
+ 
+   while (true) {
+     DEBUG_CHECK();
+@@ -6056,7 +6601,7 @@ PBIResult PortableBaselineInterpret(
+     printf("sp[0] = %" PRIx64 " sp[1] = %" PRIx64 " sp[2] = %" PRIx64 "\n",
+            sp[0].asUInt64(), sp[1].asUInt64(), sp[2].asUInt64());
+     printf("script = %p pc = %p: %s (ic %d entry %p) pending = %d\n",
+-           frame->script(), pc, CodeName(op), (int)(icEntry - icEntries),
++           frame->interpreterScript(), pc, CodeName(op), (int)(icEntry - icEntries),
+            icEntry, ctx.frameMgr.cxForLocalUseOnly()->isExceptionPending());
+     printf("sp = %p fp = %p\n", sp, ctx.stack.fp);
+     printf("TOS tag: %d\n", int(sp[0].asValue().asRawBits() >> 47));
+@@ -6073,6 +6618,265 @@ PBIResult PortableBaselineInterpret(
+     switch (JSOp(*pc))
+ #endif
+     {
++      label_FSetLocalPop: {
++        SETLOCAL(GET_LOCALNO(pc), VIRTSP(0).asValue());
++        VIRTPOP();
++        ADVANCE_AND_DISPATCH(JSOpLength_SetLocal + JSOpLength_Pop);
++      }
++      label_FSetLocalPopGetLocal: {
++        SETLOCAL(GET_LOCALNO(pc), VIRTSP(0).asValue());
++        VIRTSPWRITE(0, StackVal(GETLOCAL(GET_LOCALNO(
++                           pc + JSOpLength_SetLocal + JSOpLength_Pop))));
++        ADVANCE_AND_DISPATCH(JSOpLength_SetLocal + JSOpLength_Pop +
++                             JSOpLength_GetLocal);
++      }
++      label_FSetArgPop: {
++        if (argsObjAliasesFormals) {
++          goto* addresses[*pc];
++        }
++        frame->argv()[GET_ARGNO(pc)] = VIRTSP(0).asValue();
++        VIRTPOP();
++        ADVANCE_AND_DISPATCH(JSOpLength_SetArg + JSOpLength_Pop);
++      }
++      label_FGetLocalGetLocal: {
++        VIRTPUSH(StackVal(GETLOCAL(GET_LOCALNO(pc))));
++        VIRTPUSH(StackVal(GETLOCAL(GET_LOCALNO(pc + JSOpLength_GetLocal))));
++        ADVANCE_AND_DISPATCH(2 * JSOpLength_GetLocal);
++      }
++      label_FGetLocalGetArg: {
++        if (argsObjAliasesFormals) {
++          goto* addresses[*pc];
++        }
++        VIRTPUSH(StackVal(GETLOCAL(GET_LOCALNO(pc))));
++        VIRTPUSH(StackVal(frame->argv()[GET_ARGNO(pc + JSOpLength_GetLocal)]));
++        ADVANCE_AND_DISPATCH(JSOpLength_GetLocal + JSOpLength_GetArg);
++      }
++      label_FPopGetLocal: {
++        VIRTSPWRITE(0,
++                    StackVal(GETLOCAL(GET_LOCALNO(pc + JSOpLength_Pop))));
++        ADVANCE_AND_DISPATCH(JSOpLength_Pop + JSOpLength_GetLocal);
++      }
++      label_FGetLocalGetProp: {
++        VIRTPUSH(StackVal(GETLOCAL(GET_LOCALNO(pc))));
++        ADVANCE(JSOpLength_GetLocal);
++        goto label_GetProp;
++      }
++      label_FGetArgGetProp: {
++        if (argsObjAliasesFormals) {
++          goto* addresses[*pc];
++        }
++        VIRTPUSH(StackVal(frame->argv()[GET_ARGNO(pc)]));
++        ADVANCE(JSOpLength_GetArg);
++        goto label_GetProp;
++      }
++      label_FIncLocal: {
++        if (HybridICs) {
++          uint32_t i = GET_LOCALNO(pc);
++          Value v = GETLOCAL(i);
++          if (v.isInt32() && v.toInt32() != INT32_MAX) {
++            SETLOCAL(i, Int32Value(v.toInt32() + 1));
++            icEntry += 1;
++            ADVANCE_AND_DISPATCH(JSOpLength_GetLocal + JSOpLength_Inc +
++                                 JSOpLength_SetLocal + JSOpLength_Pop);
++          }
++        }
++        goto* addresses[*pc];
++      }
++      label_FIncLocalNumeric: {
++        if (HybridICs) {
++          uint32_t i = GET_LOCALNO(pc);
++          Value v = GETLOCAL(i);
++          if (v.isInt32() && v.toInt32() != INT32_MAX) {
++            SETLOCAL(i, Int32Value(v.toInt32() + 1));
++            icEntry += 2;
++            ADVANCE_AND_DISPATCH(JSOpLength_GetLocal + JSOpLength_ToNumeric +
++                                 JSOpLength_Inc + JSOpLength_SetLocal +
++                                 JSOpLength_Pop);
++          }
++        }
++        goto* addresses[*pc];
++      }
++      label_FCmpJumpIfFalse: {
++        if (HybridICs) {
++          Value v0 = VIRTSP(0).asValue();
++          Value v1 = VIRTSP(1).asValue();
++          bool result;
++          bool known = true;
++          if (v0.isInt32() && v1.isInt32()) {
++            int32_t lhs = v1.toInt32();
++            int32_t rhs = v0.toInt32();
++            switch (JSOp(*pc)) {
++              case JSOp::Lt:
++                result = lhs < rhs;
++                break;
++              case JSOp::Le:
++                result = lhs <= rhs;
++                break;
++              case JSOp::Gt:
++                result = lhs > rhs;
++                break;
++              case JSOp::Ge:
++                result = lhs >= rhs;
++                break;
++              case JSOp::StrictEq:
++                result = lhs == rhs;
++                break;
++              default:
++                result = lhs != rhs;
++                break;
++            }
++          } else if (v0.isNumber() && v1.isNumber()) {
++            double lhs = v1.toNumber();
++            double rhs = v0.toNumber();
++            switch (JSOp(*pc)) {
++              case JSOp::Lt:
++                result = lhs < rhs;
++                break;
++              case JSOp::Le:
++                result = lhs <= rhs;
++                break;
++              case JSOp::Gt:
++                result = lhs > rhs;
++                break;
++              case JSOp::Ge:
++                result = lhs >= rhs;
++                break;
++              case JSOp::StrictEq:
++                result = lhs == rhs;
++                break;
++              default:
++                result = lhs != rhs;
++                break;
++            }
++          } else {
++            result = false;
++            known = false;
++          }
++          if (known) {
++            VIRTPOP();
++            VIRTPOP();
++            icEntry += 2;
++            jsbytecode* jump = pc + JSOpLength_Lt;
++            if (!result) {
++              pc = jump + GET_JUMP_OFFSET(jump);
++              PREDICT_NEXT(JumpTarget);
++              PREDICT_NEXT(LoopHead);
++              DISPATCH();
++            }
++            ADVANCE_AND_DISPATCH(JSOpLength_Lt + JSOpLength_JumpIfFalse);
++          }
++        }
++        goto* addresses[*pc];
++      }
++      label_FGetLocalArith: {
++        if (HybridICs) {
++          Value r = GETLOCAL(GET_LOCALNO(pc));
++          Value l = VIRTSP(0).asValue();
++          JSOp op = JSOp(pc[JSOpLength_GetLocal]);
++          if (l.isInt32() && r.isInt32()) {
++            int64_t lhs = l.toInt32();
++            int64_t rhs = r.toInt32();
++            int64_t result;
++            bool ok = true;
++            if (op == JSOp::Add) {
++              result = lhs + rhs;
++            } else if (op == JSOp::Sub) {
++              result = lhs - rhs;
++            } else {
++              result = lhs * rhs;
++              ok = result != 0 || !((lhs < 0) ^ (rhs < 0));
++            }
++            if (ok && result >= int64_t(INT32_MIN) &&
++                result <= int64_t(INT32_MAX)) {
++              VIRTSPWRITE(0, StackVal(Int32Value(int32_t(result))));
++              icEntry += 1;
++              ADVANCE_AND_DISPATCH(JSOpLength_GetLocal + JSOpLength_Add);
++            }
++          }
++          if (l.isNumber() && r.isNumber()) {
++            double lhs = l.toNumber();
++            double rhs = r.toNumber();
++            double result = op == JSOp::Add   ? lhs + rhs
++                            : op == JSOp::Sub ? lhs - rhs
++                                              : lhs * rhs;
++            VIRTSPWRITE(0, StackVal(NumberValue(result)));
++            icEntry += 1;
++            ADVANCE_AND_DISPATCH(JSOpLength_GetLocal + JSOpLength_Add);
++          }
++        }
++        goto* addresses[*pc];
++      }
++      label_FInt8Arith: {
++        if (HybridICs) {
++          Value l = VIRTSP(0).asValue();
++          int32_t rhs = GET_INT8(pc);
++          JSOp op = JSOp(pc[JSOpLength_Int8]);
++          if (l.isInt32()) {
++            int32_t lhs = l.toInt32();
++            bool ok = true;
++            Value result;
++            switch (op) {
++              case JSOp::Add: {
++                int64_t r64 = int64_t(lhs) + rhs;
++                ok = r64 >= int64_t(INT32_MIN) && r64 <= int64_t(INT32_MAX);
++                result = Int32Value(int32_t(r64));
++                break;
++              }
++              case JSOp::Sub: {
++                int64_t r64 = int64_t(lhs) - rhs;
++                ok = r64 >= int64_t(INT32_MIN) && r64 <= int64_t(INT32_MAX);
++                result = Int32Value(int32_t(r64));
++                break;
++              }
++              case JSOp::Mul: {
++                int64_t r64 = int64_t(lhs) * rhs;
++                ok = r64 >= int64_t(INT32_MIN) &&
++                     r64 <= int64_t(INT32_MAX) &&
++                     (r64 != 0 || !((lhs < 0) ^ (rhs < 0)));
++                result = Int32Value(int32_t(r64));
++                break;
++              }
++              case JSOp::BitAnd:
++                result = Int32Value(lhs & rhs);
++                break;
++              case JSOp::BitOr:
++                result = Int32Value(lhs | rhs);
++                break;
++              case JSOp::BitXor:
++                result = Int32Value(lhs ^ rhs);
++                break;
++              case JSOp::Lsh:
++                result = Int32Value(int32_t(uint32_t(lhs) << (rhs & 31)));
++                break;
++              case JSOp::Rsh:
++                result = Int32Value(lhs >> (rhs & 31));
++                break;
++              default: {
++                uint32_t u = uint32_t(lhs) >> (rhs & 31);
++                result = u <= uint32_t(INT32_MAX) ? Int32Value(int32_t(u))
++                                                  : NumberValue(double(u));
++                break;
++              }
++            }
++            if (ok) {
++              VIRTSPWRITE(0, StackVal(result));
++              icEntry += 1;
++              ADVANCE_AND_DISPATCH(JSOpLength_Int8 + JSOpLength_Add);
++            }
++          } else if (l.isDouble() && (op == JSOp::Add || op == JSOp::Sub ||
++                                      op == JSOp::Mul)) {
++            double lhs = l.toDouble();
++            double result = op == JSOp::Add   ? lhs + rhs
++                            : op == JSOp::Sub ? lhs - rhs
++                                              : lhs * rhs;
++            VIRTSPWRITE(0, StackVal(NumberValue(result)));
++            icEntry += 1;
++            ADVANCE_AND_DISPATCH(JSOpLength_Int8 + JSOpLength_Add);
++          }
++        }
++        goto* addresses[*pc];
++      }
++
+       CASE(Nop) { END_OP(Nop); }
+       CASE(NopIsAssignOp) { END_OP(NopIsAssignOp); }
+       CASE(Undefined) {
+@@ -6120,11 +6924,11 @@ PBIResult PortableBaselineInterpret(
+         END_OP(Double);
+       }
+       CASE(BigInt) {
+-        VIRTPUSH(StackVal(JS::BigIntValue(frame->script()->getBigInt(pc))));
++        VIRTPUSH(StackVal(JS::BigIntValue(frame->interpreterScript()->getBigInt(pc))));
+         END_OP(BigInt);
+       }
+       CASE(String) {
+-        VIRTPUSH(StackVal(StringValue(frame->script()->getString(pc))));
++        VIRTPUSH(StackVal(StringValue(frame->interpreterScript()->getString(pc))));
+         END_OP(String);
+       }
+       CASE(Symbol) {
+@@ -7063,7 +7867,7 @@ PBIResult PortableBaselineInterpret(
+           JSObject* promise;
+           {
+             PUSH_EXIT_FRAME();
+-            ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++            ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+             promise =
+                 StartDynamicModuleImport(cx, script0, value1, value0, phase);
+             if (!promise) {
+@@ -7088,7 +7892,7 @@ PBIResult PortableBaselineInterpret(
+           JSObject* obj;
+           {
+             PUSH_EXIT_FRAME();
+-            ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++            ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+             obj = NewObjectOperation(cx, script0, pc);
+             if (!obj) {
+               GOTO_ERROR();
+@@ -7110,7 +7914,7 @@ PBIResult PortableBaselineInterpret(
+           JSObject* obj;
+           {
+             PUSH_EXIT_FRAME();
+-            ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++            ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+             obj = NewObjectOperation(cx, script0, pc);
+             if (!obj) {
+               GOTO_ERROR();
+@@ -7128,7 +7932,7 @@ PBIResult PortableBaselineInterpret(
+         }
+       }
+       CASE(Object) {
+-        VIRTPUSH(StackVal(ObjectValue(*frame->script()->getObject(pc))));
++        VIRTPUSH(StackVal(ObjectValue(*frame->interpreterScript()->getObject(pc))));
+         END_OP(Object);
+       }
+       CASE(ObjWithProto) {
+@@ -7158,14 +7962,13 @@ PBIResult PortableBaselineInterpret(
+         static_assert(JSOpLength_InitElem == JSOpLength_InitElemInc);
+         static_assert(JSOpLength_InitElem == JSOpLength_SetElem);
+         static_assert(JSOpLength_InitElem == JSOpLength_StrictSetElem);
+-        StackVal val = VIRTSP(0);
+         IC_POP_ARG(2);
+         IC_POP_ARG(1);
+         IC_SET_ARG_FROM_STACK(0, 0);
++        INVOKE_IC(SetElem, true);
+         if (JSOp(*pc) == JSOp::SetElem || JSOp(*pc) == JSOp::StrictSetElem) {
+-          VIRTSPWRITE(0, val);
++          VIRTSPWRITE(0, sp[-2]);
+         }
+-        INVOKE_IC(SetElem, true);
+         if (JSOp(*pc) == JSOp::InitElemInc) {
+           VIRTPUSH(
+               StackVal(Int32Value(Value::fromRawBits(ic_arg1).toInt32() + 1)));
+@@ -7190,7 +7993,7 @@ PBIResult PortableBaselineInterpret(
+               &state.obj0,
+               &VIRTSP(0).asValue().toObject());  // obj; leave on stack
+           ReservedRooted<PropertyName*> name0(&state.name0,
+-                                              frame->script()->getName(pc));
++                                              frame->interpreterScript()->getName(pc));
+           {
+             PUSH_EXIT_FRAME();
+             if (!InitPropGetterSetterOperation(cx, pc, obj0, name0, obj1)) {
+@@ -7232,6 +8035,27 @@ PBIResult PortableBaselineInterpret(
+       CASE(GetProp)
+       CASE(GetBoundName) {
+         static_assert(JSOpLength_GetProp == JSOpLength_GetBoundName);
++        if (HybridICs) {
++          Value v = VIRTSP(0).asValue();
++          if (v.isObject()) {
++            ICStub* stub0 = icEntry->firstStub();
++            uint8_t* code = stub0->rawJitCode();
++            bool fixed = code == reinterpret_cast<uint8_t*>(&ICObjShapeFixedLoad);
++            if (fixed ||
++                code == reinterpret_cast<uint8_t*>(&ICObjShapeDynamicLoad)) {
++              JSObject* obj = &v.toObject();
++              const uint8_t* d = StubData(stub0);
++              if (ShapeIs(obj, d, 0)) {
++                int32_t off = StubInt32(d, kW);
++                VIRTSPWRITE(0, StackVal(Value::fromRawBits(
++                                   fixed ? FixedSlotBits(obj, off)
++                                         : DynamicSlotBits(obj, off))));
++                NEXT_IC();
++                END_OP(GetProp);
++              }
++            }
++          }
++        }
+         IC_POP_ARG(0);
+         IC_ZERO_ARG(1);
+         IC_ZERO_ARG(2);
+@@ -7247,6 +8071,31 @@ PBIResult PortableBaselineInterpret(
+       }
+ 
+       CASE(GetElem) {
++        if (HybridICs) {
++          ICStub* stub0 = icEntry->firstStub();
++          if (stub0->rawJitCode() ==
++              reinterpret_cast<uint8_t*>(&ICDenseElementLoad)) {
++            Value v = VIRTSP(1).asValue();
++            Value idx = VIRTSP(0).asValue();
++            if (v.isObject() && idx.isInt32()) {
++              JSObject* obj = &v.toObject();
++              const uint8_t* d = StubData(stub0);
++              int32_t index = idx.toInt32();
++              if (ShapeIs(obj, d, 0) && index >= 0) {
++                NativeObject* nobj = &obj->as<NativeObject>();
++                if (uint32_t(index) < nobj->getDenseInitializedLength()) {
++                  Value val = nobj->getElementsHeader()->elements()[index].get();
++                  if (!val.isMagic()) {
++                    VIRTPOP();
++                    VIRTSPWRITE(0, StackVal(val));
++                    NEXT_IC();
++                    END_OP(GetElem);
++                  }
++                }
++              }
++            }
++          }
++        }
+         if (HybridICs && VIRTSP(1).asValue().isString()) {
+           HandleValue lhs = SPHANDLE(1);
+           HandleValue rhs = SPHANDLE(0);
+@@ -7290,7 +8139,7 @@ PBIResult PortableBaselineInterpret(
+         {
+           ReservedRooted<Value> value0(&state.value0, VIRTPOP().asValue());
+           ReservedRooted<PropertyName*> name0(&state.name0,
+-                                              frame->script()->getName(pc));
++                                              frame->interpreterScript()->getName(pc));
+           bool res = false;
+           {
+             PUSH_EXIT_FRAME();
+@@ -7306,7 +8155,7 @@ PBIResult PortableBaselineInterpret(
+         {
+           ReservedRooted<Value> value0(&state.value0, VIRTPOP().asValue());
+           ReservedRooted<PropertyName*> name0(&state.name0,
+-                                              frame->script()->getName(pc));
++                                              frame->interpreterScript()->getName(pc));
+           bool res = false;
+           {
+             PUSH_EXIT_FRAME();
+@@ -7368,7 +8217,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(NewPrivateName) {
+         {
+           ReservedRooted<JSAtom*> atom0(&state.atom0,
+-                                        frame->script()->getAtom(pc));
++                                        frame->interpreterScript()->getAtom(pc));
+           JS::Symbol* symbol;
+           {
+             PUSH_EXIT_FRAME();
+@@ -7410,7 +8259,7 @@ PBIResult PortableBaselineInterpret(
+           ReservedRooted<Value> value0(&state.value0,
+                                        VIRTPOP().asValue());  // recevier
+           ReservedRooted<PropertyName*> name0(&state.name0,
+-                                              frame->script()->getName(pc));
++                                              frame->interpreterScript()->getName(pc));
+           {
+             PUSH_EXIT_FRAME();
+             // SetPropertySuper(cx, lval, receiver, name, rval, strict)
+@@ -7596,7 +8445,7 @@ PBIResult PortableBaselineInterpret(
+         {
+           PUSH_EXIT_FRAME();
+           ReservedRooted<JSObject*> obj0(&state.obj0,
+-                                         frame->script()->getRegExp(pc));
++                                         frame->interpreterScript()->getRegExp(pc));
+           obj = CloneRegExpObject(cx, obj0.as<RegExpObject>());
+           if (!obj) {
+             GOTO_ERROR();
+@@ -7612,7 +8461,7 @@ PBIResult PortableBaselineInterpret(
+           {
+             PUSH_EXIT_FRAME();
+             ReservedRooted<JSFunction*> fun0(&state.fun0,
+-                                             frame->script()->getFunction(pc));
++                                             frame->interpreterScript()->getFunction(pc));
+             ReservedRooted<JSObject*> obj0(&state.obj0,
+                                            frame->environmentChain());
+             clone = Lambda(cx, fun0, obj0);
+@@ -7687,7 +8536,7 @@ PBIResult PortableBaselineInterpret(
+           ReservedRooted<JSObject*> obj1(&state.obj1,
+                                          frame->environmentChain());
+           ReservedRooted<JSFunction*> fun0(&state.fun0,
+-                                           frame->script()->getFunction(pc));
++                                           frame->interpreterScript()->getFunction(pc));
+           JSObject* obj;
+           {
+             PUSH_EXIT_FRAME();
+@@ -7784,6 +8633,9 @@ PBIResult PortableBaselineInterpret(
+               TRACE_PRINTF("missed fastpath: no jit-script\n");
+               break;
+             }
++            if (calleeScript->isDebuggee()) {
++              break;
++            }
+             if (ctx.frameMgr.cxForLocalUseOnly()->realm() !=
+                 calleeScript->realm()) {
+               TRACE_PRINTF("missed fastpath: mismatched realm\n");
+@@ -7863,7 +8715,8 @@ PBIResult PortableBaselineInterpret(
+             PUSHNATIVE(StackValNative(nullptr));
+             BaselineFrame* newFrame =
+                 ctx.stack.pushFrame(sp, ctx.frameMgr.cxForLocalUseOnly(),
+-                                    /* envChain = */ func->environment());
++                                    /* envChain = */ func->environment(),
++                                    calleeScript);
+             MOZ_ASSERT(newFrame);  // safety: stack margin.
+             TRACE_PRINTF("callee frame at %p\n", newFrame);
+             frame = newFrame;
+@@ -7893,7 +8746,7 @@ PBIResult PortableBaselineInterpret(
+               }
+             }
+             // 10. Set debug flag, if appropriate.
+-            if (frame->script()->isDebuggee()) {
++            if (frame->interpreterScript()->isDebuggee()) {
+               TRACE_PRINTF("Script is debuggee\n");
+               frame->setIsDebuggee();
+ 
+@@ -7912,12 +8765,12 @@ PBIResult PortableBaselineInterpret(
+             }
+ #endif
+             // 12. Initialize coverage tables, if needed.
+-            if (!frame->script()->hasScriptCounts()) {
++            if (!frame->interpreterScript()->hasScriptCounts()) {
+               if (ctx.frameMgr.cxForLocalUseOnly()
+                       ->realm()
+                       ->collectCoverageForDebug()) {
+                 PUSH_EXIT_FRAME();
+-                if (!frame->script()->initScriptCounts(cx)) {
++                if (!frame->interpreterScript()->initScriptCounts(cx)) {
+                   GOTO_ERROR();
+                 }
+               }
+@@ -7994,7 +8847,7 @@ PBIResult PortableBaselineInterpret(
+       }
+ 
+       CASE(CallSiteObj) {
+-        JSObject* cso = frame->script()->getObject(pc);
++        JSObject* cso = frame->interpreterScript()->getObject(pc);
+         MOZ_ASSERT(!cso->as<ArrayObject>().isExtensible());
+         MOZ_ASSERT(cso->as<ArrayObject>().containsPure(
+             ctx.frameMgr.cxForLocalUseOnly()->names().raw));
+@@ -8259,10 +9112,10 @@ PBIResult PortableBaselineInterpret(
+       CASE(AfterYield) {
+         int32_t icIndex = GET_INT32(pc);
+         icEntry = icEntries + icIndex;
+-        if (frame->script()->isDebuggee()) {
++        if (frame->interpreterScript()->isDebuggee()) {
+           TRACE_PRINTF("doing DebugAfterYield\n");
+           PUSH_EXIT_FRAME();
+-          ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++          ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+           if (DebugAPI::hasAnyBreakpointsOrStepMode(script0) &&
+               !HandleDebugTrap(cx, frame, pc)) {
+             TRACE_PRINTF("HandleDebugTrap returned error\n");
+@@ -8327,7 +9180,7 @@ PBIResult PortableBaselineInterpret(
+         if (i >= low && i <= high) {
+           uint32_t idx = uint32_t(i) - uint32_t(low);
+           uint32_t firstResumeIndex = GET_RESUMEINDEX(pc + 3 * JUMP_OFFSET_LEN);
+-          pc = entryPC + resumeOffsets[firstResumeIndex + idx];
++          pc = entryPC + isd->resumeOffsets()[firstResumeIndex + idx];
+           DISPATCH();
+         }
+         ADVANCE(len);
+@@ -8386,7 +9239,7 @@ PBIResult PortableBaselineInterpret(
+                        frame);
+           ctx.frameMgr.switchToFrame(frame);
+           ctx.frame = frame;
+-          RESET_PC(frame->interpreterPC(), frame->script());
++          RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+ 
+           // Adjust caller's stack to complete the call op that PC still points
+           // to in that frame (pop args, push return value).
+@@ -8474,7 +9327,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(ThrowSetConst) {
+         {
+           PUSH_EXIT_FRAME();
+-          ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++          ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+           ReportRuntimeLexicalError(cx, JSMSG_BAD_CONST_ASSIGN, script0, pc);
+           GOTO_ERROR();
+         }
+@@ -8549,7 +9402,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(CheckLexical) {
+         if (VIRTSP(0).asValue().isMagic(JS_UNINITIALIZED_LEXICAL)) {
+           PUSH_EXIT_FRAME();
+-          ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++          ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+           ReportRuntimeLexicalError(cx, JSMSG_UNINITIALIZED_LEXICAL, script0,
+                                     pc);
+           GOTO_ERROR();
+@@ -8559,7 +9412,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(CheckAliasedLexical) {
+         if (VIRTSP(0).asValue().isMagic(JS_UNINITIALIZED_LEXICAL)) {
+           PUSH_EXIT_FRAME();
+-          ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++          ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+           ReportRuntimeLexicalError(cx, JSMSG_UNINITIALIZED_LEXICAL, script0,
+                                     pc);
+           GOTO_ERROR();
+@@ -8591,6 +9444,23 @@ PBIResult PortableBaselineInterpret(
+         END_OP(BindUnqualifiedName);
+       }
+       CASE(GetGName) {
++        if (HybridICs) {
++          ICStub* stub0 = icEntry->firstStub();
++          if (stub0->rawJitCode() ==
++              reinterpret_cast<uint8_t*>(&ICGlobalDynamicLoad)) {
++            const uint8_t* d = StubData(stub0);
++            const uint32_t* gen =
++                reinterpret_cast<const uint32_t*>(StubWord(d, kW));
++            if (*gen == uint32_t(StubInt32(d, 0))) {
++              JSObject* holder =
++                  reinterpret_cast<JSObject*>(StubWord(d, 2 * kW));
++              VIRTPUSH(StackVal(Value::fromRawBits(
++                  DynamicSlotBits(holder, StubInt32(d, 3 * kW)))));
++              NEXT_IC();
++              END_OP(GetGName);
++            }
++          }
++        }
+         IC_SET_OBJ_ARG(
+             0,
+             &ctx.frameMgr.cxForLocalUseOnly()->global()->lexicalEnvironment());
+@@ -8636,7 +9506,7 @@ PBIResult PortableBaselineInterpret(
+       }
+ 
+       CASE(GetActualArg) {
+-        MOZ_ASSERT(!frame->script()->needsArgsObj());
++        MOZ_ASSERT(!frame->interpreterScript()->needsArgsObj());
+         uint32_t index = VIRTSP(0).asValue().toInt32();
+         VIRTSPWRITE(0, StackVal(frame->unaliasedActual(index)));
+         END_OP(GetActualArg);
+@@ -8694,11 +9564,48 @@ PBIResult PortableBaselineInterpret(
+         static_assert(JSOpLength_SetProp == JSOpLength_StrictSetName);
+         static_assert(JSOpLength_SetProp == JSOpLength_SetGName);
+         static_assert(JSOpLength_SetProp == JSOpLength_StrictSetGName);
+-        IC_POP_ARG(1);
+-        IC_POP_ARG(0);
++        if (HybridICs) {
++          Value v = VIRTSP(1).asValue();
++          if (v.isObject()) {
++            ICStub* stub0 = icEntry->firstStub();
++            uint8_t* code = stub0->rawJitCode();
++            bool fixed =
++                code == reinterpret_cast<uint8_t*>(&ICObjShapeFixedStore);
++            if (fixed ||
++                code == reinterpret_cast<uint8_t*>(&ICObjShapeDynamicStore)) {
++              JSObject* obj = &v.toObject();
++              const uint8_t* d = StubData(stub0);
++              if (ShapeIs(obj, d, 0)) {
++                Value rhs = VIRTSP(0).asValue();
++                int32_t off = StubInt32(d, kW);
++                if (fixed) {
++                  reinterpret_cast<GCPtr<Value>*>(
++                      reinterpret_cast<uintptr_t>(obj) + off)
++                      ->set(rhs);
++                } else {
++                  NativeObject* nobj = &obj->as<NativeObject>();
++                  size_t dynSlot = size_t(off) / sizeof(Value);
++                  nobj->getSlotsUnchecked()[dynSlot].set(
++                      nobj, HeapSlot::Slot, dynSlot + nobj->numFixedSlots(),
++                      rhs);
++                }
++                VIRTPOP();
++                VIRTSPWRITE(0, StackVal(rhs));
++                NEXT_IC();
++                END_OP(SetProp);
++              }
++            }
++          }
++        }
++        IC_SET_ARG_FROM_STACK(1, 0);
++        IC_SET_ARG_FROM_STACK(0, 1);
+         IC_ZERO_ARG(2);
+-        VIRTPUSH(StackVal(ic_arg1));
+         INVOKE_IC(SetProp, false);
++        {
++          StackVal rhs = VIRTSP(0);
++          VIRTPOP();
++          VIRTSPWRITE(0, rhs);
++        }
+         END_OP(SetProp);
+       }
+ 
+@@ -8751,7 +9658,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(SetIntrinsic) {
+         {
+           ReservedRooted<Value> value0(&state.value0, VIRTSP(0).asValue());
+-          ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++          ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+           {
+             PUSH_EXIT_FRAME();
+             if (!SetIntrinsicOperation(cx, script0, pc, value0)) {
+@@ -8765,7 +9672,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(PushLexicalEnv) {
+         {
+           ReservedRooted<Scope*> scope0(&state.scope0,
+-                                        frame->script()->getScope(pc));
++                                        frame->interpreterScript()->getScope(pc));
+           {
+             PUSH_EXIT_FRAME();
+             if (!frame->pushLexicalEnvironment(cx, scope0.as<LexicalScope>())) {
+@@ -8834,7 +9741,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(PushClassBodyEnv) {
+         {
+           ReservedRooted<Scope*> scope0(&state.scope0,
+-                                        frame->script()->getScope(pc));
++                                        frame->interpreterScript()->getScope(pc));
+           PUSH_EXIT_FRAME();
+           if (!frame->pushClassBodyEnvironment(cx,
+                                                scope0.as<ClassBodyScope>())) {
+@@ -8846,7 +9753,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(PushVarEnv) {
+         {
+           ReservedRooted<Scope*> scope0(&state.scope0,
+-                                        frame->script()->getScope(pc));
++                                        frame->interpreterScript()->getScope(pc));
+           PUSH_EXIT_FRAME();
+           if (!frame->pushVarEnvironment(cx, scope0)) {
+             GOTO_ERROR();
+@@ -8857,7 +9764,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(EnterWith) {
+         {
+           ReservedRooted<Scope*> scope0(&state.scope0,
+-                                        frame->script()->getScope(pc));
++                                        frame->interpreterScript()->getScope(pc));
+           ReservedRooted<Value> value0(&state.value0, VIRTPOP().asValue());
+           PUSH_EXIT_FRAME();
+           if (!EnterWithOperation(cx, frame, value0, scope0.as<WithScope>())) {
+@@ -8911,9 +9818,9 @@ PBIResult PortableBaselineInterpret(
+       CASE(CreateSuppressedError) {
+         ErrorObject* errorObj;
+         {
+-          ReservedRooted<JS::Value> error(&state.value0, VIRTPOP().asValue());
+           ReservedRooted<JS::Value> suppressed(&state.value1,
+                                                VIRTPOP().asValue());
++          ReservedRooted<JS::Value> error(&state.value0, VIRTPOP().asValue());
+           PUSH_EXIT_FRAME();
+           errorObj = CreateSuppressedError(cx, error, suppressed);
+           if (!errorObj) {
+@@ -8941,7 +9848,7 @@ PBIResult PortableBaselineInterpret(
+         {
+           ReservedRooted<JSObject*> obj0(&state.obj0,
+                                          frame->environmentChain());
+-          ReservedRooted<JSScript*> script0(&state.script0, frame->script());
++          ReservedRooted<JSScript*> script0(&state.script0, frame->interpreterScript());
+           PUSH_EXIT_FRAME();
+           if (!GlobalOrEvalDeclInstantiation(cx, obj0, script0, lastFun)) {
+             GOTO_ERROR();
+@@ -8953,7 +9860,7 @@ PBIResult PortableBaselineInterpret(
+       CASE(DelName) {
+         {
+           ReservedRooted<PropertyName*> name0(&state.name0,
+-                                              frame->script()->getName(pc));
++                                              frame->interpreterScript()->getName(pc));
+           ReservedRooted<JSObject*> obj0(&state.obj0,
+                                          frame->environmentChain());
+           PUSH_EXIT_FRAME();
+@@ -9105,14 +10012,14 @@ error:
+         ctx.stack.unwindingFP = reinterpret_cast<StackVal*>(rfe.framePointer);
+         goto unwind_error;
+       case ExceptionResumeKind::Catch:
+-        RESET_PC(frame->interpreterPC(), frame->script());
++        RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+         ctx.stack.fp = reinterpret_cast<StackVal*>(rfe.framePointer);
+         ctx.stack.unwindingSP = reinterpret_cast<StackVal*>(rfe.stackPointer);
+         ctx.stack.unwindingFP = reinterpret_cast<StackVal*>(rfe.framePointer);
+         TRACE_PRINTF(" -> catch to pc %p\n", pc);
+         goto unwind;
+       case ExceptionResumeKind::Finally:
+-        RESET_PC(frame->interpreterPC(), frame->script());
++        RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+         ctx.stack.fp = reinterpret_cast<StackVal*>(rfe.framePointer);
+         sp = reinterpret_cast<StackVal*>(rfe.stackPointer);
+         TRACE_PRINTF(" -> finally to pc %p\n", pc);
+@@ -9123,7 +10030,7 @@ error:
+         ctx.stack.unwindingFP = ctx.stack.fp;
+         goto unwind;
+       case ExceptionResumeKind::ForcedReturnBaseline:
+-        RESET_PC(frame->interpreterPC(), frame->script());
++        RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+         ctx.stack.fp = reinterpret_cast<StackVal*>(rfe.framePointer);
+         ctx.stack.unwindingSP = reinterpret_cast<StackVal*>(rfe.stackPointer);
+         ctx.stack.unwindingFP = reinterpret_cast<StackVal*>(rfe.framePointer);
+@@ -9178,7 +10085,7 @@ unwind:
+   TRACE_PRINTF(" -> setting sp to %p, frame to %p\n", sp, frame);
+   ctx.frameMgr.switchToFrame(frame);
+   ctx.frame = frame;
+-  RESET_PC(frame->interpreterPC(), frame->script());
++  RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+   DISPATCH();
+ unwind_error:
+   TRACE_PRINTF("unwind_error: fp = %p entryFrame = %p\n", ctx.stack.fp,
+@@ -9198,7 +10105,7 @@ unwind_error:
+   TRACE_PRINTF(" -> setting sp to %p, frame to %p\n", sp, frame);
+   ctx.frameMgr.switchToFrame(frame);
+   ctx.frame = frame;
+-  RESET_PC(frame->interpreterPC(), frame->script());
++  RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+   goto error;
+ unwind_ret:
+   TRACE_PRINTF("unwind_ret: fp = %p entryFrame = %p\n", ctx.stack.fp,
+@@ -9219,7 +10126,7 @@ unwind_ret:
+   TRACE_PRINTF(" -> setting sp to %p, frame to %p\n", sp, frame);
+   ctx.frameMgr.switchToFrame(frame);
+   ctx.frame = frame;
+-  RESET_PC(frame->interpreterPC(), frame->script());
++  RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+   from_unwind = true;
+   goto do_return;
+ 
+@@ -9227,12 +10134,13 @@ unwind_ret:
+ debug:;
+   {
+     TRACE_PRINTF("hit debug point\n");
++    frame->interpreterICEntry() = icEntry;
+     PUSH_EXIT_FRAME();
+     if (!HandleDebugTrap(cx, frame, pc)) {
+       TRACE_PRINTF("HandleDebugTrap returned error\n");
+       goto error;
+     }
+-    RESET_PC(frame->interpreterPC(), frame->script());
++    RESET_PC(frame->interpreterPC(), frame->interpreterScript());
+     TRACE_PRINTF("HandleDebugTrap done\n");
+   }
+   goto dispatch;
+@@ -9328,6 +10236,9 @@ MethodStatus CanEnterPortableBaselineInterpreter(JSContext* cx,
+   if (!JitOptions.portableBaselineInterpreter) {
+     return MethodStatus::Method_CantCompile;
+   }
++  if (state.script()->isDebuggee()) {
++    return MethodStatus::Method_CantCompile;
++  }
+   if (state.script()->hasJitScript()) {
+     return MethodStatus::Method_Compiled;
+   }
+diff --git a/js/src/vm/PortableBaselineInterpret.h b/js/src/vm/PortableBaselineInterpret.h
+index b7ac988cd1..fc4708f4de 100644
+--- a/js/src/vm/PortableBaselineInterpret.h
++++ b/js/src/vm/PortableBaselineInterpret.h
+@@ -286,6 +286,9 @@
+ #include "vm/Stack.h"
+ 
+ namespace js {
++namespace jit {
++class CacheIRStubInfo;
++}
+ namespace pbl {
+ 
+ // Trampoline invoked by EnterJit that sets up PBL state and invokes
+@@ -336,6 +339,7 @@ PBIResult PortableBaselineInterpret(
+ 
+ uint8_t* GetPortableFallbackStub(jit::BaselineICFallbackKind kind);
+ uint8_t* GetICInterpreter();
++uint8_t* SelectICHandler(const jit::CacheIRStubInfo* info);
+ 
+ } /* namespace pbl */
+ } /* namespace js */

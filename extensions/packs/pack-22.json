@@ -1,0 +1,123 @@
+[
+ {
+  "id": 240,
+  "key": "img01",
+  "title": "画像メニュー",
+  "origin": "Safari",
+  "category": "画像",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "長押しメニュー拡張",
+   "新規タブで開く",
+   "URLコピー",
+   "長押し保存",
+   "すべて"
+  ]
+ },
+ {
+  "id": 241,
+  "key": "img06",
+  "title": "画像の表示装飾",
+  "origin": "CSS",
+  "category": "画像",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "角丸",
+   "影",
+   "最大幅制限",
+   "遅延表示アニメーション",
+   "すべて"
+  ]
+ },
+ {
+  "id": 242,
+  "key": "img11",
+  "title": "画像の明度調整",
+  "origin": "CSS filter",
+  "category": "画像",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "%",
+  "default": 100.0,
+  "min": 50.0,
+  "max": 150.0
+ },
+ {
+  "id": 243,
+  "key": "img12",
+  "title": "画像の彩度調整",
+  "origin": "CSS filter",
+  "category": "画像",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "%",
+  "default": 100.0,
+  "min": 0.0,
+  "max": 200.0
+ },
+ {
+  "id": 244,
+  "key": "img13",
+  "title": "画像のぼかし",
+  "origin": "CSS filter",
+  "category": "画像",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "px",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 10.0
+ },
+ {
+  "id": 245,
+  "key": "img14",
+  "title": "画像保存形式",
+  "origin": "Safari",
+  "category": "画像",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "元の形式",
+  "options": [
+   "元の形式",
+   "JPEG",
+   "PNG"
+  ]
+ },
+ {
+  "id": 246,
+  "key": "img17",
+  "title": "ページ画像一覧表示",
+  "origin": "Firefox Page Info",
+  "category": "画像",
+  "type": "a",
+  "effect": "action",
+  "param": "pageImages"
+ },
+ {
+  "id": 247,
+  "key": "img18",
+  "title": "ファビコン表示",
+  "origin": "Firefox",
+  "category": "画像",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "表示",
+   "拡大表示",
+   "キャッシュ",
+   "すべて"
+  ]
+ }
+]

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["name", "version"],
+  "properties": {
+    "id": {"type": "string"},
+    "name": {"type": "string"},
+    "version": {"type": "string"},
+    "kind": {"enum": ["theme", "toolbar", "sidebar", "gesture", "feature-pack", "webextension", "content-blocker"]},
+    "manifest_version": {"enum": [2, 3]},
+    "permissions": {"type": "array", "items": {"type": "string"}},
+    "host_permissions": {"type": "array", "items": {"type": "string"}},
+    "entry": {"type": "string"},
+    "background": {"type": "object"},
+    "content_scripts": {"type": "array"},
+    "declarative_net_request": {"type": "object"}
+  }
+}

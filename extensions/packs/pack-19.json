@@ -1,0 +1,146 @@
+[
+ {
+  "id": 194,
+  "key": "workspaces",
+  "title": "ワークスペース",
+  "origin": "Vivaldi / Arc",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 195,
+  "key": "wsx01",
+  "title": "ワークスペースの見た目",
+  "origin": "Windows Phone",
+  "category": "ワークスペース",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "色分け",
+   "アイコン",
+   "テーマ",
+   "壁紙",
+   "すべて"
+  ]
+ },
+ {
+  "id": 196,
+  "key": "wsx03",
+  "title": "ワークスペース自動切替",
+  "origin": "iOS",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 197,
+  "key": "wsx05",
+  "title": "ワークスペース管理（書き出し・読み込み・複製・名前変更・共有）",
+  "origin": "Firefox for Android",
+  "category": "ワークスペース",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 198,
+  "key": "wsx07",
+  "title": "ワークスペース検索",
+  "origin": "Chrome",
+  "category": "ワークスペース",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 199,
+  "key": "wsx08",
+  "title": "ワークスペース並び替え",
+  "origin": "Safari",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "nav",
+  "param": "wsx08",
+  "default": false
+ },
+ {
+  "id": 200,
+  "key": "wsx09",
+  "title": "ワークスペース固定",
+  "origin": "Opera",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "media",
+  "param": "wsx09",
+  "default": false
+ },
+ {
+  "id": 201,
+  "key": "wsx10",
+  "title": "ワークスペース別データ",
+  "origin": "Vivaldi",
+  "category": "ワークスペース",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "履歴",
+   "ブックマーク",
+   "両方"
+  ]
+ },
+ {
+  "id": 202,
+  "key": "wsx14",
+  "title": "ワークスペース通知",
+  "origin": "Brave",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 203,
+  "key": "wsx15",
+  "title": "ワークスペース同期",
+  "origin": "webOS",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 204,
+  "key": "wsx16",
+  "title": "ワークスペース削除確認",
+  "origin": "Windows Phone",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 205,
+  "key": "wsx19",
+  "title": "ワークスペースショートカット",
+  "origin": "macOS",
+  "category": "ワークスペース",
+  "type": "b",
+  "effect": "media",
+  "param": "wsx19",
+  "default": false
+ }
+]

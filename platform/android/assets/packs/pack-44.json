@@ -1,0 +1,96 @@
+[
+ {
+  "id": 437,
+  "key": "liteMode",
+  "title": "軽量モード一括切り替え",
+  "origin": "Opera Turbo",
+  "category": "軽量化・アクセシビリティ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 438,
+  "key": "dataSaver",
+  "title": "データセーバー",
+  "origin": "Chrome",
+  "category": "軽量化・アクセシビリティ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 439,
+  "key": "memoryMeter",
+  "title": "メモリ使用量表示",
+  "origin": "Android",
+  "category": "軽量化・アクセシビリティ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 440,
+  "key": "batterySaver",
+  "title": "バッテリーセーバー",
+  "origin": "Edge",
+  "category": "軽量化・アクセシビリティ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 441,
+  "key": "highContrast",
+  "title": "高コントラスト",
+  "origin": "iOS",
+  "category": "軽量化・アクセシビリティ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 442,
+  "key": "voiceOverLabels",
+  "title": "VoiceOverラベル最適化",
+  "origin": "iOS VoiceOver",
+  "category": "軽量化・アクセシビリティ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 443,
+  "key": "largeTouchTarget",
+  "title": "大きいタッチターゲット",
+  "origin": "iOS",
+  "category": "軽量化・アクセシビリティ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 444,
+  "key": "handedness",
+  "title": "利き手・片手レイアウト",
+  "origin": "Samsung Internet",
+  "category": "軽量化・アクセシビリティ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "右利き",
+  "options": [
+   "右利き",
+   "左利き",
+   "片手左寄せ",
+   "片手右寄せ"
+  ]
+ }
+]

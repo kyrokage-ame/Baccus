@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baccus</title>
+<link rel="icon" href="icon.png">
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #15141a;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+  text-align: center;
+  overflow: hidden;
+}
+main {
+  display: flex;
+  height: 100dvh;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+main::-webkit-scrollbar { display: none; }
+section {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px 72px;
+}
+img { width: 88px; height: 88px; }
+h1 { font-size: 28px; font-weight: 700; margin: 16px 0 4px; }
+h2 { font-size: 20px; font-weight: 700; margin: 0; }
+p { color: #5b5b66; font-size: 13px; margin: 0; }
+a {
+  display: inline-block;
+  margin-top: 28px;
+  padding: 10px 36px;
+  border-radius: 999px;
+  background: #0060df;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+a:active { background: #0250bb; }
+nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+nav button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #d7d7de;
+  cursor: pointer;
+}
+nav button[aria-current="true"] { background: #0060df; }
+</style>
+</head>
+<body>
+<main id="pages">
+  <section>
+    <img src="icon.png" alt="Baccus">
+    <h1>Baccus</h1>
+    <p>1.0</p>
+  </section>
+  <section>
+    <h2>タブとサイドバー</h2>
+  </section>
+  <section>
+    <h2>カスタム機能と拡張機能</h2>
+  </section>
+  <section>
+    <img src="icon.png" alt="Baccus">
+    <a id="start" href="baccus://start">始める！</a>
+  </section>
+</main>
+<nav id="dots" aria-label="ページ">
+  <button type="button" aria-label="1" aria-current="true"></button>
+  <button type="button" aria-label="2"></button>
+  <button type="button" aria-label="3"></button>
+  <button type="button" aria-label="4"></button>
+</nav>
+<script>
+(function () {
+  var pages = document.getElementById("pages");
+  var dots = document.getElementById("dots").children;
+  function current() {
+    return Math.max(0, Math.min(3,
+      Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth))));
+  }
+  function sync() {
+    var index = current();
+    for (var i = 0; i < dots.length; i++) {
+      if (i === index) dots[i].setAttribute("aria-current", "true");
+      else dots[i].removeAttribute("aria-current");
+    }
+  }
+  pages.addEventListener("scroll", sync, { passive: true });
+  for (var i = 0; i < dots.length; i++) {
+    (function (index) {
+      dots[index].addEventListener("click", function () {
+        pages.scrollTo({ left: index * pages.clientWidth, behavior: "smooth" });
+      });
+    })(i);
+  }
+  document.getElementById("start").addEventListener("click", function (event) {
+    if (location.protocol === "moz-extension:" &&
+        typeof browser !== "undefined" && browser.runtime &&
+        browser.runtime.sendMessage) {
+      event.preventDefault();
+      browser.runtime.sendMessage({ type: "baccus-start" });
+    }
+  });
+  sync();
+})();
+</script>
+<script src="welcome.js"></script>
+</body>
+</html>

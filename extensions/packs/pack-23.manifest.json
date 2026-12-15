@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-23",
+ "name": "リンク・共有",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-23.json",
+ "count": 11
+}

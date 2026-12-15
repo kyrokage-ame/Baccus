@@ -1,0 +1,27 @@
+diff --git a/.mozconfig.baccus-ios b/.mozconfig.baccus-ios
+--- a/.mozconfig.baccus-ios
++++ b/.mozconfig.baccus-ios
+@@ -1,14 +1,19 @@
+ ac_add_options --enable-application=mobile/ios
+ ac_add_options --target=aarch64-apple-ios
++ac_add_options --enable-ios-target=15.0
+ ac_add_options --enable-optimize="-Os"
+-ac_add_options --enable-lto=cross
+-ac_add_options --disable-tests
+ ac_add_options --disable-debug
+-ac_add_options --enable-strip
++ac_add_options --disable-debug-symbols
++ac_add_options --disable-tests
+ ac_add_options --disable-crashreporter
+ ac_add_options --disable-updater
+ ac_add_options --enable-jemalloc
+ ac_add_options --enable-hardening
++ac_add_options --enable-linker=lld
++ac_add_options --disable-sandbox
++ac_add_options --with-libclang-path=$LIBCLANG_PATH
+ export MOZ_TELEMETRY_REPORTING=
+ export MOZ_DATA_REPORTING=
+-mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-baccus-ios
++export MOZ_REQUIRE_SIGNING=
++mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/../obj-baccus-ios
++mk_add_options MOZ_MAKE_FLAGS="-j2"

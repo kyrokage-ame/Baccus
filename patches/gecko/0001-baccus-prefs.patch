@@ -1,0 +1,70 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index cf1a239..865b077 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -36,7 +36,7 @@ pref("extensions.webextOptionalPermissionPrompts", true);
+ pref("extensions.postDownloadThirdPartyPrompt", true);
+ 
+ // Preferences for AMO integration
+-pref("extensions.getAddons.cache.enabled", true);
++pref("extensions.getAddons.cache.enabled", false);
+ pref("extensions.getAddons.get.url", "https://services.addons.mozilla.org/api/v4/addons/search/?guid=%IDS%&lang=%LOCALE%");
+ pref("extensions.getAddons.search.browseURL", "https://addons.mozilla.org/%LOCALE%/firefox/search?q=%TERMS%&platform=%OS%&appver=%VERSION%");
+ pref("extensions.getAddons.link.url", "https://addons.mozilla.org/%LOCALE%/firefox/");
+@@ -56,7 +56,7 @@ pref("extensions.update.autoUpdateDefault", true);
+ 
+ // Check AUS for system add-on updates.
+ pref("extensions.systemAddon.update.url", "https://aus5.mozilla.org/update/3/SystemAddons/%VERSION%/%BUILD_ID%/%BUILD_TARGET%/%LOCALE%/%CHANNEL%/%OS_VERSION%/%DISTRIBUTION%/%DISTRIBUTION_VERSION%/update.xml");
+-pref("extensions.systemAddon.update.enabled", true);
++pref("extensions.systemAddon.update.enabled", false);
+ 
+ // Disable add-ons that are not installed by the user in all scopes by default.
+ // See the SCOPE constants in AddonManager.sys.mjs for values to use here.
+@@ -338,6 +338,8 @@ pref("browser.shell.setDefaultPDFHandler.attemptWaitTimeMs", 30000);
+ // 0 = blank, 1 = home (browser.startup.homepage), 2 = last visited page, 3 = resume previous browser session
+ // The behavior of option 3 is detailed at: http://wiki.mozilla.org/Session_Restore
+ pref("browser.startup.page",                1);
++pref("baccus.enabled", true);
++pref("baccus.version", "1.0");
+ pref("browser.startup.homepage",            "about:home");
+ pref("browser.startup.homepage.abouthome_cache.enabled", true);
+ pref("browser.startup.homepage.abouthome_cache.loglevel", "Warn");
+@@ -3177,14 +3179,14 @@ pref("network.trr_ui.fallback_was_checked", true);
+ pref("app.normandy.api_url", "https://normandy.cdn.mozilla.net/api/v1");
+ pref("app.normandy.dev_mode", false);
+ pref("app.normandy.enabled", true);
+-pref("app.normandy.first_run", true);
++pref("app.normandy.first_run", false);
+ pref("app.normandy.logging.level", 50); // Warn
+ pref("app.normandy.run_interval_seconds", 21600); // 6 hours
+ pref("app.normandy.shieldLearnMoreUrl", "https://support.mozilla.org/1/firefox/%VERSION%/%OS%/%LOCALE%/shield");
+ pref("app.normandy.last_seen_buildid", "");
+ pref("app.normandy.onsync_skew_sec", 600);
+ #ifdef MOZ_DATA_REPORTING
+-  pref("app.shield.optoutstudies.enabled", true);
++  pref("app.shield.optoutstudies.enabled", false);
+ #else
+   pref("app.shield.optoutstudies.enabled", false);
+ #endif
+@@ -3216,7 +3218,7 @@ pref("app.normandy.onsync_skew_sec", 600);
+ #endif
+ 
+ // Enable personalized extension recommendations
+-pref("browser.discovery.enabled", true);
++pref("browser.discovery.enabled", false);
+ 
+ pref("browser.engagement.recent_visited_origins.expiry", 86400); // 24 * 60 * 60 (24 hours in seconds)
+ pref("browser.engagement.downloads-button.has-used", false);
+diff --git a/modules/libpref/init/all.js b/modules/libpref/init/all.js
+index 77cdcd2..553f959 100644
+--- a/modules/libpref/init/all.js
++++ b/modules/libpref/init/all.js
+@@ -521,7 +521,7 @@ pref("toolkit.telemetry.server", "https://incoming.telemetry.mozilla.org");
+ // Telemetry server owner. Please change if you set toolkit.telemetry.server to a different server
+ pref("toolkit.telemetry.server_owner", "Mozilla");
+ // Whether to use the unified telemetry behavior, requires a restart.
+-pref("toolkit.telemetry.unified", true);
++pref("toolkit.telemetry.unified", false);
+ 
+ // DAP related preferences
+ pref("toolkit.telemetry.dap.logLevel", "Warn");

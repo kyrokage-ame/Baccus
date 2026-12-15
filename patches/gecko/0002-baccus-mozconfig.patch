@@ -1,0 +1,78 @@
+diff --git a/.mozconfig.baccus b/.mozconfig.baccus
+new file mode 100644
+index 0000000..2717141
+--- /dev/null
++++ b/.mozconfig.baccus
+@@ -0,0 +1,13 @@
++ac_add_options --enable-application=browser
++ac_add_options --enable-optimize="-O2"
++ac_add_options --enable-lto=thin
++ac_add_options --disable-tests
++ac_add_options --disable-debug
++ac_add_options --enable-strip
++ac_add_options --disable-crashreporter
++ac_add_options --disable-updater
++ac_add_options --enable-jemalloc
++ac_add_options --enable-hardening
++export MOZ_TELEMETRY_REPORTING=
++export MOZ_DATA_REPORTING=
++mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-baccus
+diff --git a/.mozconfig.baccus-android b/.mozconfig.baccus-android
+new file mode 100644
+index 0000000..dc29503
+--- /dev/null
++++ b/.mozconfig.baccus-android
+@@ -0,0 +1,14 @@
++ac_add_options --enable-application=mobile/android
++ac_add_options --target=aarch64-linux-android
++ac_add_options --enable-optimize="-Os"
++ac_add_options --enable-lto=cross
++ac_add_options --disable-tests
++ac_add_options --disable-debug
++ac_add_options --enable-strip
++ac_add_options --disable-crashreporter
++ac_add_options --disable-updater
++ac_add_options --enable-jemalloc
++ac_add_options --enable-hardening
++export MOZ_TELEMETRY_REPORTING=
++export MOZ_DATA_REPORTING=
++mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-baccus-android
+diff --git a/.mozconfig.baccus-ios b/.mozconfig.baccus-ios
+new file mode 100644
+index 0000000..c0210eb
+--- /dev/null
++++ b/.mozconfig.baccus-ios
+@@ -0,0 +1,14 @@
++ac_add_options --enable-application=mobile/ios
++ac_add_options --target=aarch64-apple-ios
++ac_add_options --enable-optimize="-Os"
++ac_add_options --enable-lto=cross
++ac_add_options --disable-tests
++ac_add_options --disable-debug
++ac_add_options --enable-strip
++ac_add_options --disable-crashreporter
++ac_add_options --disable-updater
++ac_add_options --enable-jemalloc
++ac_add_options --enable-hardening
++export MOZ_TELEMETRY_REPORTING=
++export MOZ_DATA_REPORTING=
++mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-baccus-ios
+diff --git a/.mozconfig.baccus-js b/.mozconfig.baccus-js
+new file mode 100644
+index 0000000..5f50ee5
+--- /dev/null
++++ b/.mozconfig.baccus-js
+@@ -0,0 +1,13 @@
++ac_add_options --enable-application=js
++ac_add_options --enable-optimize="-O2"
++ac_add_options --enable-lto=thin
++ac_add_options --disable-tests
++ac_add_options --disable-debug
++ac_add_options --enable-strip
++ac_add_options --disable-crashreporter
++ac_add_options --disable-updater
++ac_add_options --enable-jemalloc
++ac_add_options --enable-hardening
++export MOZ_TELEMETRY_REPORTING=
++export MOZ_DATA_REPORTING=
++mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-baccus-js

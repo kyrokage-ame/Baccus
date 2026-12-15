@@ -1,0 +1,31 @@
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 017d585..b306c31 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -9329,7 +9329,7 @@
+ # are unused.
+ - name: image.cache.size
+   type: int32_t
+-  value: 20*1024*1024
++  value: 8*1024*1024
+   mirror: once
+ 
+ # A weight, from 0-1000, to place on time when comparing to size.
+@@ -9409,7 +9409,7 @@
+ # Chunk size for calls to the image decoders.
+ - name: image.mem.decode_bytes_at_a_time
+   type: uint32_t
+-  value: 16384
++  value: 32768
+   mirror: once
+ 
+ # Discards inactive image frames and re-decodes them on demand from
+@@ -9467,7 +9467,7 @@
+ # Maximum size for the surface cache, in kilobytes.
+ - name: image.mem.surfacecache.max_size_kb
+   type: uint32_t
+-  value: 2024 * 1024
++  value: 64 * 1024
+   mirror: once
+ 
+ # Minimum timeout for expiring unused images from the surface cache, in

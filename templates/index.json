@@ -1,0 +1,66 @@
+{
+ "userscripts": [
+  {
+   "name": "blank",
+   "file": "userscripts/blank.user.js"
+  },
+  {
+   "name": "dark-page",
+   "file": "userscripts/dark-page.user.js"
+  },
+  {
+   "name": "hide-cookie-banner",
+   "file": "userscripts/hide-cookie-banner.user.js"
+  },
+  {
+   "name": "larger-text",
+   "file": "userscripts/larger-text.user.js"
+  },
+  {
+   "name": "same-tab-links",
+   "file": "userscripts/same-tab-links.user.js"
+  },
+  {
+   "name": "scroll-top-button",
+   "file": "userscripts/scroll-top-button.user.js"
+  }
+ ],
+ "styles": [
+  {
+   "name": "white-compact",
+   "file": "styles/white-compact.json"
+  },
+  {
+   "name": "white",
+   "file": "styles/white.json"
+  },
+  {
+   "name": "white-top-bar",
+   "file": "styles/white-top-bar.json"
+  },
+  {
+   "name": "white-square",
+   "file": "styles/white-square.json"
+  },
+  {
+   "name": "white-round",
+   "file": "styles/white-round.json"
+  },
+  {
+   "name": "dark-compact",
+   "file": "styles/dark-compact.json"
+  },
+  {
+   "name": "orion",
+   "file": "styles/orion.json"
+  },
+  {
+   "name": "firefox",
+   "file": "styles/firefox.json"
+  },
+  {
+   "name": "cake",
+   "file": "styles/cake.json"
+  }
+ ]
+}

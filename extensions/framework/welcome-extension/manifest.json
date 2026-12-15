@@ -1,0 +1,32 @@
+{
+  "manifest_version": 2,
+  "name": "About Baccus",
+  "version": "1.0",
+  "description": "Baccus Welcome",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "baccus-welcome@kyrokage-ame",
+      "strict_min_version": "115.0"
+    }
+  },
+  "permissions": [
+    "tabs"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_action": {
+    "default_icon": "icon.png",
+    "default_title": "About Baccus"
+  },
+  "options_ui": {
+    "page": "welcome.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "48": "icon.png",
+    "96": "icon.png"
+  }
+}

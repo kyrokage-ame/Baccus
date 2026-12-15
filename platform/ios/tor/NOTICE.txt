@@ -1,0 +1,7 @@
+Tor 0.4.9.18 is embedded in Baccus for iOS.
+Source: Tor.framework release 409.18.1 (https://github.com/iCepa/Tor.framework),
+ios-arm64 static library (tor.xcframework).
+Tor.framework is available under the MIT license.
+Tor is Copyright The Tor Project, Inc. and contributors, BSD 3-Clause license.
+Bundled dependencies include OpenSSL (Apache License 2.0),
+libevent (BSD 3-Clause), liblzma (public domain) and zstd (BSD 3-Clause).

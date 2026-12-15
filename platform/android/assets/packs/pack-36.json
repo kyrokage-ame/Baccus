@@ -1,0 +1,125 @@
+[
+ {
+  "id": 383,
+  "key": "geo01",
+  "title": "位置情報許可",
+  "origin": "Firefox",
+  "category": "位置情報",
+  "type": "b",
+  "effect": "ui",
+  "param": "geo01",
+  "default": false
+ },
+ {
+  "id": 384,
+  "key": "geo02",
+  "title": "位置・移動履歴",
+  "origin": "Chrome",
+  "category": "位置情報",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 385,
+  "key": "geo03",
+  "title": "位置検索・地図",
+  "origin": "Safari",
+  "category": "位置情報",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "位置検索",
+  "options": [
+   "位置検索",
+   "地図表示",
+   "周辺検索",
+   "経路表示"
+  ]
+ },
+ {
+  "id": 386,
+  "key": "geo08",
+  "title": "ジオフェンス通知",
+  "origin": "Samsung Internet",
+  "category": "位置情報",
+  "type": "b",
+  "effect": "nav",
+  "param": "geo08",
+  "default": false
+ },
+ {
+  "id": 387,
+  "key": "geo09",
+  "title": "位置共有",
+  "origin": "Brave",
+  "category": "位置情報",
+  "type": "b",
+  "effect": "media",
+  "param": "geo09",
+  "default": false
+ },
+ {
+  "id": 388,
+  "key": "geo10",
+  "title": "位置偽装表示",
+  "origin": "webOS",
+  "category": "位置情報",
+  "type": "b",
+  "effect": "perf",
+  "param": "geo10",
+  "default": false
+ },
+ {
+  "id": 389,
+  "key": "geo11",
+  "title": "位置情報との連動",
+  "origin": "Windows Phone",
+  "category": "位置情報",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "タイムゾーン",
+   "天気",
+   "言語",
+   "通貨",
+   "すべて"
+  ]
+ },
+ {
+  "id": 390,
+  "key": "geo15",
+  "title": "検索地域",
+  "origin": "Firefox for Android",
+  "category": "位置情報",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "自動",
+  "options": [
+   "自動",
+   "日本",
+   "米国",
+   "欧州"
+  ]
+ },
+ {
+  "id": 391,
+  "key": "geo16",
+  "title": "位置精度",
+  "origin": "Firefox",
+  "category": "位置情報",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "高精度",
+   "標準",
+   "低精度"
+  ]
+ }
+]

@@ -1,0 +1,152 @@
+[
+ {
+  "id": 286,
+  "key": "net01",
+  "title": "先読み",
+  "origin": "Chrome",
+  "category": "ネットワーク",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "プリフェッチ",
+   "プリレンダー",
+   "両方"
+  ]
+ },
+ {
+  "id": 287,
+  "key": "net03",
+  "title": "接続数上限の表示",
+  "origin": "Firefox",
+  "category": "ネットワーク",
+  "type": "b",
+  "effect": "ui",
+  "param": "connLimit",
+  "default": false
+ },
+ {
+  "id": 288,
+  "key": "net04",
+  "title": "キャッシュ動作",
+  "origin": "Opera Turbo",
+  "category": "ネットワーク",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "キャッシュ優先",
+   "再読み込みで無視",
+   "キャッシュ無効化"
+  ]
+ },
+ {
+  "id": 289,
+  "key": "net06",
+  "title": "画像の遅延読み込み強制",
+  "origin": "Chrome",
+  "category": "ネットワーク",
+  "type": "b",
+  "effect": "js",
+  "param": "document.querySelectorAll('img').forEach(i=>i.loading='lazy')",
+  "default": false
+ },
+ {
+  "id": 290,
+  "key": "net08",
+  "title": "読み込み遅延",
+  "origin": "Firefox",
+  "category": "ネットワーク",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "スクリプト遅延実行",
+   "フォント先読み停止",
+   "両方"
+  ]
+ },
+ {
+  "id": 291,
+  "key": "net11",
+  "title": "データ使用量表示",
+  "origin": "Chrome Data Saver",
+  "category": "ネットワーク",
+  "type": "b",
+  "effect": "ui",
+  "param": "dataUsage",
+  "default": false
+ },
+ {
+  "id": 292,
+  "key": "net15",
+  "title": "接続エラー時の自動再試行",
+  "origin": "Firefox",
+  "category": "ネットワーク",
+  "type": "b",
+  "effect": "net",
+  "param": "autoRetry",
+  "default": false
+ },
+ {
+  "id": 293,
+  "key": "net16",
+  "title": "タイムアウト時間スライダー",
+  "origin": "Firefox",
+  "category": "ネットワーク",
+  "type": "s",
+  "effect": "num",
+  "param": "sec",
+  "default": 30.0,
+  "min": 5.0,
+  "max": 120.0
+ },
+ {
+  "id": 294,
+  "key": "net17",
+  "title": "プロキシ設定表示",
+  "origin": "Firefox",
+  "category": "ネットワーク",
+  "type": "a",
+  "effect": "action",
+  "param": "proxySettings"
+ },
+ {
+  "id": 295,
+  "key": "net19",
+  "title": "リファラ送信先制限",
+  "origin": "Firefox",
+  "category": "ネットワーク",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "常時",
+  "options": [
+   "常時",
+   "同一サイトのみ",
+   "送信しない"
+  ]
+ },
+ {
+  "id": 296,
+  "key": "net20",
+  "title": "Cookie送信先制限",
+  "origin": "Firefox",
+  "category": "ネットワーク",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "常時",
+  "options": [
+   "常時",
+   "同一サイトのみ",
+   "ブロック"
+  ]
+ }
+]

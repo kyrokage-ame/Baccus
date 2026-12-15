@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-33",
+ "name": "AI連携",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-33.json",
+ "count": 6
+}

@@ -1,0 +1,64 @@
+[
+ {
+  "id": 409,
+  "key": "game01",
+  "title": "ゲームモード",
+  "origin": "Windows Phone",
+  "category": "ゲーム",
+  "type": "b",
+  "effect": "ui",
+  "param": "game01",
+  "default": false
+ },
+ {
+  "id": 410,
+  "key": "game02",
+  "title": "ゲーム計測表示",
+  "origin": "Android",
+  "category": "ゲーム",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "フレームレート",
+   "入力遅延",
+   "統計",
+   "すべて"
+  ]
+ },
+ {
+  "id": 411,
+  "key": "game15",
+  "title": "ゲームチャット表示",
+  "origin": "webOS",
+  "category": "ゲーム",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 412,
+  "key": "game18",
+  "title": "ゲームショートカット",
+  "origin": "iOS",
+  "category": "ゲーム",
+  "type": "b",
+  "effect": "nav",
+  "param": "game18",
+  "default": false
+ },
+ {
+  "id": 413,
+  "key": "game19",
+  "title": "ゲーム省電力",
+  "origin": "macOS",
+  "category": "ゲーム",
+  "type": "b",
+  "effect": "media",
+  "param": "game19",
+  "default": false
+ }
+]

@@ -1,0 +1,9 @@
+{
+ "id": "example.toolbar-button",
+ "name": "ツールバーボタン例",
+ "version": "1.0",
+ "kind": "toolbar",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "button.json"
+}

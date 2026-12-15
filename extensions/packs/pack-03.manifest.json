@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-03",
+ "name": "タブ動作",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-03.json",
+ "count": 8
+}

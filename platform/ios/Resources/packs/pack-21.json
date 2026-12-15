@@ -1,0 +1,181 @@
+[
+ {
+  "id": 227,
+  "key": "lang14",
+  "title": "読み上げ言語",
+  "origin": "Safari",
+  "category": "読み上げ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "日本語",
+  "options": [
+   "日本語",
+   "英語"
+  ]
+ },
+ {
+  "id": 228,
+  "key": "tts01",
+  "title": "読み上げ対象",
+  "origin": "Firefox",
+  "category": "読み上げ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "ページ全体",
+  "options": [
+   "ページ全体",
+   "選択範囲",
+   "翻訳結果"
+  ]
+ },
+ {
+  "id": 229,
+  "key": "tts03",
+  "title": "読み上げ速度（%）",
+  "origin": "Safari",
+  "category": "読み上げ",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 100.0,
+  "min": 50.0,
+  "max": 200.0
+ },
+ {
+  "id": 230,
+  "key": "tts04",
+  "title": "読み上げ音声",
+  "origin": "Opera",
+  "category": "読み上げ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "別の音声"
+  ]
+ },
+ {
+  "id": 231,
+  "key": "tts07",
+  "title": "読み上げ操作（一時停止・再開・停止）",
+  "origin": "Arc",
+  "category": "読み上げ",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 232,
+  "key": "tts08",
+  "title": "読み上げ中の表示",
+  "origin": "Samsung Internet",
+  "category": "読み上げ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ハイライト",
+   "自動スクロール",
+   "両方"
+  ]
+ },
+ {
+  "id": 233,
+  "key": "tts11",
+  "title": "読み上げ音量",
+  "origin": "Windows Phone",
+  "category": "読み上げ",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 100.0,
+  "min": 0.0,
+  "max": 100.0
+ },
+ {
+  "id": 234,
+  "key": "tts12",
+  "title": "読み上げピッチ",
+  "origin": "Android",
+  "category": "読み上げ",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 100.0,
+  "min": 50.0,
+  "max": 150.0
+ },
+ {
+  "id": 235,
+  "key": "tts13",
+  "title": "読み上げ履歴・ブックマーク",
+  "origin": "iOS",
+  "category": "読み上げ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "履歴",
+   "ブックマーク",
+   "両方"
+  ]
+ },
+ {
+  "id": 236,
+  "key": "tts15",
+  "title": "読み上げタイマー（分）",
+  "origin": "Firefox for Android",
+  "category": "読み上げ",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 120.0
+ },
+ {
+  "id": 237,
+  "key": "tts16",
+  "title": "読み上げバックグラウンド",
+  "origin": "Firefox",
+  "category": "読み上げ",
+  "type": "b",
+  "effect": "media",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 238,
+  "key": "tts17",
+  "title": "読み上げ字幕表示",
+  "origin": "Chrome",
+  "category": "読み上げ",
+  "type": "b",
+  "effect": "media",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 239,
+  "key": "tts18",
+  "title": "読み上げ移動単位",
+  "origin": "Safari",
+  "category": "読み上げ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "段落",
+  "options": [
+   "段落",
+   "文"
+  ]
+ }
+]

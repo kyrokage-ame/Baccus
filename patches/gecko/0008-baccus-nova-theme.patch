@@ -1,0 +1,21 @@
+diff --git a/browser/themes/baccus-nova.json b/browser/themes/baccus-nova.json
+new file mode 100644
+index 0000000..0e0a86c
+--- /dev/null
++++ b/browser/themes/baccus-nova.json
+@@ -0,0 +1,15 @@
++{
++  "name": "Baccus Nova",
++  "accent": "#7c5cff",
++  "background": "#101018",
++  "foreground": "#f4f2ff",
++  "toolbar": "#1b1b28",
++  "cornerRadius": 20,
++  "spacing": 10,
++  "shadow": 0.35,
++  "fontScale": 1.0,
++  "dark": 1,
++  "verticalTabs": true,
++  "sidebar": true,
++  "tabGroups": true
++}

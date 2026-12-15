@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-31",
+ "name": "通知",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-31.json",
+ "count": 12
+}

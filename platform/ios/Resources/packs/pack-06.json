@@ -1,0 +1,89 @@
+[
+ {
+  "id": 46,
+  "key": "trackerBlock",
+  "title": "トラッカーブロック強度",
+  "origin": "Firefox Enhanced Tracking Protection",
+  "category": "プライバシー",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "オフ",
+   "標準",
+   "厳格"
+  ]
+ },
+ {
+  "id": 47,
+  "key": "blocklist",
+  "title": "ブロックリスト管理",
+  "origin": "uBlock Origin",
+  "category": "プライバシー",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 48,
+  "key": "cookieBannerHide",
+  "title": "Cookieバナー自動非表示",
+  "origin": "Firefox",
+  "category": "プライバシー",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 49,
+  "key": "userAgent",
+  "title": "ユーザーエージェント",
+  "origin": "Firefox",
+  "category": "プライバシー",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "デスクトップ",
+   "Android",
+   "Firefox"
+  ]
+ },
+ {
+  "id": 50,
+  "key": "sitePermissions",
+  "title": "サイト権限センター",
+  "origin": "Safari / Chrome",
+  "category": "プライバシー",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 51,
+  "key": "appSwitcherBlur",
+  "title": "アプリスイッチャーで画面をぼかす",
+  "origin": "iOS",
+  "category": "プライバシー",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 52,
+  "key": "fingerprintReduction",
+  "title": "フィンガープリント低減",
+  "origin": "Brave",
+  "category": "プライバシー",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ }
+]

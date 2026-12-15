@@ -1,0 +1,142 @@
+[
+ {
+  "id": 248,
+  "key": "sharePage",
+  "title": "共有シート",
+  "origin": "iOS",
+  "category": "リンク・共有",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 249,
+  "key": "urlQRCode",
+  "title": "URLのQRコード生成・共有",
+  "origin": "Chrome",
+  "category": "リンク・共有",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 250,
+  "key": "externalAppMenu",
+  "title": "外部アプリで開く",
+  "origin": "iOS",
+  "category": "リンク・共有",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 251,
+  "key": "share202",
+  "title": "リンクの開き方",
+  "origin": "Firefox",
+  "category": "リンク・共有",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "新規タブ",
+   "背景タブ",
+   "プライベート"
+  ]
+ },
+ {
+  "id": 252,
+  "key": "share205",
+  "title": "コピー形式",
+  "origin": "Firefox",
+  "category": "リンク・共有",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "URL",
+  "options": [
+   "URL",
+   "テキスト",
+   "引用",
+   "Markdown",
+   "HTML"
+  ]
+ },
+ {
+  "id": 253,
+  "key": "share207",
+  "title": "共有形式",
+  "origin": "Bitly代替",
+  "category": "リンク・共有",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "URL短縮",
+   "タイトル付加",
+   "両方"
+  ]
+ },
+ {
+  "id": 254,
+  "key": "share213",
+  "title": "クリップボード履歴表示",
+  "origin": "Android",
+  "category": "リンク・共有",
+  "type": "a",
+  "effect": "action",
+  "param": "clipHistory"
+ },
+ {
+  "id": 255,
+  "key": "share219",
+  "title": "既定の外部アプリ選択",
+  "origin": "Android",
+  "category": "リンク・共有",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "毎回確認",
+  "options": [
+   "毎回確認",
+   "ブラウザ内",
+   "外部アプリ"
+  ]
+ },
+ {
+  "id": 256,
+  "key": "sharex11",
+  "title": "共有履歴",
+  "origin": "Firefox",
+  "category": "リンク・共有",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 257,
+  "key": "sharex12",
+  "title": "共有先固定",
+  "origin": "Chrome",
+  "category": "リンク・共有",
+  "type": "b",
+  "effect": "data",
+  "param": "sharex12",
+  "default": false
+ },
+ {
+  "id": 258,
+  "key": "sharex14",
+  "title": "共有プレビュー",
+  "origin": "Opera",
+  "category": "リンク・共有",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ }
+]

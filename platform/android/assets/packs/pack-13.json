@@ -1,0 +1,189 @@
+[
+ {
+  "id": 119,
+  "key": "font01",
+  "title": "最小フォントサイズ",
+  "origin": "Firefox",
+  "category": "フォント・文字",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "px",
+  "default": 12.0,
+  "min": 8.0,
+  "max": 24.0
+ },
+ {
+  "id": 120,
+  "key": "font03",
+  "title": "行間の上書き",
+  "origin": "Firefox",
+  "category": "フォント・文字",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "%",
+  "default": 160.0,
+  "min": 100.0,
+  "max": 250.0
+ },
+ {
+  "id": 121,
+  "key": "font04",
+  "title": "文字・単語間隔の上書き",
+  "origin": "CSS",
+  "category": "フォント・文字",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "文字間隔",
+   "単語間隔",
+   "両方"
+  ]
+ },
+ {
+  "id": 122,
+  "key": "font06",
+  "title": "太字の強調",
+  "origin": "アクセシビリティ",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "strong,b{font-weight:900!important}",
+  "default": false
+ },
+ {
+  "id": 123,
+  "key": "font07",
+  "title": "リンク表示",
+  "origin": "Firefox",
+  "category": "フォント・文字",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "下線常時表示",
+   "訪問済み色分け",
+   "両方"
+  ]
+ },
+ {
+  "id": 124,
+  "key": "font09",
+  "title": "フォント強制",
+  "origin": "開発者向け",
+  "category": "フォント・文字",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "等幅",
+   "明朝",
+   "ゴシック"
+  ]
+ },
+ {
+  "id": 125,
+  "key": "font12",
+  "title": "Webフォント無効",
+  "origin": "Firefox",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "block",
+  "param": "webfont",
+  "default": false
+ },
+ {
+  "id": 126,
+  "key": "font13",
+  "title": "絵文字の拡大",
+  "origin": "iOS",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "body{font-variant-emoji:emoji}",
+  "default": false
+ },
+ {
+  "id": 127,
+  "key": "font14",
+  "title": "ハイフネーション有効",
+  "origin": "CSS",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "body{hyphens:auto!important}",
+  "default": false
+ },
+ {
+  "id": 128,
+  "key": "font15",
+  "title": "両端揃え",
+  "origin": "Kindle",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "p{text-align:justify!important}",
+  "default": false
+ },
+ {
+  "id": 129,
+  "key": "font16",
+  "title": "段落間隔の拡大",
+  "origin": "Reader",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "p{margin-bottom:1.2em!important}",
+  "default": false
+ },
+ {
+  "id": 130,
+  "key": "font17",
+  "title": "見出しの拡大",
+  "origin": "Reader",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "h1{font-size:2.2em!important}h2{font-size:1.8em!important}",
+  "default": false
+ },
+ {
+  "id": 131,
+  "key": "font18",
+  "title": "コードブロックの折り返し",
+  "origin": "GitHub",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "pre{white-space:pre-wrap!important}",
+  "default": false
+ },
+ {
+  "id": 132,
+  "key": "font19",
+  "title": "選択色の変更",
+  "origin": "CSS",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "::selection{background:#ffd54f!important;color:#000!important}",
+  "default": false
+ },
+ {
+  "id": 133,
+  "key": "font20",
+  "title": "フォントスムージング",
+  "origin": "macOS",
+  "category": "フォント・文字",
+  "type": "b",
+  "effect": "css",
+  "param": "body{-webkit-font-smoothing:antialiased}",
+  "default": false
+ }
+]

@@ -1,0 +1,105 @@
+[
+ {
+  "id": 371,
+  "key": "img16",
+  "title": "撮影形式",
+  "origin": "Samsung Internet",
+  "category": "画面録画・撮影",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "PNG",
+  "options": [
+   "PNG",
+   "JPEG"
+  ]
+ },
+ {
+  "id": 372,
+  "key": "shot01",
+  "title": "撮影対象",
+  "origin": "Edge",
+  "category": "画面録画・撮影",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "画面",
+  "options": [
+   "画面",
+   "ページ全体",
+   "範囲",
+   "タブ"
+  ]
+ },
+ {
+  "id": 373,
+  "key": "shot05",
+  "title": "動画録画",
+  "origin": "webOS",
+  "category": "画面録画・撮影",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 374,
+  "key": "shot11",
+  "title": "撮影の保存・共有",
+  "origin": "Firefox",
+  "category": "画面録画・撮影",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 375,
+  "key": "shot12",
+  "title": "撮影後の加工",
+  "origin": "Chrome",
+  "category": "画面録画・撮影",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "編集",
+  "options": [
+   "編集",
+   "注釈",
+   "モザイク",
+   "GIF化",
+   "圧縮"
+  ]
+ },
+ {
+  "id": 376,
+  "key": "shot15",
+  "title": "撮影履歴",
+  "origin": "Vivaldi",
+  "category": "画面録画・撮影",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 377,
+  "key": "shot16",
+  "title": "撮影自動命名",
+  "origin": "Edge",
+  "category": "画面録画・撮影",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 378,
+  "key": "shot19",
+  "title": "撮影ショートカット",
+  "origin": "Brave",
+  "category": "画面録画・撮影",
+  "type": "b",
+  "effect": "media",
+  "param": "shot19",
+  "default": false
+ }
+]

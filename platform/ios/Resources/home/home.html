@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Page</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:transparent;color:#111;min-height:100vh}
+header{text-align:center;padding:48px 16px 20px}
+header img{width:min(46vw,220px);height:auto}
+#grid{max-width:860px;margin:0 auto;padding:4px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){#grid{grid-template-columns:1fr}}
+.card{background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:14px;min-height:120px}
+.card.wide{grid-column:1/-1}
+.card.tall{min-height:280px}
+.card h2{font-size:14px;margin:0 0 10px;font-weight:600}
+.card iframe{width:100%;height:220px;border:0;border-radius:10px;background:#fafafa}
+.card.tall iframe{height:340px}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{padding:7px 0;border-top:1px solid #f0f0f2;font-size:14px}
+.card li:first-child{border-top:0}
+.card a{color:#111;text-decoration:none}
+.card .muted{color:#888;font-size:13px}
+#speed{max-width:860px;margin:0 auto;padding:0 16px 16px;display:none;flex-wrap:wrap;gap:14px;justify-content:center}
+#speed a{display:flex;flex-direction:column;align-items:center;gap:6px;color:inherit;text-decoration:none;font-size:12px}
+#speed img{border-radius:22%;background:#fff}
+#info{max-width:860px;margin:0 auto;padding:0 16px 24px;text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt=""></header>
+<div id="info"></div>
+<nav id="speed"></nav>
+<main id="grid"></main>
+<script src="home.js"></script>
+</body>
+</html>

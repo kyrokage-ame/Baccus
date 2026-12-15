@@ -1,0 +1,11 @@
+{
+ "accent": "#22d3ee",
+ "background": "#101014",
+ "foreground": "#e8fbff",
+ "toolbar": "#1a1a22",
+ "cornerRadius": 8,
+ "spacing": 6,
+ "shadow": 0.2,
+ "fontScale": 1.0,
+ "dark": 1
+}

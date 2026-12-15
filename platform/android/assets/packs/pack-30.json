@@ -1,0 +1,241 @@
+[
+ {
+  "id": 321,
+  "key": "input01",
+  "title": "自動フォーカス",
+  "origin": "Firefox",
+  "category": "入力・キーボード",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "アドレス欄",
+   "検索欄",
+   "両方"
+  ]
+ },
+ {
+  "id": 322,
+  "key": "input03",
+  "title": "キーボード表示でバー移動",
+  "origin": "iOS",
+  "category": "入力・キーボード",
+  "type": "b",
+  "effect": "ui",
+  "param": "kbBarMove",
+  "default": false
+ },
+ {
+  "id": 323,
+  "key": "input04",
+  "title": "入力候補の表示",
+  "origin": "iOS",
+  "category": "入力・キーボード",
+  "type": "b",
+  "effect": "input",
+  "param": "suggestBar",
+  "default": false
+ },
+ {
+  "id": 324,
+  "key": "input05",
+  "title": "自動大文字化・自動修正",
+  "origin": "iOS",
+  "category": "入力・キーボード",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "自動大文字化無効",
+   "自動修正無効",
+   "両方無効"
+  ]
+ },
+ {
+  "id": 325,
+  "key": "input07",
+  "title": "スペルチェック有効",
+  "origin": "Firefox",
+  "category": "入力・キーボード",
+  "type": "b",
+  "effect": "input",
+  "param": "spellcheck",
+  "default": false
+ },
+ {
+  "id": 326,
+  "key": "input08",
+  "title": "フォーム自動入力",
+  "origin": "Firefox",
+  "category": "入力・キーボード",
+  "type": "b",
+  "effect": "input",
+  "param": "formFill",
+  "default": false
+ },
+ {
+  "id": 327,
+  "key": "input12",
+  "title": "パスワード表示切替",
+  "origin": "Firefox",
+  "category": "入力・キーボード",
+  "type": "b",
+  "effect": "js",
+  "param": "document.querySelectorAll('input[type=password]').forEach(i=>i.type='text')",
+  "default": false
+ },
+ {
+  "id": 328,
+  "key": "input13",
+  "title": "編集ボタン表示",
+  "origin": "iOS",
+  "category": "入力・キーボード",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "貼り付け",
+   "コピー",
+   "全選択",
+   "元に戻す",
+   "すべて"
+  ]
+ },
+ {
+  "id": 329,
+  "key": "input19",
+  "title": "タブ切替キー割り当て",
+  "origin": "Firefox",
+  "category": "入力・キーボード",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "数字キー",
+   "矢印キー"
+  ]
+ },
+ {
+  "id": 330,
+  "key": "input20",
+  "title": "検索キー割り当て",
+  "origin": "Firefox",
+  "category": "入力・キーボード",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "スラッシュ",
+   "Fキー"
+  ]
+ },
+ {
+  "id": 331,
+  "key": "indev04",
+  "title": "対応入力デバイス",
+  "origin": "macOS",
+  "category": "入力・キーボード",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ペン",
+   "視線",
+   "スイッチ",
+   "ゲームパッド",
+   "外付けキーボード",
+   "トラックパッド",
+   "すべて"
+  ]
+ },
+ {
+  "id": 332,
+  "key": "indev11",
+  "title": "ホイール速度",
+  "origin": "Edge",
+  "category": "入力・キーボード",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 50.0,
+  "min": 0.0,
+  "max": 100.0
+ },
+ {
+  "id": 333,
+  "key": "indev12",
+  "title": "スクロール方向",
+  "origin": "Arc",
+  "category": "入力・キーボード",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "逆向き"
+  ]
+ },
+ {
+  "id": 334,
+  "key": "indev13",
+  "title": "長押し時間（ms）",
+  "origin": "Samsung Internet",
+  "category": "入力・キーボード",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 500.0,
+  "min": 200.0,
+  "max": 1000.0
+ },
+ {
+  "id": 335,
+  "key": "indev14",
+  "title": "ダブルタップ間隔（ms）",
+  "origin": "Brave",
+  "category": "入力・キーボード",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 300.0,
+  "min": 100.0,
+  "max": 600.0
+ },
+ {
+  "id": 336,
+  "key": "indev17",
+  "title": "カーソルサイズ・色",
+  "origin": "Android",
+  "category": "入力・キーボード",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 100.0,
+  "min": 50.0,
+  "max": 200.0
+ },
+ {
+  "id": 337,
+  "key": "indev19",
+  "title": "入力履歴",
+  "origin": "macOS",
+  "category": "入力・キーボード",
+  "type": "b",
+  "effect": "media",
+  "param": "indev19",
+  "default": false
+ }
+]

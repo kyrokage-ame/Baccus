@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>設定</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<header>
+  <h1><img class="head-icon" src="icons/gear.svg" alt="">設定</h1>
+  <input id="search" type="search" placeholder="検索">
+</header>
+<nav id="sideNav">
+  <button data-target="basic">基本</button>
+  <button data-target="my">My</button>
+  <button data-target="pinned">固定ボタン</button>
+  <button data-target="home">ホームページ</button>
+  <button data-target="styles">スタイル</button>
+  <button data-target="themes">テーマ</button>
+  <button data-target="icons">アプリアイコン</button>
+  <button data-target="custom">カスタム機能</button>
+  <button data-target="scripts">ユーザースクリプト</button>
+  <button data-target="extensions">拡張機能</button>
+  <button data-target="about">About</button>
+</nav>
+<main>
+  <section id="basic">
+    <h2>基本</h2>
+    <div class="row"><span>Tor</span><input id="tor" type="checkbox" class="switch"></div>
+    <div class="row"><span>JITオフ <span class="status">ONで新ノーJIT層で実行（再起動後に反映）</span></span><input id="jitOff" type="checkbox" class="switch"></div>
+    <div class="row"><span>Tor状態</span><span id="torStatus" class="status"></span></div>
+    <div class="row"><span>DNS</span><button id="dns">設定</button></div>
+    <div class="row"><span>ツールバー位置</span>
+      <select id="toolbarPosition">
+        <option value="上">上</option>
+        <option value="下">下</option>
+      </select>
+    </div>
+    <div class="row"><span>タブ一覧ボタン</span><input id="tabListButton" type="checkbox" class="switch"></div>
+    <div class="row"><span>サイドバー</span></div><div id="sidebarItems"></div><div class="row"><span>追加できる操作</span><input id="sidebarSearch" type="search" placeholder="検索"></div><div id="sidebarActions"></div>
+    <div class="row"><span>検索エンジン</span>
+      <select id="searchEngine"></select>
+    </div>
+    <div class="row"><span>カスタム検索エンジン</span>
+      <input id="customSearch" type="text" placeholder="https://example.com/search?q=%s">
+    </div>
+  </section>
+  <section id="my">
+    <h2><img class="head-icon" src="icons/my.svg" alt="">My</h2>
+    <div class="row"><span>Myの項目</span><input id="mySearch" type="search" placeholder="検索"></div>
+    <div id="myItems"></div>
+    <div class="row"><span>追加できる項目</span></div>
+    <div id="myCandidates"></div>
+    <div class="row"><span>サイト・RSS</span><span>
+      <button id="myAddSite">サイトを追加</button>
+      <button id="myAddRss">RSSを追加</button>
+      <button id="myReset">初期に戻す</button>
+    </span></div>
+  </section>
+  <section id="pinned">
+    <h2><img class="head-icon" src="icons/rss.svg" alt="">固定ボタン</h2>
+    <div class="row"><span>固定ボタンを表示</span><input id="pinnedVisible" type="checkbox" class="switch"></div>
+    <div class="row"><span>バーの固定ボタン</span></div>
+    <div id="pinnedItems"></div>
+    <div class="row"><span>固定できる項目</span><input id="pinnedSearch" type="search" placeholder="検索"></div>
+    <div id="pinnedCandidates"></div>
+    <div class="row"><span>サイト・RSS</span><span>
+      <button id="pinnedAddSite">サイトを追加</button>
+      <button id="pinnedAddRss">RSSを追加</button>
+    </span></div>
+  </section>
+  <section id="home">
+    <h2>ホームページ</h2>
+    <img id="homeWallpaperPreview" alt="">
+    <div class="row"><span>写真を選ぶ</span>
+      <input id="homeWallpaperFile" type="file" accept="image/*"></div>
+    <div class="row"><span>壁紙を使う</span>
+      <input id="homeWallpaperEnabled" type="checkbox" class="switch"></div>
+    <div class="row"><span>オーバーレイ</span>
+      <input id="homeWallpaperOverlay" type="range" min="0" max="80" step="1"></div>
+    <div class="row"><span>ぼかし</span>
+      <input id="homeWallpaperBlur" type="range" min="0" max="24" step="1"></div>
+    <div class="row"><span>明るさ</span>
+      <input id="homeWallpaperBrightness" type="range" min="-50" max="50" step="1"></div>
+    <div class="row"><span>壁紙を削除</span>
+      <button id="homeWallpaperDelete">削除</button></div>
+    <div id="homeList"></div>
+    <div class="row"><span>追加</span><span>
+      <button data-home-add="site">サイト</button>
+      <button data-home-add="rss">RSS</button>
+      <button data-home-add="news">ニュース</button>
+    </span></div>
+  </section>
+  <section id="styles">
+    <h2><img class="head-icon" src="icons/brush.svg" alt="">スタイル</h2>
+    <div id="styleList" class="chips"></div>
+    <div class="row"><span>My</span><button id="openMy">Myの項目</button></div>
+    <div class="row"><span>固定ボタン</span><button id="openPinned">バーの固定ボタン</button></div>
+    <div class="row"><span>アクセント</span><input id="accent" type="color" value="#0060df"></div>
+    <div class="row"><span>角丸</span><input id="cornerRadius" type="range" min="0" max="28" step="1"></div>
+    <div class="row"><span>余白</span><input id="spacing" type="range" min="2" max="14" step="1"></div>
+    <div class="row"><span>文字サイズ</span><input id="fontScale" type="range" min="0.85" max="1.2" step="0.01"></div>
+  </section>
+  <section id="themes">
+    <h2><img class="head-icon" src="icons/brush.svg" alt="">テーマ</h2>
+    <div id="themeList" class="grid"></div>
+    <img id="themePhotoPreview" alt="">
+    <div class="row"><span>テーマ写真</span>
+      <input id="themePhotoFile" type="file" accept="image/*"></div>
+    <div class="row"><span>テーマ写真を使う</span>
+      <input id="themePhotoEnabled" type="checkbox" class="switch"></div>
+    <div class="row"><span>オーバーレイ</span>
+      <input id="themePhotoOverlay" type="range" min="0" max="80" step="1"></div>
+    <div class="row"><span>ぼかし</span>
+      <input id="themePhotoBlur" type="range" min="0" max="24" step="1"></div>
+    <div class="row"><span>明るさ</span>
+      <input id="themePhotoBrightness" type="range" min="-50" max="50" step="1"></div>
+    <div class="row"><span>写真を削除</span>
+      <button id="themePhotoDelete">削除</button></div>
+  </section>
+  <section id="icons">
+    <h2>アプリアイコン</h2>
+    <div id="iconList" class="grid"></div>
+  </section>
+  <section id="custom">
+    <h2>カスタム機能</h2>
+    <div id="featureList"></div>
+  </section>
+  <section id="scripts">
+    <h2>ユーザースクリプト</h2>
+    <div id="templateList"></div>
+    <div id="scriptList"></div>
+    <input id="scriptName" type="text" placeholder="名前">
+    <textarea id="scriptCode" rows="8" spellcheck="false"></textarea>
+    <div class="row">
+      <input id="scriptFile" type="file" accept=".js">
+      <button id="scriptAdd">追加</button>
+    </div>
+  </section>
+  <section id="extensions">
+    <h2><img class="head-icon" src="icons/puzzle.svg" alt="">拡張機能</h2>
+    <div class="row"><span>ファイル</span><input id="extFile" type="file" accept=".xpi,.crx,.zip,.baccus-ext"></div>
+    <div id="extError" class="status"></div>
+    <div id="extList"></div>
+  </section>
+  <section id="about">
+    <h2>About</h2>
+    <div class="row"><span>Baccus</span><button id="welcome">About Baccus</button></div>
+    <div class="row"><span>GitHub</span><button id="github">GitHub</button></div>
+  </section>
+</main>
+<script src="data.js"></script>
+<script src="my-items.js"></script>
+<script src="convert-shared.js"></script>
+<script src="convert.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

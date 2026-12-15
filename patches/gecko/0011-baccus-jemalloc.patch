@@ -1,0 +1,12 @@
+diff --git a/memory/build/Constants.h b/memory/build/Constants.h
+index 9f79d8a..6d4cc15 100644
+--- a/memory/build/Constants.h
++++ b/memory/build/Constants.h
+@@ -121,6 +121,6 @@ constexpr size_t kCacheLineMask = kCacheLineSize - 1;
+ 
+ // Recycle at most 128 MiB of chunks. This means we retain at most
+ // 6.25% of the process address space on a 32-bit OS for later use.
+-static constexpr size_t gRecycleLimit = 128_MiB;
++static constexpr size_t gRecycleLimit = 16_MiB;
+ 
+ #endif /* ! CONSTANTS_H */

@@ -1,0 +1,16 @@
+ac_add_options --enable-application=browser
+ac_add_options --enable-jit
+ac_add_options --enable-portable-baseline-interp
+ac_add_options --target=aarch64-unknown-linux-gnu
+ac_add_options --enable-optimize="-O2"
+ac_add_options --enable-lto=thin
+ac_add_options --disable-tests
+ac_add_options --disable-debug
+ac_add_options --enable-strip
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+ac_add_options --enable-jemalloc
+ac_add_options --enable-hardening
+export MOZ_TELEMETRY_REPORTING=
+export MOZ_DATA_REPORTING=
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-baccus-linux-arm64

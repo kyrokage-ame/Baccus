@@ -1,0 +1,9 @@
+{
+ "id": "example.gesture-pack",
+ "name": "ジェスチャパック例",
+ "version": "1.0",
+ "kind": "gesture",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "gestures.json"
+}

@@ -1,0 +1,9 @@
+{
+ "id": "example.sidebar-panel",
+ "name": "サイドバーパネル例",
+ "version": "1.0",
+ "kind": "sidebar",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "panel.html"
+}

@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-26",
+ "name": "同期・バックアップ",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-26.json",
+ "count": 9
+}

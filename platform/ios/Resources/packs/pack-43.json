@@ -1,0 +1,118 @@
+[
+ {
+  "id": 428,
+  "key": "savePDF",
+  "title": "PDF保存",
+  "origin": "iOS",
+  "category": "印刷・PDF",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 429,
+  "key": "print01",
+  "title": "印刷プレビュー",
+  "origin": "Firefox",
+  "category": "印刷・PDF",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 430,
+  "key": "print02",
+  "title": "印刷設定",
+  "origin": "Chrome",
+  "category": "印刷・PDF",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "印刷範囲",
+  "options": [
+   "印刷範囲",
+   "部数",
+   "用紙サイズ",
+   "向き",
+   "白黒",
+   "背景",
+   "ヘッダー",
+   "フッター"
+  ]
+ },
+ {
+  "id": 431,
+  "key": "print11",
+  "title": "PDF操作",
+  "origin": "Windows Phone",
+  "category": "印刷・PDF",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "編集",
+  "options": [
+   "編集",
+   "注釈",
+   "検索",
+   "共有"
+  ]
+ },
+ {
+  "id": 432,
+  "key": "print15",
+  "title": "PDF履歴",
+  "origin": "Firefox for Android",
+  "category": "印刷・PDF",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 433,
+  "key": "print16",
+  "title": "印刷キュー",
+  "origin": "Firefox",
+  "category": "印刷・PDF",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 434,
+  "key": "print17",
+  "title": "プリンター選択",
+  "origin": "Chrome",
+  "category": "印刷・PDF",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 435,
+  "key": "print18",
+  "title": "印刷品質",
+  "origin": "Safari",
+  "category": "印刷・PDF",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "高品質",
+   "高速"
+  ]
+ },
+ {
+  "id": 436,
+  "key": "print19",
+  "title": "印刷ショートカット",
+  "origin": "Opera",
+  "category": "印刷・PDF",
+  "type": "b",
+  "effect": "media",
+  "param": "print19",
+  "default": false
+ }
+]

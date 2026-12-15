@@ -1,0 +1,139 @@
+[
+ {
+  "id": 399,
+  "key": "pay01",
+  "title": "決済情報の自動入力",
+  "origin": "Edge",
+  "category": "決済",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "カード",
+   "住所",
+   "両方"
+  ]
+ },
+ {
+  "id": 400,
+  "key": "pay03",
+  "title": "決済確認",
+  "origin": "Samsung Internet",
+  "category": "決済",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 401,
+  "key": "pay04",
+  "title": "決済・購入履歴",
+  "origin": "Brave",
+  "category": "決済",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 402,
+  "key": "pay06",
+  "title": "買い物支援表示",
+  "origin": "Windows Phone",
+  "category": "決済",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "クーポン",
+   "価格比較",
+   "送料",
+   "ポイント",
+   "返品リンク",
+   "通貨換算",
+   "すべて"
+  ]
+ },
+ {
+  "id": 403,
+  "key": "pay09",
+  "title": "決済方法連携",
+  "origin": "macOS",
+  "category": "決済",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "決済アプリ連携",
+   "QR決済",
+   "両方"
+  ]
+ },
+ {
+  "id": 404,
+  "key": "pay11",
+  "title": "請求書・領収書保存",
+  "origin": "Firefox",
+  "category": "決済",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "請求書",
+   "領収書",
+   "両方"
+  ]
+ },
+ {
+  "id": 405,
+  "key": "pay15",
+  "title": "定期購入管理",
+  "origin": "Vivaldi",
+  "category": "決済",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 406,
+  "key": "pay16",
+  "title": "決済通知",
+  "origin": "Edge",
+  "category": "決済",
+  "type": "b",
+  "effect": "notify",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 407,
+  "key": "pay17",
+  "title": "決済ロック",
+  "origin": "Arc",
+  "category": "決済",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 408,
+  "key": "pay18",
+  "title": "決済除外サイト",
+  "origin": "Samsung Internet",
+  "category": "決済",
+  "type": "b",
+  "effect": "nav",
+  "param": "pay18",
+  "default": false
+ }
+]

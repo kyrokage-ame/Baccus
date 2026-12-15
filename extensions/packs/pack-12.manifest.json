@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-12",
+ "name": "翻訳・言語",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-12.json",
+ "count": 17
+}

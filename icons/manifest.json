@@ -1,0 +1,2965 @@
+{
+ "source": "icons/source.jpg",
+ "glyph": "icons/glyph.png",
+ "glyph_width": 704,
+ "glyph_height": 918,
+ "variants": [
+  "dark",
+  "white",
+  "blue",
+  "mono",
+  "black"
+ ],
+ "files": [
+  {
+   "file": "icons/glyph.png",
+   "width": 704,
+   "height": 918,
+   "mode": "RGBA",
+   "kind": "transparent-trimmed"
+  },
+  {
+   "file": "icon.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "kind": "transparent"
+  },
+  {
+   "file": "platform/desktop/icon.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGBA",
+   "kind": "transparent"
+  },
+  {
+   "file": "extensions/framework/welcome/icon.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "welcome"
+  },
+  {
+   "file": "extensions/framework/welcome-extension/icon.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "welcome"
+  },
+  {
+   "file": "platform/android/assets/welcome/icon.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "welcome"
+  },
+  {
+   "file": "platform/ios/Resources/welcome/icon.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "welcome"
+  },
+  {
+   "file": "icons/variants/dark-1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/dark-512.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/white-1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/white-512.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/blue-1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/blue-512.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/mono-1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/mono-512.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/black-1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/variants/black-512.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGB",
+   "kind": "variant"
+  },
+  {
+   "file": "icons/ios/AppIcon1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIcon83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "platform/ios/Resources/AppIcon83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-opaque"
+  },
+  {
+   "file": "icons/ios/AppIconDark1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconDark83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconDark83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-dark"
+  },
+  {
+   "file": "icons/ios/AppIconWhite1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconWhite83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconWhite83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-white"
+  },
+  {
+   "file": "icons/ios/AppIconBlue1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconBlue83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlue83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-blue"
+  },
+  {
+   "file": "icons/ios/AppIconMono1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconMono83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconMono83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-mono"
+  },
+  {
+   "file": "icons/ios/AppIconBlack1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack1024.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack60x60@3x.png",
+   "width": 180,
+   "height": 180,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack60x60@2x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack40x40@3x.png",
+   "width": 120,
+   "height": 120,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack40x40@2x.png",
+   "width": 80,
+   "height": 80,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack29x29@3x.png",
+   "width": 87,
+   "height": 87,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack29x29@2x.png",
+   "width": 58,
+   "height": 58,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack76x76.png",
+   "width": 76,
+   "height": 76,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack76x76@2x.png",
+   "width": 152,
+   "height": 152,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/ios/AppIconBlack83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "platform/ios/Resources/AppIconBlack83.5x83.5@2x.png",
+   "width": 167,
+   "height": 167,
+   "mode": "RGB",
+   "kind": "ios-alternate-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_white.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_white_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_white_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_white_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_blue.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_blue_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_blue_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_blue_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_mono.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_mono_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_mono_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_mono_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_black.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_black_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_black_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_black_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_dark.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_dark_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_dark_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-mdpi/ic_launcher_dark_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_white.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_white_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_white_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_white_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_blue.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_blue_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_blue_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_blue_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_mono.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_mono_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_mono_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_mono_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_black.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_black_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_black_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_black_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_dark.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_dark_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_dark_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-hdpi/ic_launcher_dark_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_white.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_white_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_white_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_white_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_blue.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_blue_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_blue_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_blue_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_mono.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_mono_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_mono_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_mono_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_black.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_black_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_black_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_black_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_dark.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_dark_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_dark_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xhdpi/ic_launcher_dark_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_white.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_white_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_white_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_white_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_blue.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_blue_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_blue_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_blue_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_mono.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_mono_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_mono_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_mono_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_black.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_black_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_black_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_black_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_dark.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_dark_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_dark_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxhdpi/ic_launcher_dark_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_white.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_white_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_white_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_white_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_blue.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_blue_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_blue_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_blue_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_mono.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_mono_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_mono_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_mono_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_black.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_black_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_black_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_black_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_dark.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_dark_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_dark_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-xxxhdpi/ic_launcher_dark_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_white.xml",
+   "kind": "android-adaptive-xml-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_white_round.xml",
+   "kind": "android-adaptive-xml-white"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_blue.xml",
+   "kind": "android-adaptive-xml-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_blue_round.xml",
+   "kind": "android-adaptive-xml-blue"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_mono.xml",
+   "kind": "android-adaptive-xml-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_mono_round.xml",
+   "kind": "android-adaptive-xml-mono"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_black.xml",
+   "kind": "android-adaptive-xml-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_black_round.xml",
+   "kind": "android-adaptive-xml-black"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_dark.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "icons/android/res/mipmap-anydpi-v26/ic_launcher_dark_round.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_white.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_white_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_white_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_white_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_blue.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_blue_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_blue_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_blue_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_mono.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_mono_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_mono_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_mono_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_black.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_black_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_black_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_black_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_dark.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_dark_round.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_dark_foreground.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-mdpi/ic_launcher_dark_background.png",
+   "width": 108,
+   "height": 108,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_white.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_white_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_white_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_white_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_blue.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_blue_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_blue_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_blue_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_mono.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_mono_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_mono_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_mono_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_black.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_black_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_black_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_black_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_dark.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_dark_round.png",
+   "width": 72,
+   "height": 72,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_dark_foreground.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-hdpi/ic_launcher_dark_background.png",
+   "width": 162,
+   "height": 162,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_white.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_white_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_white_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_white_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_blue.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_blue_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_blue_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_blue_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_mono.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_mono_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_mono_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_mono_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_black.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_black_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_black_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_black_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_dark.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_dark_round.png",
+   "width": 96,
+   "height": 96,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_dark_foreground.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xhdpi/ic_launcher_dark_background.png",
+   "width": 216,
+   "height": 216,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_white.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_white_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_white_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_white_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_blue.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_blue_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_blue_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_blue_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_mono.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_mono_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_mono_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_mono_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_black.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_black_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_black_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_black_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_dark.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_dark_round.png",
+   "width": 144,
+   "height": 144,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_dark_foreground.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxhdpi/ic_launcher_dark_background.png",
+   "width": 324,
+   "height": 324,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_white.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_white_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_white_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_white_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_blue.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_blue_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_blue_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_blue_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_mono.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_mono_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_mono_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_mono_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_black.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_black_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_black_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_black_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_dark.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-legacy-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_dark_round.png",
+   "width": 192,
+   "height": 192,
+   "mode": "RGB",
+   "kind": "android-round-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_dark_foreground.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGBA",
+   "kind": "android-adaptive-foreground-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-xxxhdpi/ic_launcher_dark_background.png",
+   "width": 432,
+   "height": 432,
+   "mode": "RGB",
+   "kind": "android-adaptive-background-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_white.xml",
+   "kind": "android-adaptive-xml-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_white_round.xml",
+   "kind": "android-adaptive-xml-white"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_blue.xml",
+   "kind": "android-adaptive-xml-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_blue_round.xml",
+   "kind": "android-adaptive-xml-blue"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_mono.xml",
+   "kind": "android-adaptive-xml-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_mono_round.xml",
+   "kind": "android-adaptive-xml-mono"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_black.xml",
+   "kind": "android-adaptive-xml-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_black_round.xml",
+   "kind": "android-adaptive-xml-black"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_dark.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "platform/android/res/mipmap-anydpi-v26/ic_launcher_dark_round.xml",
+   "kind": "android-adaptive-xml-dark"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_16x16.png",
+   "width": 16,
+   "height": 16,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_16x16@2x.png",
+   "width": 32,
+   "height": 32,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_32x32.png",
+   "width": 32,
+   "height": 32,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_32x32@2x.png",
+   "width": 64,
+   "height": 64,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_128x128.png",
+   "width": 128,
+   "height": 128,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_128x128@2x.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_256x256.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_256x256@2x.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_512x512.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.iconset/icon_512x512@2x.png",
+   "width": 1024,
+   "height": 1024,
+   "mode": "RGBA",
+   "kind": "macos"
+  },
+  {
+   "file": "icons/macos/Baccus.icns",
+   "kind": "macos-icns"
+  },
+  {
+   "file": "icons/windows/baccus-16.png",
+   "width": 16,
+   "height": 16,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-20.png",
+   "width": 20,
+   "height": 20,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-24.png",
+   "width": 24,
+   "height": 24,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-32.png",
+   "width": 32,
+   "height": 32,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-40.png",
+   "width": 40,
+   "height": 40,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-48.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-64.png",
+   "width": 64,
+   "height": 64,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-128.png",
+   "width": 128,
+   "height": 128,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus-256.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "windows-png"
+  },
+  {
+   "file": "icons/windows/baccus.ico",
+   "kind": "windows-ico",
+   "sizes": [
+    16,
+    20,
+    24,
+    32,
+    40,
+    48,
+    64,
+    128,
+    256
+   ]
+  },
+  {
+   "file": "icons/linux/hicolor/16x16/apps/baccus.png",
+   "width": 16,
+   "height": 16,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/22x22/apps/baccus.png",
+   "width": 22,
+   "height": 22,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/24x24/apps/baccus.png",
+   "width": 24,
+   "height": 24,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/32x32/apps/baccus.png",
+   "width": 32,
+   "height": 32,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/48x48/apps/baccus.png",
+   "width": 48,
+   "height": 48,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/64x64/apps/baccus.png",
+   "width": 64,
+   "height": 64,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/128x128/apps/baccus.png",
+   "width": 128,
+   "height": 128,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/256x256/apps/baccus.png",
+   "width": 256,
+   "height": 256,
+   "mode": "RGBA",
+   "kind": "linux"
+  },
+  {
+   "file": "icons/linux/hicolor/512x512/apps/baccus.png",
+   "width": 512,
+   "height": 512,
+   "mode": "RGBA",
+   "kind": "linux"
+  }
+ ]
+}

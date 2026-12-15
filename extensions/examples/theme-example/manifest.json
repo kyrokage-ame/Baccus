@@ -1,0 +1,9 @@
+{
+ "id": "example.theme-example",
+ "name": "テーマ例",
+ "version": "1.0",
+ "kind": "theme",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "theme.json"
+}

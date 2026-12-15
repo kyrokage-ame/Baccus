@@ -1,0 +1,62 @@
+[
+ {
+  "id": 74,
+  "key": "bookmarkBar",
+  "title": "ブックマークバー",
+  "origin": "デスクトップFirefox",
+  "category": "ブックマーク・履歴",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 75,
+  "key": "bookmarkFolders",
+  "title": "ブックマーク整理",
+  "origin": "Firefox",
+  "category": "ブックマーク・履歴",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "両方",
+  "options": [
+   "フォルダ",
+   "タグ",
+   "両方",
+   "オフ"
+  ]
+ },
+ {
+  "id": 76,
+  "key": "historySearch",
+  "title": "ブックマーク・履歴検索",
+  "origin": "Firefox",
+  "category": "ブックマーク・履歴",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 77,
+  "key": "readingList",
+  "title": "リーディングリスト",
+  "origin": "Safari",
+  "category": "ブックマーク・履歴",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 78,
+  "key": "exportImportBookmarks",
+  "title": "ブックマーク書き出し／読み込み",
+  "origin": "Firefox",
+  "category": "ブックマーク・履歴",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ }
+]

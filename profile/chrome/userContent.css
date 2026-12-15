@@ -1,0 +1,20 @@
+@-moz-document url-prefix("about:") {
+  :root {
+    --in-content-page-background: #ffffff !important;
+    --in-content-page-color: #15141a !important;
+    --in-content-box-background: #ffffff !important;
+    --in-content-box-border-color: #a8c8f0 !important;
+    --in-content-box-info-background: #e8f0fe !important;
+    --checkbox-checked-bgcolor: #0060df !important;
+    --checkbox-checked-hover-bgcolor: #0250bb !important;
+    --focus-outline-color: #0060df !important;
+    --in-content-primary-button-background: #0060df !important;
+    --in-content-primary-button-background-hover: #0250bb !important;
+    --in-content-link-color: #0060df !important;
+    --in-content-link-color-hover: #0250bb !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #15141a !important;
+  }
+}

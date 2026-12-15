@@ -1,0 +1,129 @@
+[
+ {
+  "id": 277,
+  "key": "fileSync",
+  "title": "履歴・ブックマークのファイル同期",
+  "origin": "Firefox Sync",
+  "category": "同期・バックアップ",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 278,
+  "key": "sync01",
+  "title": "自動バックアップ対象",
+  "origin": "Firefox",
+  "category": "同期・バックアップ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ブックマーク",
+   "履歴",
+   "両方"
+  ]
+ },
+ {
+  "id": 279,
+  "key": "sync03",
+  "title": "設定の書き出し／読み込み",
+  "origin": "Firefox",
+  "category": "同期・バックアップ",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 280,
+  "key": "sync05",
+  "title": "タブセッション保存・復元確認",
+  "origin": "Firefox",
+  "category": "同期・バックアップ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "保存",
+   "復元確認",
+   "両方"
+  ]
+ },
+ {
+  "id": 281,
+  "key": "sync10",
+  "title": "バックアップ世代数",
+  "origin": "Time Machine",
+  "category": "同期・バックアップ",
+  "type": "s",
+  "effect": "num",
+  "param": "gen",
+  "default": 7.0,
+  "min": 1.0,
+  "max": 30.0
+ },
+ {
+  "id": 282,
+  "key": "sync11",
+  "title": "バックアップ間隔",
+  "origin": "Firefox",
+  "category": "同期・バックアップ",
+  "type": "s",
+  "effect": "num",
+  "param": "hour",
+  "default": 24.0,
+  "min": 1.0,
+  "max": 168.0
+ },
+ {
+  "id": 283,
+  "key": "sync12",
+  "title": "同期対象",
+  "origin": "Firefox Sync",
+  "category": "同期・バックアップ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ブックマーク",
+   "履歴",
+   "タブ",
+   "設定",
+   "パスワード",
+   "すべて"
+  ]
+ },
+ {
+  "id": 284,
+  "key": "sync17",
+  "title": "同期状態表示",
+  "origin": "Firefox Sync",
+  "category": "同期・バックアップ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "端末名",
+   "最終同期時刻",
+   "両方"
+  ]
+ },
+ {
+  "id": 285,
+  "key": "sync19",
+  "title": "データ書き出し",
+  "origin": "Firefox",
+  "category": "同期・バックアップ",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ }
+]

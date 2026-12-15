@@ -1,0 +1,445 @@
+id,key,genre,title,origin,type,default,options,min,max,effect,param
+1,bottomTabBar,レイアウト,下部タブバー,iOS 15 Safari,b,true,,,,legacy,
+2,addressBarPosition,レイアウト,アドレスバー位置,Safari / Firefox,c,下,下;上;フローティング,,,choice,
+3,toolbarHeight,レイアウト,ツールバー高さ,Windows Phone,s,64,,52,88,legacy,
+4,buttonSize,レイアウト,ボタンサイズ,webOS,s,56,,44,72,legacy,
+5,autoHideBars,レイアウト,スクロールでバー自動非表示,Chrome for Android,b,false,,,,legacy,
+6,fullscreen,レイアウト,フルスクリーン,Opera,b,false,,,,legacy,
+7,safeAreaPadding,レイアウト,セーフエリア余白調整,iPhone X以降,s,0,,0,24,legacy,
+8,tabListBar,タブ表示,タブ一覧はリスト表示,webOS,b,true,,,,legacy,
+9,tabGroups,タブ表示,タブのまとめ方,Safari,c,グループ,グループ;スタッキング;両方;オフ,,,choice,
+10,pinnedTabs,タブ表示,ピン留めタブ,Firefox,b,true,,,,legacy,
+11,tabSearch,タブ表示,タブ検索,Chrome,b,true,,,,legacy,
+12,recentClosed,タブ表示,最近閉じたタブ,Firefox,a,,,,,legacy,
+13,swipeCloseTab,タブ動作,スワイプでタブを閉じる,Safari,b,true,,,,legacy,
+14,undoCloseTab,タブ動作,閉じたタブを戻す,Firefox,b,true,,,,legacy,
+15,duplicateTab,タブ動作,タブ複製,Chrome,b,true,,,,legacy,
+16,tabFreezeMinutes,タブ動作,裏タブ凍結（分）,Edge スリーピングタブ,s,5,,0,30,legacy,
+17,tabLimit,タブ動作,タブ上限警告,Firefox,s,20,,5,50,legacy,
+18,privateTabColor,タブ動作,プライベートタブ色分け,Firefox,b,true,,,,legacy,
+19,containerTabs,タブ動作,コンテナタブ,Firefox Multi-Account Containers,b,false,,,,legacy,
+20,tabCountBadge,タブ動作,タブ数バッジ,Safari / Chrome,b,true,,,,legacy,
+21,tabBarSwipe,ジェスチャ,タブ切替ジェスチャ,Safari,c,タブバー横スワイプ,タブバー横スワイプ;下部バー横スワイプ;アドレスバー横スワイプ;2本指横スワイプ;3本指横スワイプ;ホイール;オフ,,,choice,
+22,pullRefresh,ジェスチャ,再読み込みジェスチャ,Chrome,c,引っ張る,引っ張る;アドレスバー下スワイプ;3本指下スワイプ;オフ,,,choice,
+23,drawingGestures,ジェスチャ,描画ジェスチャ（割り当て編集）,Dolphin,b,false,,,,legacy,
+24,twoFingerNewTab,ジェスチャ,複数指タップ,Opera,c,オフ,オフ;2本指で新規タブ;3本指でタブを閉じる;両方,,,choice,
+25,longPressMenu,ジェスチャ,長押しメニュー・プレビュー,iOS,b,true,,,,legacy,
+26,pinchTextZoom,ジェスチャ,ピンチ動作,Chrome for Android,c,オフ,オフ;文字サイズ変更;タブ一覧;タブを閉じる,,,choice,
+27,edgeSwipeWidth,ジェスチャ,画面端スワイプ判定幅,Baccus,s,24,,8,64,num,px
+28,edgeSwipeAction,ジェスチャ,画面端スワイプ割り当て,Baccus,c,戻る／進む,オフ;戻る／進む;タブ切替;サイドバー;メニュー,,,choice,
+29,swipeUpTabGrid,ジェスチャ,上スワイプでタブ一覧,Baccus,b,false,,,,ui,swipeUpTabGrid
+30,doubleTapZoom,ジェスチャ,ダブルタップ動作,Baccus,c,拡大／縮小,拡大／縮小;最上部へ;再読み込み;オフ,,,choice,
+31,mouseGestureAssign,ジェスチャ,マウスジェスチャ,Baccus,c,オフ,オフ;軌跡表示;軌跡なし,,,choice,
+32,rockerGestures,ジェスチャ,ロッカージェスチャ,Baccus,b,false,,,,nav,rockerGestures
+33,gestureSensitivity,ジェスチャ,ジェスチャ感度,Baccus,s,50,,0,100,num,
+34,gestureVibration,ジェスチャ,ジェスチャ確定時の振動,Baccus,b,false,,,,ui,gestureVibration
+35,gestureConflictGuard,ジェスチャ,ページ内操作との競合回避,Baccus,b,true,,,,ui,gestureConflictGuard
+36,shakeAction,ジェスチャ,振る動作の割り当て,Baccus,c,戻す,オフ;戻す;再読み込み;タブを閉じる;メニュー,,,choice,
+37,gestureTest,ジェスチャ,ジェスチャ動作テスト,Baccus,a,,,,,action,gestureTest
+38,readerButton,読書・表示,リーダーボタン,Safari,b,true,,,,legacy,
+39,readerMode,読書・表示,リーダーモード,Safari / Firefox,a,,,,,legacy,
+40,readerFont,読書・表示,リーダーフォント選択,Safari Reader,c,システム,システム;明朝;等幅,,,legacy,
+41,readerLineHeight,読書・表示,リーダー行間調整（x10）,Kindle,s,16,,12,22,legacy,
+42,darkPage,読書・表示,ページ色フィルター,Samsung Internet,c,オフ,オフ;セピア;ダーク;色反転;モノクロ,,,choice,
+43,textZoom,読書・表示,文字ズーム（%）,Chrome for Android,s,100,,80,200,num,
+44,hideImages,読書・表示,画像・背景の非表示,Opera Turbo,c,オフ,オフ;画像非表示;背景画像非表示;テキストのみ表示,,,choice,
+45,desktopSite,読書・表示,デスクトップ表示切り替え,Safari / Firefox,b,false,,,,legacy,
+46,trackerBlock,プライバシー,トラッカーブロック強度,Firefox Enhanced Tracking Protection,c,標準,オフ;標準;厳格,,,choice,
+47,blocklist,プライバシー,ブロックリスト管理,uBlock Origin,b,true,,,,legacy,
+48,cookieBannerHide,プライバシー,Cookieバナー自動非表示,Firefox,b,true,,,,legacy,
+49,userAgent,プライバシー,ユーザーエージェント,Firefox,c,標準,標準;デスクトップ;Android;Firefox,,,choice,
+50,sitePermissions,プライバシー,サイト権限センター,Safari / Chrome,a,,,,,action,
+51,appSwitcherBlur,プライバシー,アプリスイッチャーで画面をぼかす,iOS,b,false,,,,legacy,
+52,fingerprintReduction,プライバシー,フィンガープリント低減,Brave,b,false,,,,legacy,
+53,sec01,セキュリティ,接続の安全性,Firefox HTTPS-Only,c,オフ,オフ;HTTPSのみ;混在コンテンツブロック;証明書エラーで停止;すべて,,,choice,
+54,sec05,セキュリティ,ダウンロード前スキャン表示,Edge SmartScreen,b,false,,,,data,dlScan
+55,sec06,セキュリティ,安全警告,Chrome Safe Browsing,c,オフ,オフ;フィッシング;安全でないフォーム;リダイレクト;すべて,,,choice,
+56,sec10,セキュリティ,サイト権限の確認,Safari,c,オフ,オフ;位置情報の都度確認;カメラ・マイクの都度確認;通知の自動拒否;クリップボード読み取り拒否;すべて都度確認,,,choice,
+57,sec13,セキュリティ,ポップアップブロック,Firefox,b,false,,,,js,window.open=()=>null
+58,sec15,セキュリティ,外部プロトコル・ディープリンク確認,Safari,b,false,,,,net,extProto
+59,sec16,セキュリティ,セキュアDNS使用,Firefox DoH,b,false,,,,net,doh
+60,sec17,セキュリティ,DNSプリフェッチ無効,Firefox,b,false,,,,css,meta[http-equiv=x-dns-prefetch-control]{display:none}
+61,pw01,パスワード,パスワード保存,Firefox,b,false,,,,ui,pw01
+62,pw02,パスワード,パスワード自動入力,Chrome,b,false,,,,data,pw02
+63,pw03,パスワード,パスワード生成,Safari,b,false,,,,ui,
+64,pw04,パスワード,パスワード強度表示,Opera,b,false,,,,ui,
+65,pw05,パスワード,パスワード漏洩確認,Vivaldi,b,false,,,,ui,
+66,pw06,パスワード,パスワード管理（一覧・検索・編集・削除・履歴）,Edge,a,,,,,action,passwordDelete
+67,pw10,パスワード,パスワード書き出し・読み込み・共有,webOS,a,,,,,action,
+68,pw12,パスワード,生体認証・パスコードロック,Android,b,false,,,,data,pw12
+69,pw13,パスワード,自動ロック時間（分）,iOS,s,5,,1,60,num,
+70,pw16,パスワード,二要素コード保存,Firefox,b,false,,,,data,
+71,pw17,パスワード,パスキー表示,Chrome,b,false,,,,data,
+72,pw18,パスワード,自動入力の確認必須,Safari,b,false,,,,nav,pw18
+73,pw19,パスワード,パスワード除外サイト,Opera,b,false,,,,media,pw19
+74,bookmarkBar,ブックマーク・履歴,ブックマークバー,デスクトップFirefox,b,false,,,,legacy,
+75,bookmarkFolders,ブックマーク・履歴,ブックマーク整理,Firefox,c,両方,フォルダ;タグ;両方;オフ,,,choice,
+76,historySearch,ブックマーク・履歴,ブックマーク・履歴検索,Firefox,b,true,,,,legacy,
+77,readingList,ブックマーク・履歴,リーディングリスト,Safari,b,true,,,,legacy,
+78,exportImportBookmarks,ブックマーク・履歴,ブックマーク書き出し／読み込み,Firefox,a,,,,,action,
+79,speedDial,スタートページ,スタートページのショートカット,Opera,c,スピードダイヤル,スピードダイヤル;ショートカット;よく見るサイト;すべて;オフ,,,choice,
+80,startWallpaper,スタートページ,スタートページ壁紙・背景色,Opera,c,グラデーション,グラデーション;ダーク;ライト;ネオン;黒;白;青;赤,,,choice,
+81,start201,スタートページ,スピードダイヤル列数,Opera,s,4,,2,6,num,col
+82,start202,スタートページ,スピードダイヤル大きさ,Opera,s,96,,64,160,num,px
+83,start203,スタートページ,よく見るサイト件数,Firefox,s,8,,0,24,num,count
+84,start204,スタートページ,スタートページに表示する項目,Firefox,c,オフ,オフ;最近の履歴;最近のブックマーク;おすすめ記事;天気;日付;検索欄;すべて,,,choice,
+85,start211,スタートページ,壁紙ぼかし,Arc,s,0,,0,30,num,px
+86,start212,スタートページ,壁紙暗さ調整,Arc,s,20,,0,80,num,%
+87,start214,スタートページ,ショートカット管理,Firefox,c,手動編集,手動編集;自動追加,,,choice,
+88,start216,スタートページ,プライベートスタートページ,Firefox,b,false,,,,ui,privateStart
+89,start220,スタートページ,スタートページのスクロール許可,Firefox,b,false,,,,ui,startScroll
+90,searchEngine,検索,検索エンジン,Firefox,c,DuckDuckGo,DuckDuckGo;Google;Bing;Yahoo! JAPAN;Brave;Startpage;Ecosia;Mojeek;Yandex;Baidu;Naver;Qwant;Swisscows;MetaGer;SearXNG;Wikipedia;YouTube;GitHub;カスタム,,,choice,
+91,pasteAndGo,検索,貼り付けて移動,Opera,b,true,,,,legacy,
+92,voiceSearch,検索,音声検索,Chrome,a,,,,,action,
+93,domainHighlight,検索,ドメイン強調表示,Firefox,b,true,,,,legacy,
+94,findInPage,検索,ページ内検索,Safari / Firefox,a,,,,,action,
+95,sea01,検索,アドレスバー検索候補,Firefox,c,なし,なし;検索履歴;ブックマーク;開いているタブ;すべて,,,choice,
+96,sea06,検索,選択テキストで検索,Safari,b,false,,,,input,selSearch
+97,sea07,検索,画像で検索,Chrome Lens,a,,,,,action,
+98,sea08,検索,サイト内検索ショートカット,Firefox,b,false,,,,data,siteSearch
+99,sea09,検索,検索結果の新しいタブ表示,Chrome,b,false,,,,nav,searchNewTab
+100,sea11,検索,ページ内検索オプション,Firefox,c,オフ,オフ;検索語ハイライト;件数表示;大文字小文字区別;単語単位;すべて,,,choice,
+101,sea19,検索,ショートカット一覧,Firefox,a,,,,,action,
+102,translatePage,翻訳・言語,翻訳ボタン・翻訳バー,Edge,c,翻訳ボタン,翻訳ボタン;翻訳バー;原文と訳文の切替;オフ,,,choice,
+103,lang02,翻訳・言語,選択テキスト翻訳,Safari,a,,,,,action,
+104,lang03,翻訳・言語,翻訳先言語,Edge,c,日本語,日本語;英語;韓国語;中国語,,,choice,
+105,lang05,翻訳・言語,自動翻訳,Chrome,c,オフ,オフ;確認して翻訳;自動翻訳;言語検出のみ,,,choice,
+106,lang07,翻訳・言語,文字方向,Firefox,c,自動,自動;右から左;左から右,,,choice,
+107,lang09,翻訳・言語,ルビ表示の強調,日本語ブラウザ,b,false,,,,css,ruby{font-size:120%}
+108,lang10,翻訳・言語,縦書き表示,日本語ブラウザ,b,false,,,,css,body{writing-mode:vertical-rl!important}
+109,lang12,翻訳・言語,文字コード,Firefox,c,自動,自動;UTF-8;Shift_JIS;EUC-JP,,,choice,
+110,lang13,翻訳・言語,辞書ポップアップ,Safari,a,,,,,action,
+111,lang18,翻訳・言語,翻訳結果の保存・共有,Edge,c,オフ,オフ;履歴;コピー;共有;ブックマーク,,,choice,
+112,lang19,翻訳・言語,サイト言語の優先順位,Firefox,c,日本語優先,日本語優先;英語優先,,,choice,
+113,lang20,翻訳・言語,IME入力中の検索抑制,日本語入力,b,false,,,,input,imeGuard
+114,aix06,翻訳・言語,AI翻訳支援,Windows Phone,b,false,,,,ui,
+115,trx05,翻訳・言語,音声翻訳,Firefox for Android,b,false,,,,ui,
+116,trx11,翻訳・言語,翻訳除外サイト,Edge,b,false,,,,ui,trx11
+117,trx12,翻訳・言語,翻訳用語集,Arc,b,false,,,,data,trx12
+118,trx18,翻訳・言語,翻訳の品質・速度,iOS,c,標準,標準;品質優先;速度優先,,,choice,
+119,font01,フォント・文字,最小フォントサイズ,Firefox,s,12,,8,24,cssvar,px
+120,font03,フォント・文字,行間の上書き,Firefox,s,160,,100,250,cssvar,%
+121,font04,フォント・文字,文字・単語間隔の上書き,CSS,c,オフ,オフ;文字間隔;単語間隔;両方,,,choice,
+122,font06,フォント・文字,太字の強調,アクセシビリティ,b,false,,,,css,"strong,b{font-weight:900!important}"
+123,font07,フォント・文字,リンク表示,Firefox,c,オフ,オフ;下線常時表示;訪問済み色分け;両方,,,choice,
+124,font09,フォント・文字,フォント強制,開発者向け,c,オフ,オフ;等幅;明朝;ゴシック,,,choice,
+125,font12,フォント・文字,Webフォント無効,Firefox,b,false,,,,block,webfont
+126,font13,フォント・文字,絵文字の拡大,iOS,b,false,,,,css,body{font-variant-emoji:emoji}
+127,font14,フォント・文字,ハイフネーション有効,CSS,b,false,,,,css,body{hyphens:auto!important}
+128,font15,フォント・文字,両端揃え,Kindle,b,false,,,,css,p{text-align:justify!important}
+129,font16,フォント・文字,段落間隔の拡大,Reader,b,false,,,,css,p{margin-bottom:1.2em!important}
+130,font17,フォント・文字,見出しの拡大,Reader,b,false,,,,css,h1{font-size:2.2em!important}h2{font-size:1.8em!important}
+131,font18,フォント・文字,コードブロックの折り返し,GitHub,b,false,,,,css,pre{white-space:pre-wrap!important}
+132,font19,フォント・文字,選択色の変更,CSS,b,false,,,,css,::selection{background:#ffd54f!important;color:#000!important}
+133,font20,フォント・文字,フォントスムージング,macOS,b,false,,,,css,body{-webkit-font-smoothing:antialiased}
+134,blurTheme,カスタマイズ,テーマスタイル,iOS 12,c,ブラー＋ネオン,標準;ブラー;ネオン;ブラー＋ネオン,,,choice,
+135,accentColor,カスタマイズ,アクセントカラー選択,Vivaldi,c,オレンジ,オレンジ;ブルー;パープル;グリーン;ピンク,,,legacy,
+136,cornerRadius,カスタマイズ,角丸半径調整,iOS,s,16,,0,28,legacy,
+137,borderWidth,カスタマイズ,境界線の太さ調整,BlackBerry OS,s,2,,0,4,legacy,
+138,shadowStrength,カスタマイズ,影・発光の強さ調整,macOS Aqua,s,5,,0,10,legacy,
+139,iconStyle,カスタマイズ,アイコンスタイル切り替え,Symbian,c,記号,記号;文字;両方,,,legacy,
+140,uiFontSize,カスタマイズ,UIフォントサイズ調整,iOS Dynamic Type,s,17,,13,22,legacy,
+141,haptics,カスタマイズ,触覚フィードバック強さ,iPhone 7,c,中,オフ;弱;中;強,,,legacy,
+142,anim01,アニメーション,アニメーション速度,Firefox,c,通常,通常;全停止;半分の速度,,,choice,
+143,anim03,アニメーション,スクロール動作,Chrome,c,標準,標準;滑らかに;即時に,,,choice,
+144,anim05,アニメーション,UIアニメーション,Vivaldi,c,オフ,オフ;タブ切替;メニュー出現;アドレスバー伸縮;フェードイン;スライドイン;ズームイン;すべて,,,choice,
+145,anim08,アニメーション,読み込み表示,Netscape,c,オフ,オフ;スピナー;進捗バー;両方,,,choice,
+146,anim10,アニメーション,GIF・SVGアニメーション停止,Firefox,b,false,,,,ui,
+147,anim12,アニメーション,動きの抑制,アクセシビリティ,c,オフ,オフ;パララックス無効;ホバー効果無効;点滅停止;マーキー停止;すべて,,,choice,
+148,anim19,アニメーション,アニメーション時間スライダー,CSS,s,250,,0,1000,cssvar,ms
+149,anim20,アニメーション,イージング選択,CSS,c,標準,標準;ゆっくり;速く;跳ねる,,,choice,
+150,exp01,実験機能,ページ全体の色相回転,CSS filter,s,0,,0,360,cssvar,deg
+151,exp02,実験機能,ページ彩度調整,CSS filter,s,100,,0,200,cssvar,%
+152,exp03,実験機能,ページ明度調整,CSS filter,s,100,,50,150,cssvar,%
+153,exp04,実験機能,ページコントラスト調整,CSS filter,s,100,,50,200,cssvar,%
+154,exp05,実験機能,ページブラー,CSS filter,s,0,,0,10,cssvar,px
+155,exp07,実験機能,ページ変形,CSS transform,c,オフ,オフ;傾斜;90度回転;180度回転;270度回転;ミラー,,,choice,
+156,exp12,実験機能,表示モード実験,CSS,c,オフ,オフ;ドット絵化;枠線のみ;リンク強調;見出しのみ,,,choice,
+157,panel01,サイドバー・パネル,サイドバー表示,Vivaldi,b,false,,,,ui,sidebar
+158,panel02,サイドバー・パネル,サイドバー位置選択,Vivaldi,c,左,左;右;下,,,choice,
+159,panel03,サイドバー・パネル,サイドバー幅スライダー,Vivaldi,s,72,,48,160,num,px
+160,panel04,サイドバー・パネル,サイドバーに表示するパネル,Firefox,c,ブックマーク,ブックマーク;履歴;ダウンロード;メモ;翻訳;検索;タブ;AI;カレンダー;メール;音楽;動画;拡張機能;スタートページ;設定;パスワード;決済;ゲーム;開発者;マクロ;通知;音声;カメラ;位置情報;オフライン;PWA;印刷;共有;入力;表示;ファイル;撮影;読み上げ,,,choice,
+161,panel12,サイドバー・パネル,パネルアイコンサイズ,Vivaldi,s,40,,24,64,num,
+162,panel14,サイドバー・パネル,パネルのピン留め・固定,Vivaldi,b,false,,,,ui,panelPin
+163,panel16,サイドバー・パネル,ツールバー・ボタン・メニュー編集,Firefox,a,,,,,action,
+164,panel19,サイドバー・パネル,ステータスバー・時計表示,Vivaldi,c,オフ,オフ;ステータスバー表示;時計表示;ステータスバー非表示;ホームインジケーター非表示,,,choice,
+165,side01,サイドバー・パネル,サイドバーの展開・格納,Edge,c,オフ,オフ;自動展開;自動格納;ホバーで展開;パネル自動非表示,,,choice,
+166,side04,サイドバー・パネル,サイドバー検索,Brave,b,false,,,,ui,
+167,side18,サイドバー・パネル,サイドバー透過度（%）,Samsung Internet,s,100,,0,100,num,%
+168,sidebarEdgeHandle,サイドバー・パネル,サイドバーの端表示,Baccus,c,両方,オフ;端ハンドル;アイコンレール;両方,,,choice,
+169,sidebarDragResize,サイドバー・パネル,ドラッグでサイドバー幅変更・幅記憶,Baccus,b,true,,,,ui,sidebarDragResize
+170,sidebarOverlayMode,サイドバー・パネル,サイドバー重ね表示,Baccus,c,自動,自動;重ねる;押し出す,,,choice,
+171,sidebarLabelShow,サイドバー・パネル,サイドバーのラベル・バッジ表示,Baccus,c,アイコンのみ,アイコンのみ;ラベル付き;ホバー時;バッジ表示,,,choice,
+172,sidebarReorder,サイドバー・パネル,長押しドラッグでパネル並べ替え,Baccus,b,true,,,,ui,sidebarReorder
+173,sidebarAddPanel,サイドバー・パネル,サイドバーにパネル追加・削除,Baccus,a,,,,,action,
+174,sidebarHoverDelay,サイドバー・パネル,ホバー展開までの待ち時間,Baccus,s,300,,0,1000,num,ms
+175,sidebarGestureAssign,サイドバー・パネル,サイドバージェスチャ割り当て,Baccus,c,開閉,オフ;開閉;パネル切替;幅変更;閉じる;スワイプでパネル切替,,,choice,
+176,sidebarPerSitePanel,サイドバー・パネル,サイト別パネル記憶,Baccus,b,false,,,,data,sidebarPerSitePanel
+177,sidebarPanelZoom,サイドバー・パネル,パネル内ズーム,Baccus,s,100,,50,200,num,%
+178,sidebarPanelDesktopUa,サイドバー・パネル,パネル内デスクトップ表示,Baccus,b,false,,,,nav,sidebarPanelDesktopUa
+179,sidebarKeyboardShortcut,サイドバー・パネル,サイドバー開閉ショートカット,Baccus,a,,,,,action,
+180,sidebarBackupLayout,サイドバー・パネル,サイドバー配置の書き出し／読み込み,Baccus,a,,,,,action,sidebarBackupLayout
+181,pictureInPicture,ウィンドウ・分割,ピクチャインピクチャ,Safari,a,,,,,action,
+182,win01,ウィンドウ・分割,分割レイアウト,iPad Safari,c,オフ,オフ;左右分割;上下分割;四分割,,,choice,
+183,win02,ウィンドウ・分割,分割比率,iPad,s,50,,20,80,num,
+184,win04,ウィンドウ・分割,フローティングウィンドウ,Android,b,false,,,,ui,floatingWin
+185,win06,ウィンドウ・分割,タブを別ウィンドウ化,Chrome,a,,,,,action,tabToWindow
+186,win07,ウィンドウ・分割,ウィンドウ一覧表示,Chrome,a,,,,,action,windowList
+187,win11,ウィンドウ・分割,回転ロック,iOS,b,false,,,,ui,rotationLock
+188,win12,ウィンドウ・分割,横画面レイアウト,iPad Safari,c,オフ,オフ;タブバー表示;アドレスバー縮小;両方,,,choice,
+189,win15,ウィンドウ・分割,ポップアップ・新規ウィンドウをタブ化,Firefox,c,オフ,オフ;ポップアップをタブ化;新規ウィンドウをタブ化;両方,,,choice,
+190,win17,ウィンドウ・分割,分割側との連携,Edge,c,オフ,オフ;リンクを分割側で開く;同期スクロール;両方,,,choice,
+191,win19,ウィンドウ・分割,画面分割ショートカット,iPad,b,false,,,,input,splitShortcut
+192,win20,ウィンドウ・分割,ウィンドウサイズ記憶,デスクトップFirefox,b,false,,,,data,winSizeMemory
+193,split05,ウィンドウ・分割,分割操作（入替・移動・全画面・解除）,Vivaldi,a,,,,,action,
+194,workspaces,ワークスペース,ワークスペース,Vivaldi / Arc,b,false,,,,legacy,
+195,wsx01,ワークスペース,ワークスペースの見た目,Windows Phone,c,オフ,オフ;色分け;アイコン;テーマ;壁紙;すべて,,,choice,
+196,wsx03,ワークスペース,ワークスペース自動切替,iOS,b,false,,,,ui,
+197,wsx05,ワークスペース,ワークスペース管理（書き出し・読み込み・複製・名前変更・共有）,Firefox for Android,a,,,,,action,
+198,wsx07,ワークスペース,ワークスペース検索,Chrome,a,,,,,action,
+199,wsx08,ワークスペース,ワークスペース並び替え,Safari,b,false,,,,nav,wsx08
+200,wsx09,ワークスペース,ワークスペース固定,Opera,b,false,,,,media,wsx09
+201,wsx10,ワークスペース,ワークスペース別データ,Vivaldi,c,オフ,オフ;履歴;ブックマーク;両方,,,choice,
+202,wsx14,ワークスペース,ワークスペース通知,Brave,b,false,,,,ui,
+203,wsx15,ワークスペース,ワークスペース同期,webOS,b,false,,,,data,
+204,wsx16,ワークスペース,ワークスペース削除確認,Windows Phone,b,false,,,,ui,
+205,wsx19,ワークスペース,ワークスペースショートカット,macOS,b,false,,,,media,wsx19
+206,videoSpeed,音声・動画,動画再生速度,YouTube / Safari,c,1.0,0.5;1.0;1.25;1.5;2.0,,,choice,
+207,backgroundAudio,音声・動画,バックグラウンド音声,Safari,b,false,,,,legacy,
+208,mediaAutoplayLimit,音声・動画,メディア自動再生制限,Safari,c,全て,オフ;音声のみ;全て;Wi-Fi時のみ許可;動画プレビュー停止;プリロード停止,,,choice,
+209,lang16,音声・動画,字幕フォントサイズ,Chrome,s,18,,12,32,cssvar,px
+210,media202,音声・動画,動画の再生開始動作,HTML5,c,オフ,オフ;ループ再生;ミュート開始;両方,,,choice,
+211,media204,音声・動画,音声のみ再生,Firefox,b,false,,,,media,audioOnly
+212,media205,音声・動画,動画画質選択表示,YouTube,c,自動,自動;低;中;高,,,choice,
+213,media206,音声・動画,動画ダウンロード表示,Firefox,b,false,,,,media,videoDl
+214,media207,音声・動画,字幕スタイル,Chrome,c,標準,標準;白地黒文字;黒地白文字;自動表示;オフ,,,choice,
+215,media208,音声・動画,再生位置記憶,YouTube,b,false,,,,data,playPosMemory
+216,media210,音声・動画,動画コントロール表示,YouTube,c,オフ,オフ;10秒送りボタン;音量スライダー;すべて,,,choice,
+217,media212,音声・動画,音声処理,Firefox,c,オフ,オフ;音量均一化;イコライザ;ノイズ抑制;空間オーディオ;すべて,,,choice,
+218,media213,音声・動画,モノラル音声,アクセシビリティ,b,false,,,,media,monoAudio
+219,media214,音声・動画,左右バランス,アクセシビリティ,s,50,,0,100,num,
+220,media215,音声・動画,メディアキー対応,Safari,b,false,,,,media,mediaKeys
+221,media216,音声・動画,音声タブ表示・ミュート,Chrome,c,オフ,オフ;再生中アイコン;ミュート切替;両方,,,choice,
+222,media218,音声・動画,自動再生の許可サイト一覧,Firefox,a,,,,,action,autoplayAllowList
+223,media219,音声・動画,動画の全画面自動回転,Android,b,false,,,,media,videoRotate
+224,media220,音声・動画,動画の明るさ調整,CSS filter,s,100,,50,150,cssvar,%
+225,audio11,音声・動画,音声コマンド,Firefox,b,false,,,,ui,audio11
+226,audio12,音声・動画,音声メモ・録音・共有,Chrome,a,,,,,action,
+227,lang14,読み上げ,読み上げ言語,Safari,c,日本語,日本語;英語,,,choice,
+228,tts01,読み上げ,読み上げ対象,Firefox,c,ページ全体,ページ全体;選択範囲;翻訳結果,,,choice,
+229,tts03,読み上げ,読み上げ速度（%）,Safari,s,100,,50,200,num,
+230,tts04,読み上げ,読み上げ音声,Opera,c,標準,標準;別の音声,,,choice,
+231,tts07,読み上げ,読み上げ操作（一時停止・再開・停止）,Arc,a,,,,,action,
+232,tts08,読み上げ,読み上げ中の表示,Samsung Internet,c,オフ,オフ;ハイライト;自動スクロール;両方,,,choice,
+233,tts11,読み上げ,読み上げ音量,Windows Phone,s,100,,0,100,num,
+234,tts12,読み上げ,読み上げピッチ,Android,s,100,,50,150,num,
+235,tts13,読み上げ,読み上げ履歴・ブックマーク,iOS,c,オフ,オフ;履歴;ブックマーク;両方,,,choice,
+236,tts15,読み上げ,読み上げタイマー（分）,Firefox for Android,s,0,,0,120,num,
+237,tts16,読み上げ,読み上げバックグラウンド,Firefox,b,false,,,,media,
+238,tts17,読み上げ,読み上げ字幕表示,Chrome,b,false,,,,media,
+239,tts18,読み上げ,読み上げ移動単位,Safari,c,段落,段落;文,,,choice,
+240,img01,画像,画像メニュー,Safari,c,オフ,オフ;長押しメニュー拡張;新規タブで開く;URLコピー;長押し保存;すべて,,,choice,
+241,img06,画像,画像の表示装飾,CSS,c,オフ,オフ;角丸;影;最大幅制限;遅延表示アニメーション;すべて,,,choice,
+242,img11,画像,画像の明度調整,CSS filter,s,100,,50,150,cssvar,%
+243,img12,画像,画像の彩度調整,CSS filter,s,100,,0,200,cssvar,%
+244,img13,画像,画像のぼかし,CSS filter,s,0,,0,10,cssvar,px
+245,img14,画像,画像保存形式,Safari,c,元の形式,元の形式;JPEG;PNG,,,choice,
+246,img17,画像,ページ画像一覧表示,Firefox Page Info,a,,,,,action,pageImages
+247,img18,画像,ファビコン表示,Firefox,c,オフ,オフ;表示;拡大表示;キャッシュ;すべて,,,choice,
+248,sharePage,リンク・共有,共有シート,iOS,a,,,,,action,
+249,urlQRCode,リンク・共有,URLのQRコード生成・共有,Chrome,a,,,,,action,
+250,externalAppMenu,リンク・共有,外部アプリで開く,iOS,a,,,,,action,
+251,share202,リンク・共有,リンクの開き方,Firefox,c,標準,標準;新規タブ;背景タブ;プライベート,,,choice,
+252,share205,リンク・共有,コピー形式,Firefox,c,URL,URL;テキスト;引用;Markdown;HTML,,,choice,
+253,share207,リンク・共有,共有形式,Bitly代替,c,オフ,オフ;URL短縮;タイトル付加;両方,,,choice,
+254,share213,リンク・共有,クリップボード履歴表示,Android,a,,,,,action,clipHistory
+255,share219,リンク・共有,既定の外部アプリ選択,Android,c,毎回確認,毎回確認;ブラウザ内;外部アプリ,,,choice,
+256,sharex11,リンク・共有,共有履歴,Firefox,a,,,,,action,
+257,sharex12,リンク・共有,共有先固定,Chrome,b,false,,,,data,sharex12
+258,sharex14,リンク・共有,共有プレビュー,Opera,b,false,,,,ui,
+259,downloadsList,ファイル管理,ダウンロード管理,Chrome,a,,,,,action,
+260,downloadResume,ファイル管理,ダウンロード再開,Chrome,a,,,,,legacy,
+261,file02,ファイル管理,ファイル検索,Android,b,false,,,,data,file02
+262,file03,ファイル管理,ファイル並び替え,iOS,c,名前,名前;日付;サイズ,,,choice,
+263,file04,ファイル管理,ファイル操作（削除・名前変更・移動・複製・共有）,macOS,a,,,,,action,fileDelete
+264,file09,ファイル管理,ファイル圧縮・展開,Opera,c,両方,圧縮;展開;両方,,,choice,
+265,file11,ファイル管理,ファイルプレビュー,Edge,b,false,,,,ui,file11
+266,file13,ファイル管理,ファイル整理,Samsung Internet,c,オフ,オフ;フォルダ作成;フォルダ色分け;お気に入り;すべて,,,choice,
+267,file15,ファイル管理,最近のファイル,webOS,b,false,,,,data,
+268,file17,ファイル管理,ファイル履歴,Android,b,false,,,,data,
+269,file18,ファイル管理,ファイル同期・バックアップ,iOS,c,オフ,オフ;同期;バックアップ;両方,,,choice,
+270,clearOnExit,データ管理,終了時にデータを消す,Firefox,b,false,,,,legacy,
+271,clearCache,データ管理,キャッシュ削除,Safari,a,,,,,action,
+272,data201,データ管理,サイトデータ一覧,Firefox,a,,,,,action,siteDataList
+273,data202,データ管理,データ削除,Firefox,a,,,,,action,dataDelete
+274,data208,データ管理,容量表示,Android,c,オフ,オフ;キャッシュ;履歴;ブックマーク;ダウンロード;ストレージ全体;すべて,,,choice,
+275,data210,データ管理,他ブラウザ・他端末から読み込み,Firefox,a,,,,,action,
+276,data218,データ管理,リセット・初期化,Firefox,a,,,,,action,dataReset
+277,fileSync,同期・バックアップ,履歴・ブックマークのファイル同期,Firefox Sync,a,,,,,action,
+278,sync01,同期・バックアップ,自動バックアップ対象,Firefox,c,オフ,オフ;ブックマーク;履歴;両方,,,choice,
+279,sync03,同期・バックアップ,設定の書き出し／読み込み,Firefox,a,,,,,action,
+280,sync05,同期・バックアップ,タブセッション保存・復元確認,Firefox,c,オフ,オフ;保存;復元確認;両方,,,choice,
+281,sync10,同期・バックアップ,バックアップ世代数,Time Machine,s,7,,1,30,num,gen
+282,sync11,同期・バックアップ,バックアップ間隔,Firefox,s,24,,1,168,num,hour
+283,sync12,同期・バックアップ,同期対象,Firefox Sync,c,オフ,オフ;ブックマーク;履歴;タブ;設定;パスワード;すべて,,,choice,
+284,sync17,同期・バックアップ,同期状態表示,Firefox Sync,c,オフ,オフ;端末名;最終同期時刻;両方,,,choice,
+285,sync19,同期・バックアップ,データ書き出し,Firefox,a,,,,,action,
+286,net01,ネットワーク,先読み,Chrome,c,オフ,オフ;プリフェッチ;プリレンダー;両方,,,choice,
+287,net03,ネットワーク,接続数上限の表示,Firefox,b,false,,,,ui,connLimit
+288,net04,ネットワーク,キャッシュ動作,Opera Turbo,c,標準,標準;キャッシュ優先;再読み込みで無視;キャッシュ無効化,,,choice,
+289,net06,ネットワーク,画像の遅延読み込み強制,Chrome,b,false,,,,js,document.querySelectorAll('img').forEach(i=>i.loading='lazy')
+290,net08,ネットワーク,読み込み遅延,Firefox,c,オフ,オフ;スクリプト遅延実行;フォント先読み停止;両方,,,choice,
+291,net11,ネットワーク,データ使用量表示,Chrome Data Saver,b,false,,,,ui,dataUsage
+292,net15,ネットワーク,接続エラー時の自動再試行,Firefox,b,false,,,,net,autoRetry
+293,net16,ネットワーク,タイムアウト時間スライダー,Firefox,s,30,,5,120,num,sec
+294,net17,ネットワーク,プロキシ設定表示,Firefox,a,,,,,action,proxySettings
+295,net19,ネットワーク,リファラ送信先制限,Firefox,c,常時,常時;同一サイトのみ;送信しない,,,choice,
+296,net20,ネットワーク,Cookie送信先制限,Firefox,c,常時,常時;同一サイトのみ;ブロック,,,choice,
+297,offlineSave,オフライン,オフライン保存する内容,Pocket,c,ページ,ページ;検索;翻訳;辞書;地図;動画;音楽;文書,,,choice,
+298,off09,オフライン,オフライン同期,macOS,b,false,,,,media,off09
+299,off10,オフライン,オフライン管理（容量・期限・更新・履歴・統計）,Firefox for Android,a,,,,,action,
+300,off12,オフライン,オフライン自動保存,Chrome,b,false,,,,data,off12
+301,off15,オフライン,オフライン共有,Vivaldi,b,false,,,,data,
+302,off17,オフライン,オフライン通知,Arc,b,false,,,,notify,
+303,auto01,自動化,起動時の表示,Firefox,c,前回タブ復元,前回タブ復元;ホーム;空白;スタートページ,,,choice,
+304,auto04,自動化,一定時間で自動再読み込み,Firefox,s,0,,0,60,num,min
+305,auto05,自動化,タブ自動グループ化,Chrome,b,false,,,,data,autoGroup
+306,auto06,自動化,ダウンロード完了で自動表示,Chrome,b,false,,,,data,dlOpen
+307,auto07,自動化,ブックマーク自動整理,Firefox,b,false,,,,data,bmSort
+308,auto08,自動化,履歴自動削除期間,Firefox,s,90,,0,365,num,day
+309,auto09,自動化,自動削除,Firefox,c,オフ,オフ;キャッシュ;Cookie;両方,,,choice,
+310,auto11,自動化,テーマ自動切替,iOS,c,オフ,オフ;夜間にダーク;時刻で切替,,,choice,
+311,auto13,自動化,バッテリー低下で軽量モード,Edge,b,false,,,,perf,batteryLite
+312,auto14,自動化,メモリ逼迫でタブ凍結,Edge,b,false,,,,perf,memFreeze
+313,auto15,自動化,長時間未使用タブを閉じる,Chrome,s,0,,0,72,num,hour
+314,auto16,自動化,重複タブ自動検出,Vivaldi,b,false,,,,data,dupTabDetect
+315,auto17,自動化,自動スクロール,Samsung Internet,b,false,,,,nav,autoScroll
+316,auto18,自動化,自動スクロール速度,Samsung Internet,s,5,,1,20,num,px
+317,macro01,自動化,マクロ記録・再生・編集,Edge,a,,,,,action,
+318,macro06,自動化,マクロ実行タイミング,Windows Phone,c,オフ,オフ;定時;ページ読み込み時;タブ作成時;ダウンロード時,,,choice,
+319,macro10,自動化,マクロで自動化する操作,Firefox for Android,c,フォーム入力,フォーム入力;クリック;スクロール;検索;翻訳;保存;通知,,,choice,
+320,macro17,自動化,マクロの条件・繰り返し,Arc,c,オフ,オフ;条件分岐;繰り返し;両方,,,choice,
+321,input01,入力・キーボード,自動フォーカス,Firefox,c,オフ,オフ;アドレス欄;検索欄;両方,,,choice,
+322,input03,入力・キーボード,キーボード表示でバー移動,iOS,b,false,,,,ui,kbBarMove
+323,input04,入力・キーボード,入力候補の表示,iOS,b,false,,,,input,suggestBar
+324,input05,入力・キーボード,自動大文字化・自動修正,iOS,c,標準,標準;自動大文字化無効;自動修正無効;両方無効,,,choice,
+325,input07,入力・キーボード,スペルチェック有効,Firefox,b,false,,,,input,spellcheck
+326,input08,入力・キーボード,フォーム自動入力,Firefox,b,false,,,,input,formFill
+327,input12,入力・キーボード,パスワード表示切替,Firefox,b,false,,,,js,document.querySelectorAll('input[type=password]').forEach(i=>i.type='text')
+328,input13,入力・キーボード,編集ボタン表示,iOS,c,オフ,オフ;貼り付け;コピー;全選択;元に戻す;すべて,,,choice,
+329,input19,入力・キーボード,タブ切替キー割り当て,Firefox,c,標準,標準;数字キー;矢印キー,,,choice,
+330,input20,入力・キーボード,検索キー割り当て,Firefox,c,標準,標準;スラッシュ;Fキー,,,choice,
+331,indev04,入力・キーボード,対応入力デバイス,macOS,c,オフ,オフ;ペン;視線;スイッチ;ゲームパッド;外付けキーボード;トラックパッド;すべて,,,choice,
+332,indev11,入力・キーボード,ホイール速度,Edge,s,50,,0,100,num,
+333,indev12,入力・キーボード,スクロール方向,Arc,c,標準,標準;逆向き,,,choice,
+334,indev13,入力・キーボード,長押し時間（ms）,Samsung Internet,s,500,,200,1000,num,
+335,indev14,入力・キーボード,ダブルタップ間隔（ms）,Brave,s,300,,100,600,num,
+336,indev17,入力・キーボード,カーソルサイズ・色,Android,s,100,,50,200,num,
+337,indev19,入力・キーボード,入力履歴,macOS,b,false,,,,media,indev19
+338,notify01,通知,通知する出来事,Chrome,c,オフ,オフ;ダウンロード完了;ダウンロード失敗;タブ凍結;メモリ警告;更新;ページ変更;価格変更;在庫;すべて,,,choice,
+339,notify06,通知,サイト通知の許可・一覧,Firefox,a,,,,,action,
+340,notify07,通知,通知バッジ表示,iOS,b,false,,,,notify,badge
+341,notify08,通知,通知音・バイブレーション,iOS,c,オフ,オフ;通知音;バイブレーション;両方,,,choice,
+342,notify10,通知,通知の自動消去時間,Android,s,5,,1,30,num,sec
+343,notify12,通知,通知履歴（検索・削除・統計）,Android,a,,,,,action,
+344,notify16,通知,タイマー・リマインダー,Firefox,a,,,,,action,
+345,notify18,通知,通知スタイル選択,iOS,c,バナー,バナー;アラート;なし,,,choice,
+346,notify19,通知,ロック画面・プレビュー表示,iOS,c,オフ,オフ;ロック画面;プレビュー;両方,,,choice,
+347,notx06,通知,通知の制御,Firefox,c,オフ,オフ;ミュート;スケジュール;優先度;おやすみ連動,,,choice,
+348,notx13,通知,通知アクション・グループ化,Samsung Internet,c,オフ,オフ;アクション;グループ化;両方,,,choice,
+349,notx15,通知,通知の同期・バックアップ,webOS,c,オフ,オフ;同期;バックアップ;両方,,,choice,
+350,pageInfo,開発者,ページ情報・接続状態,Firefox,a,,,,,action,
+351,viewSource,開発者,ページソース表示,デスクトップFirefox,a,,,,,action,
+352,consoleLog,開発者,コンソールログ,Firefox 開発者ツール,a,,,,,action,
+353,userscripts,開発者,ユーザースクリプト管理,Greasemonkey,b,false,,,,legacy,
+354,dev01,開発者,要素の可視化,Chrome DevTools,c,オフ,オフ;要素の枠線;要素サイズ;画像Alt;リンク先URL常時表示;すべて,,,choice,
+355,dev04,開発者,ネットワークログ,Firefox DevTools,b,false,,,,dev,netLog
+356,dev05,開発者,検査（DOM・CSS変数・ストレージ・Cookie）,Firefox DevTools,a,,,,,action,
+357,dev09,開発者,計測表示,Chrome DevTools,c,オフ,オフ;パフォーマンス;FPS;メモリ;ページ重量;読み込み時間;スクリプト実行時間;すべて,,,choice,
+358,dev12,開発者,JavaScript無効,Firefox,b,false,,,,dev,jsOff
+359,dev13,開発者,CSS無効,Firefox,b,false,,,,css,"style,link[rel=stylesheet]{display:none}"
+360,dev16,開発者,レスポンシブ表示,Firefox DevTools,c,端末幅,端末幅;360px;768px;1024px,,,choice,
+361,devx09,開発者,アクセシビリティ検査,Brave,b,false,,,,media,devx09
+362,devx11,開発者,エミュレーション,Windows Phone,c,オフ,オフ;デバイス;センサー;位置,,,choice,
+363,devx14,開発者,ネットワーク制限,macOS,b,false,,,,ui,
+364,devx17,開発者,ページ編集・実行,Chrome,c,オフ,オフ;CSS編集;DOM編集;スクリプト実行,,,choice,
+365,aix01,AI連携,AI要約の対象,Edge,c,ページ,ページ;選択文;音声;会議,,,choice,
+366,aix03,AI連携,AI質問応答,Samsung Internet,a,,,,,action,
+367,aix04,AI連携,AI文章作成,Brave,c,文章校正,文章校正;文章生成;返信文生成,,,choice,
+368,aix07,AI連携,AI説明の対象,Android,c,コード,コード;画像;グラフ,,,choice,
+369,aix11,AI連携,AI整理提案,Firefox,c,タブ整理,タブ整理;ブックマーク整理;検索提案,,,choice,
+370,aix17,AI連携,AI抽出・分析,Arc,c,要点抽出,要点抽出;表抽出;キーワード抽出;感情分析,,,choice,
+371,img16,画面録画・撮影,撮影形式,Samsung Internet,c,PNG,PNG;JPEG,,,choice,
+372,shot01,画面録画・撮影,撮影対象,Edge,c,画面,画面;ページ全体;範囲;タブ,,,choice,
+373,shot05,画面録画・撮影,動画録画,webOS,b,false,,,,ui,
+374,shot11,画面録画・撮影,撮影の保存・共有,Firefox,a,,,,,action,
+375,shot12,画面録画・撮影,撮影後の加工,Chrome,c,編集,編集;注釈;モザイク;GIF化;圧縮,,,choice,
+376,shot15,画面録画・撮影,撮影履歴,Vivaldi,a,,,,,action,
+377,shot16,画面録画・撮影,撮影自動命名,Edge,b,false,,,,data,
+378,shot19,画面録画・撮影,撮影ショートカット,Brave,b,false,,,,media,shot19
+379,cam01,カメラ,カメラ読み取り,Windows Phone,c,QR,QR;バーコード;文字認識;画像検索;翻訳;文書;名刺;レシート,,,choice,
+380,cam09,カメラ,カメラ検出・測定,Opera,c,オフ,オフ;顔検出;物体検出;色抽出;距離測定,,,choice,
+381,cam13,カメラ,カメラ操作,Samsung Internet,c,オフ,オフ;カメラ切替;フラッシュ;撮影タイマー;すべて,,,choice,
+382,cam15,カメラ,カメラズーム,webOS,s,100,,100,500,num,%
+383,geo01,位置情報,位置情報許可,Firefox,b,false,,,,ui,geo01
+384,geo02,位置情報,位置・移動履歴,Chrome,a,,,,,action,
+385,geo03,位置情報,位置検索・地図,Safari,c,位置検索,位置検索;地図表示;周辺検索;経路表示,,,choice,
+386,geo08,位置情報,ジオフェンス通知,Samsung Internet,b,false,,,,nav,geo08
+387,geo09,位置情報,位置共有,Brave,b,false,,,,media,geo09
+388,geo10,位置情報,位置偽装表示,webOS,b,false,,,,perf,geo10
+389,geo11,位置情報,位置情報との連動,Windows Phone,c,オフ,オフ;タイムゾーン;天気;言語;通貨;すべて,,,choice,
+390,geo15,位置情報,検索地域,Firefox for Android,c,自動,自動;日本;米国;欧州,,,choice,
+391,geo16,位置情報,位置精度,Firefox,c,標準,高精度;標準;低精度,,,choice,
+392,disp01,表示,外部表示モード,Firefox,c,オフ,オフ;外部ディスプレイ;ミラーリング;拡張表示,,,choice,
+393,disp04,表示,解像度選択,Opera,c,自動,自動;720p;1080p;4K,,,choice,
+394,disp05,表示,リフレッシュレート（Hz）,Vivaldi,s,60,,30,120,num,
+395,disp06,表示,色温度（K）,Edge,s,6500,,2700,9300,num,
+396,disp07,表示,端末設定との連動,Arc,c,オフ,オフ;明るさ;ダーク;回転;分割表示;すべて,,,choice,
+397,disp08,表示,HDR表示,Samsung Internet,b,false,,,,nav,disp08
+398,disp16,表示,色覚補正,Firefox,c,オフ,オフ;赤緑;青黄;モノクロ,,,choice,
+399,pay01,決済,決済情報の自動入力,Edge,c,オフ,オフ;カード;住所;両方,,,choice,
+400,pay03,決済,決済確認,Samsung Internet,b,false,,,,ui,
+401,pay04,決済,決済・購入履歴,Brave,a,,,,,action,
+402,pay06,決済,買い物支援表示,Windows Phone,c,オフ,オフ;クーポン;価格比較;送料;ポイント;返品リンク;通貨換算;すべて,,,choice,
+403,pay09,決済,決済方法連携,macOS,c,オフ,オフ;決済アプリ連携;QR決済;両方,,,choice,
+404,pay11,決済,請求書・領収書保存,Firefox,c,オフ,オフ;請求書;領収書;両方,,,choice,
+405,pay15,決済,定期購入管理,Vivaldi,b,false,,,,data,
+406,pay16,決済,決済通知,Edge,b,false,,,,notify,
+407,pay17,決済,決済ロック,Arc,b,false,,,,data,
+408,pay18,決済,決済除外サイト,Samsung Internet,b,false,,,,nav,pay18
+409,game01,ゲーム,ゲームモード,Windows Phone,b,false,,,,ui,game01
+410,game02,ゲーム,ゲーム計測表示,Android,c,オフ,オフ;フレームレート;入力遅延;統計;すべて,,,choice,
+411,game15,ゲーム,ゲームチャット表示,webOS,b,false,,,,ui,
+412,game18,ゲーム,ゲームショートカット,iOS,b,false,,,,nav,game18
+413,game19,ゲーム,ゲーム省電力,macOS,b,false,,,,media,game19
+414,wid01,ウィジェット,ホームウィジェットの種類,Firefox,c,検索,検索;ブックマーク;履歴;タブ;天気;時計;カレンダー;メモ;ダウンロード;翻訳;読み上げ;Tor状態;拡張機能;テーマ;ニュース;株価;音楽,,,choice,
+415,wid19,ウィジェット,ウィジェット編集・一覧,Opera,a,,,,,action,
+416,extx01,外部連携,サービス連携先,Edge,c,メール,メール;カレンダー;メモ;地図;音楽;動画;SNS;クラウド;スマートホーム;決済;翻訳,,,choice,
+417,extx09,外部連携,デバイス連携先,macOS,c,プリンター,プリンター;スキャナー;カメラ;マイク;スピーカー;テレビ;時計;車載,,,choice,
+418,pwa01,PWA,PWAインストール,Windows Phone,b,false,,,,ui,pwa01
+419,pwa02,PWA,PWA管理（一覧・更新・削除・検索・履歴）,Android,a,,,,,action,pwaDelete
+420,pwa05,PWA,PWA通知,Firefox for Android,b,false,,,,notify,
+421,pwa06,PWA,PWAバッジ,Firefox,b,false,,,,notify,
+422,pwa07,PWA,PWA共有,Chrome,a,,,,,action,
+423,pwa08,PWA,PWAショートカット,Safari,b,false,,,,nav,pwa08
+424,pwa09,PWA,PWAオフライン,Opera,b,false,,,,media,pwa09
+425,pwa10,PWA,PWAストレージ,Vivaldi,b,false,,,,perf,pwa10
+426,pwa12,PWA,PWAの見た目,Arc,c,オフ,オフ;テーマ;アイコン;起動画面;すべて,,,choice,
+427,pwa15,PWA,PWAの開き方,webOS,c,自動,自動;ウィンドウ;タブ,,,choice,
+428,savePDF,印刷・PDF,PDF保存,iOS,a,,,,,action,
+429,print01,印刷・PDF,印刷プレビュー,Firefox,a,,,,,action,
+430,print02,印刷・PDF,印刷設定,Chrome,c,印刷範囲,印刷範囲;部数;用紙サイズ;向き;白黒;背景;ヘッダー;フッター,,,choice,
+431,print11,印刷・PDF,PDF操作,Windows Phone,c,編集,編集;注釈;検索;共有,,,choice,
+432,print15,印刷・PDF,PDF履歴,Firefox for Android,a,,,,,action,
+433,print16,印刷・PDF,印刷キュー,Firefox,b,false,,,,data,
+434,print17,印刷・PDF,プリンター選択,Chrome,a,,,,,action,
+435,print18,印刷・PDF,印刷品質,Safari,c,標準,標準;高品質;高速,,,choice,
+436,print19,印刷・PDF,印刷ショートカット,Opera,b,false,,,,media,print19
+437,liteMode,軽量化・アクセシビリティ,軽量モード一括切り替え,Opera Turbo,b,false,,,,legacy,
+438,dataSaver,軽量化・アクセシビリティ,データセーバー,Chrome,b,false,,,,legacy,
+439,memoryMeter,軽量化・アクセシビリティ,メモリ使用量表示,Android,b,false,,,,legacy,
+440,batterySaver,軽量化・アクセシビリティ,バッテリーセーバー,Edge,b,false,,,,legacy,
+441,highContrast,軽量化・アクセシビリティ,高コントラスト,iOS,b,false,,,,legacy,
+442,voiceOverLabels,軽量化・アクセシビリティ,VoiceOverラベル最適化,iOS VoiceOver,b,true,,,,legacy,
+443,largeTouchTarget,軽量化・アクセシビリティ,大きいタッチターゲット,iOS,b,false,,,,legacy,
+444,handedness,軽量化・アクセシビリティ,利き手・片手レイアウト,Samsung Internet,c,右利き,右利き;左利き;片手左寄せ;片手右寄せ,,,choice,

@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-11",
+ "name": "検索",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-11.json",
+ "count": 12
+}

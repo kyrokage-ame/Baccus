@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-13",
+ "name": "フォント・文字",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-13.json",
+ "count": 15
+}

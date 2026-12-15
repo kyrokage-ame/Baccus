@@ -1,0 +1,22 @@
+[project]
+name = "Baccus"
+kind = "app"
+archs = ["arm64"]
+min_ios = "15.0"
+sdk = "15.6"
+info_plist = "platform/ios/Resources/Info.plist"
+resources = "platform/ios/Resources"
+entitlements = "platform/ios/entitlements.plist"
+frameworks = ["Foundation", "UIKit", "CoreGraphics", "QuartzCore", "Security", "SystemConfiguration", "AVFoundation", "CoreImage", "UserNotifications", "LocalAuthentication", "CoreLocation"]
+arc = true
+cflags = ["-Os", "-Wno-deprecated-declarations", "-Wno-unused-variable"]
+ldflags = ["-Wl,-platform_version,ios,15.0,15.6", "-Wl,-dead_strip", "-Wl,-rpath,@executable_path/Frameworks", "-lz", "-lc++", "platform/ios/tor/tor.a"]
+src = ["platform/ios/*.m", "platform/ios/gecko/BCGecko.m"]
+
+[package]
+id = "app.kyrokage-ame.baccus"
+name = "Baccus"
+version = "1.0"
+description = "Baccus"
+maintainer = "kyrokage-ame"
+section = "Applications"

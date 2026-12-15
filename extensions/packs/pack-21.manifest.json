@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-21",
+ "name": "読み上げ",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-21.json",
+ "count": 13
+}

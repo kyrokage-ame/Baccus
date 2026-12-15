@@ -1,0 +1,181 @@
+[
+ {
+  "id": 338,
+  "key": "notify01",
+  "title": "通知する出来事",
+  "origin": "Chrome",
+  "category": "通知",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ダウンロード完了",
+   "ダウンロード失敗",
+   "タブ凍結",
+   "メモリ警告",
+   "更新",
+   "ページ変更",
+   "価格変更",
+   "在庫",
+   "すべて"
+  ]
+ },
+ {
+  "id": 339,
+  "key": "notify06",
+  "title": "サイト通知の許可・一覧",
+  "origin": "Firefox",
+  "category": "通知",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 340,
+  "key": "notify07",
+  "title": "通知バッジ表示",
+  "origin": "iOS",
+  "category": "通知",
+  "type": "b",
+  "effect": "notify",
+  "param": "badge",
+  "default": false
+ },
+ {
+  "id": 341,
+  "key": "notify08",
+  "title": "通知音・バイブレーション",
+  "origin": "iOS",
+  "category": "通知",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "通知音",
+   "バイブレーション",
+   "両方"
+  ]
+ },
+ {
+  "id": 342,
+  "key": "notify10",
+  "title": "通知の自動消去時間",
+  "origin": "Android",
+  "category": "通知",
+  "type": "s",
+  "effect": "num",
+  "param": "sec",
+  "default": 5.0,
+  "min": 1.0,
+  "max": 30.0
+ },
+ {
+  "id": 343,
+  "key": "notify12",
+  "title": "通知履歴（検索・削除・統計）",
+  "origin": "Android",
+  "category": "通知",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 344,
+  "key": "notify16",
+  "title": "タイマー・リマインダー",
+  "origin": "Firefox",
+  "category": "通知",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 345,
+  "key": "notify18",
+  "title": "通知スタイル選択",
+  "origin": "iOS",
+  "category": "通知",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "バナー",
+  "options": [
+   "バナー",
+   "アラート",
+   "なし"
+  ]
+ },
+ {
+  "id": 346,
+  "key": "notify19",
+  "title": "ロック画面・プレビュー表示",
+  "origin": "iOS",
+  "category": "通知",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ロック画面",
+   "プレビュー",
+   "両方"
+  ]
+ },
+ {
+  "id": 347,
+  "key": "notx06",
+  "title": "通知の制御",
+  "origin": "Firefox",
+  "category": "通知",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ミュート",
+   "スケジュール",
+   "優先度",
+   "おやすみ連動"
+  ]
+ },
+ {
+  "id": 348,
+  "key": "notx13",
+  "title": "通知アクション・グループ化",
+  "origin": "Samsung Internet",
+  "category": "通知",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "アクション",
+   "グループ化",
+   "両方"
+  ]
+ },
+ {
+  "id": 349,
+  "key": "notx15",
+  "title": "通知の同期・バックアップ",
+  "origin": "webOS",
+  "category": "通知",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "同期",
+   "バックアップ",
+   "両方"
+  ]
+ }
+]

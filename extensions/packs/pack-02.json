@@ -1,0 +1,62 @@
+[
+ {
+  "id": 8,
+  "key": "tabListBar",
+  "title": "タブ一覧はリスト表示",
+  "origin": "webOS",
+  "category": "タブ表示",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 9,
+  "key": "tabGroups",
+  "title": "タブのまとめ方",
+  "origin": "Safari",
+  "category": "タブ表示",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "グループ",
+  "options": [
+   "グループ",
+   "スタッキング",
+   "両方",
+   "オフ"
+  ]
+ },
+ {
+  "id": 10,
+  "key": "pinnedTabs",
+  "title": "ピン留めタブ",
+  "origin": "Firefox",
+  "category": "タブ表示",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 11,
+  "key": "tabSearch",
+  "title": "タブ検索",
+  "origin": "Chrome",
+  "category": "タブ表示",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 12,
+  "key": "recentClosed",
+  "title": "最近閉じたタブ",
+  "origin": "Firefox",
+  "category": "タブ表示",
+  "type": "a",
+  "effect": "legacy",
+  "param": ""
+ }
+]

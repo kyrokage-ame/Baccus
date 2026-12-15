@@ -1,0 +1,79 @@
+diff --git a/js/src/jit/JitOptions.cpp b/js/src/jit/JitOptions.cpp
+index d957daa..5279fba 100644
+--- a/js/src/jit/JitOptions.cpp
++++ b/js/src/jit/JitOptions.cpp
+@@ -219,18 +219,18 @@ DefaultJitOptions::DefaultJitOptions() {
+   // How many invocations or loop iterations are needed before functions
+   // are compiled with the baseline compiler.
+   // Duplicated in all.js - ensure both match.
+-  SET_DEFAULT(baselineJitWarmUpThreshold, 100);
++  SET_DEFAULT(baselineJitWarmUpThreshold, 50);
+ 
+   // How many scripts can be queued up for offthread baseline compilation
+   // before they are dispatched.
+-  SET_DEFAULT(baselineQueueCapacity, 8);
++  SET_DEFAULT(baselineQueueCapacity, 4);
+ 
+   // Disable eager baseline jit hints
+   SET_DEFAULT(disableJitHints, false);
+ 
+   // How many invocations or loop iterations are needed before functions
+   // are considered for trial inlining.
+-  SET_DEFAULT(trialInliningWarmUpThreshold, 500);
++  SET_DEFAULT(trialInliningWarmUpThreshold, 1000);
+ 
+   // The initial warm-up count for ICScripts created by trial inlining.
+   //
+@@ -241,12 +241,12 @@ DefaultJitOptions::DefaultJitOptions() {
+   //   script reaches its normalIonWarmUpThreshold.
+   //
+   // * Greater than inliningEntryThreshold or no scripts can be inlined.
+-  SET_DEFAULT(trialInliningInitialWarmUpCount, 250);
++  SET_DEFAULT(trialInliningInitialWarmUpCount, 500);
+ 
+   // How many invocations or loop iterations are needed before functions
+   // are compiled with the Ion compiler at OptimizationLevel::Normal.
+   // Duplicated in all.js - ensure both match.
+-  SET_DEFAULT(normalIonWarmUpThreshold, 1500);
++  SET_DEFAULT(normalIonWarmUpThreshold, 3000);
+ 
+   // How many invocations are needed before regexps are compiled to
+   // native code.
+@@ -298,7 +298,7 @@ DefaultJitOptions::DefaultJitOptions() {
+   // Limits on bytecode length and number of locals/arguments for Ion
+   // compilation. There are different (lower) limits for when off-thread Ion
+   // compilation isn't available.
+-  SET_DEFAULT(ionMaxScriptSize, 100 * 1000);
++  SET_DEFAULT(ionMaxScriptSize, 50 * 1000);
+   SET_DEFAULT(ionMaxScriptSizeMainThread, 2 * 1000);
+   SET_DEFAULT(ionMaxLocalsAndArgs, 10 * 1000);
+   SET_DEFAULT(ionMaxLocalsAndArgsMainThread, 256);
+@@ -356,7 +356,7 @@ DefaultJitOptions::DefaultJitOptions() {
+   // and bug 1930875).  Ion compilation can use a lot of memory, so having a
+   // low threshold here (1100) helps avoid OOMs in the per-task pool allocators.
+   SET_DEFAULT(wasmBatchBaselineThreshold, 25000);
+-  SET_DEFAULT(wasmBatchIonThreshold, 1100);
++  SET_DEFAULT(wasmBatchIonThreshold, 700);
+ 
+   // Controls how much assertion checking code is emitted
+   SET_DEFAULT(lessDebugCode, false);
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 8a27d6e..f5ef425 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -9859,13 +9859,13 @@
+ 
+ - name: javascript.options.baselinejit.threshold
+   type: int32_t
+-  value: 100
++  value: 50
+   mirror: always  # LoadStartupJSPrefs
+   do_not_use_directly: true
+ 
+ - name: javascript.options.ion.threshold
+   type: int32_t
+-  value: 1500
++  value: 3000
+   mirror: always  # LoadStartupJSPrefs
+   do_not_use_directly: true
+ 

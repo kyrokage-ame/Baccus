@@ -1,0 +1,244 @@
+[
+ {
+  "id": 21,
+  "key": "tabBarSwipe",
+  "title": "タブ切替ジェスチャ",
+  "origin": "Safari",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "タブバー横スワイプ",
+  "options": [
+   "タブバー横スワイプ",
+   "下部バー横スワイプ",
+   "アドレスバー横スワイプ",
+   "2本指横スワイプ",
+   "3本指横スワイプ",
+   "ホイール",
+   "オフ"
+  ]
+ },
+ {
+  "id": 22,
+  "key": "pullRefresh",
+  "title": "再読み込みジェスチャ",
+  "origin": "Chrome",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "引っ張る",
+  "options": [
+   "引っ張る",
+   "アドレスバー下スワイプ",
+   "3本指下スワイプ",
+   "オフ"
+  ]
+ },
+ {
+  "id": 23,
+  "key": "drawingGestures",
+  "title": "描画ジェスチャ（割り当て編集）",
+  "origin": "Dolphin",
+  "category": "ジェスチャ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 24,
+  "key": "twoFingerNewTab",
+  "title": "複数指タップ",
+  "origin": "Opera",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "2本指で新規タブ",
+   "3本指でタブを閉じる",
+   "両方"
+  ]
+ },
+ {
+  "id": 25,
+  "key": "longPressMenu",
+  "title": "長押しメニュー・プレビュー",
+  "origin": "iOS",
+  "category": "ジェスチャ",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 26,
+  "key": "pinchTextZoom",
+  "title": "ピンチ動作",
+  "origin": "Chrome for Android",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "文字サイズ変更",
+   "タブ一覧",
+   "タブを閉じる"
+  ]
+ },
+ {
+  "id": 27,
+  "key": "edgeSwipeWidth",
+  "title": "画面端スワイプ判定幅",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "s",
+  "effect": "num",
+  "param": "px",
+  "default": 24.0,
+  "min": 8.0,
+  "max": 64.0
+ },
+ {
+  "id": 28,
+  "key": "edgeSwipeAction",
+  "title": "画面端スワイプ割り当て",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "戻る／進む",
+  "options": [
+   "オフ",
+   "戻る／進む",
+   "タブ切替",
+   "サイドバー",
+   "メニュー"
+  ]
+ },
+ {
+  "id": 29,
+  "key": "swipeUpTabGrid",
+  "title": "上スワイプでタブ一覧",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "b",
+  "effect": "ui",
+  "param": "swipeUpTabGrid",
+  "default": false
+ },
+ {
+  "id": 30,
+  "key": "doubleTapZoom",
+  "title": "ダブルタップ動作",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "拡大／縮小",
+  "options": [
+   "拡大／縮小",
+   "最上部へ",
+   "再読み込み",
+   "オフ"
+  ]
+ },
+ {
+  "id": 31,
+  "key": "mouseGestureAssign",
+  "title": "マウスジェスチャ",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "軌跡表示",
+   "軌跡なし"
+  ]
+ },
+ {
+  "id": 32,
+  "key": "rockerGestures",
+  "title": "ロッカージェスチャ",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "b",
+  "effect": "nav",
+  "param": "rockerGestures",
+  "default": false
+ },
+ {
+  "id": 33,
+  "key": "gestureSensitivity",
+  "title": "ジェスチャ感度",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 50.0,
+  "min": 0.0,
+  "max": 100.0
+ },
+ {
+  "id": 34,
+  "key": "gestureVibration",
+  "title": "ジェスチャ確定時の振動",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "b",
+  "effect": "ui",
+  "param": "gestureVibration",
+  "default": false
+ },
+ {
+  "id": 35,
+  "key": "gestureConflictGuard",
+  "title": "ページ内操作との競合回避",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "b",
+  "effect": "ui",
+  "param": "gestureConflictGuard",
+  "default": true
+ },
+ {
+  "id": 36,
+  "key": "shakeAction",
+  "title": "振る動作の割り当て",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "戻す",
+  "options": [
+   "オフ",
+   "戻す",
+   "再読み込み",
+   "タブを閉じる",
+   "メニュー"
+  ]
+ },
+ {
+  "id": 37,
+  "key": "gestureTest",
+  "title": "ジェスチャ動作テスト",
+  "origin": "Baccus",
+  "category": "ジェスチャ",
+  "type": "a",
+  "effect": "action",
+  "param": "gestureTest"
+ }
+]

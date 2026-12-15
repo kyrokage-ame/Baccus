@@ -1,0 +1,57 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index 865b077..40ae308 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -1082,7 +1082,7 @@ pref("browser.privatebrowsing.introAnimationShown", false);
+ // Controls visibility of the privacy segmentation preferences section.
+ pref("browser.privacySegmentation.preferences.show", false);
+ 
+-pref("browser.sessionhistory.max_entries", 50);
++pref("browser.sessionhistory.max_entries", 25);
+ 
+ // Built-in default permissions.
+ pref("permissions.manager.defaultsUrl", "resource://app/defaults/permissions");
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 25cdd45..1be47f3 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -3781,7 +3781,7 @@
+   # Bug 1999950: Prelaunch 1 process on Android due to a performance regression.
+   value: 1
+ #else
+-  value: 3
++  value: 1
+ #endif
+   mirror: always
+ 
+diff --git a/modules/libpref/init/all.js b/modules/libpref/init/all.js
+index 553f959..525ed50 100644
+--- a/modules/libpref/init/all.js
++++ b/modules/libpref/init/all.js
+@@ -171,7 +171,7 @@ pref("editor.htmleditor.inputevent.hack.no_dispatch_after_compositionend.addl",
+ 
+ // Fastback caching - if this pref is negative, then we calculate the number
+ // of content viewers to cache based on the amount of available memory.
+-pref("browser.sessionhistory.max_total_viewers", -1);
++pref("browser.sessionhistory.max_total_viewers", 2);
+ 
+ // See http://whatwg.org/specs/web-apps/current-work/#ping
+ pref("browser.send_pings", false);
+@@ -1846,7 +1846,7 @@ pref("dom.global_stop_script", true);
+ 
+ // Enable multi by default.
+ #if !defined(MOZ_ASAN) && !defined(MOZ_TSAN)
+-  pref("dom.ipc.processCount", 8);
++  pref("dom.ipc.processCount", 2);
+ #elif defined(FUZZING_SNAPSHOT)
+   pref("dom.ipc.processCount", 1);
+ #else
+@@ -1870,7 +1870,7 @@ pref("dom.ipc.processCount.privilegedmozilla", 1);
+ #ifdef ANDROID
+ pref("dom.ipc.processCount.webIsolated", 1);
+ #else
+-pref("dom.ipc.processCount.webIsolated", 4);
++pref("dom.ipc.processCount.webIsolated", 2);
+ #endif
+ 
+ // For now we allow a single inference process

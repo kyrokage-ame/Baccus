@@ -1,0 +1,13 @@
+diff --git a/storage/mozStorageConnection.cpp b/storage/mozStorageConnection.cpp
+index f86822f..9c15d81 100644
+--- a/storage/mozStorageConnection.cpp
++++ b/storage/mozStorageConnection.cpp
+@@ -60,7 +60,7 @@
+ #define MIN_AVAILABLE_BYTES_PER_CHUNKED_GROWTH 524288000  // 500 MiB
+ 
+ // Maximum size of the pages cache per connection.
+-#define MAX_CACHE_SIZE_KIBIBYTES 2048  // 2 MiB
++#define MAX_CACHE_SIZE_KIBIBYTES 512  // 512 KiB
+ 
+ // Default busy timeout for asynchronous connections.
+ #define DEFAULT_ASYNC_BUSY_TIMEOUT_MS 100

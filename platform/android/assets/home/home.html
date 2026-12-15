@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Page</title>
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f5f5f7;--surface:#fff;--text:#111;--muted:#888;--line:#e5e5ea;--overlay:rgba(0,0,0,.4)}
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body.photo{background:transparent}
+body.photo::before{content:"";position:fixed;inset:-48px;z-index:-2;background-image:var(--photo);background-size:cover;background-position:center;filter:blur(var(--blur,6px)) brightness(var(--brightness,1))}
+body.photo::after{content:"";position:fixed;inset:0;z-index:-1;background:var(--overlay)}
+header{text-align:center;padding:44px 16px 20px}
+header img{width:min(44vw,164px);height:auto}
+#grid{max-width:860px;margin:0 auto;padding:4px 16px 40px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){#grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:120px}
+.card.wide{grid-column:1/-1}
+.card.tall{min-height:280px}
+.card h2{font-size:14px;margin:0 0 10px;font-weight:600}
+.card iframe{width:100%;height:220px;border:0;border-radius:10px;background:#fafafa}
+.card.tall iframe{height:340px}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.card li:first-child{border-top:0}
+.card a{color:var(--text);text-decoration:none}
+.card .muted{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt=""></header>
+<main id="grid"></main>
+<script src="widgets.js"></script>
+<script src="theme.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

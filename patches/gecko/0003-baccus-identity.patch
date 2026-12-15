@@ -1,0 +1,16 @@
+diff --git a/toolkit/components/baccus/baccus.json b/toolkit/components/baccus/baccus.json
+new file mode 100644
+index 0000000..be7b101
+--- /dev/null
++++ b/toolkit/components/baccus/baccus.json
+@@ -0,0 +1,10 @@
++{
++  "name": "Baccus",
++  "version": "1.0",
++  "bundleId": "app.kyrokage-ame.baccus",
++  "github": "https://github.com/kyrokage-ame/Baccus",
++  "features": 1000,
++  "core": "core",
++  "ui": "ui",
++  "engine": "gecko-162.0"
++}

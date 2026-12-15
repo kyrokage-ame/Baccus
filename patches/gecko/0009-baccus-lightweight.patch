@@ -1,0 +1,38 @@
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 1be47f3..bf3b1ec 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -1151,13 +1151,13 @@
+ # browser.cache.disk.smart_size.enabled == false
+ - name: browser.cache.disk.capacity
+   type: RelaxedAtomicUint32
+-  value: 256000
++  value: 131072
+   mirror: always
+ 
+ # -1 = determine dynamically, 0 = none, n = memory capacity in kilobytes.
+ - name: browser.cache.memory.capacity
+   type: RelaxedAtomicInt32
+-  value: -1
++  value: 32768
+   mirror: always
+ 
+ # When smartsizing is disabled we could potentially fill all disk space by
+@@ -12602,7 +12602,7 @@
+ # File-backed MediaCache size.
+ - name: media.cache_size
+   type: RelaxedAtomicUint32
+-  value: 512000   # Measured in KiB
++  value: 65536   # Measured in KiB
+   mirror: always
+ 
+ # Size of file backed MediaCache while on a connection which is cellular (3G,
+@@ -12674,7 +12674,7 @@
+ # above this absolute size limit.
+ - name: media.memory_caches_combined_limit_kb
+   type: uint32_t
+-  value: 524288
++  value: 131072
+   mirror: always
+ 
+ # Don't create more memory-backed MediaCaches if their combined size would go

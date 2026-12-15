@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-30",
+ "name": "入力・キーボード",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-30.json",
+ "count": 17
+}

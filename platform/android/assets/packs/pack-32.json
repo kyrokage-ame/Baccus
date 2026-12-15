@@ -1,0 +1,199 @@
+[
+ {
+  "id": 350,
+  "key": "pageInfo",
+  "title": "ページ情報・接続状態",
+  "origin": "Firefox",
+  "category": "開発者",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 351,
+  "key": "viewSource",
+  "title": "ページソース表示",
+  "origin": "デスクトップFirefox",
+  "category": "開発者",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 352,
+  "key": "consoleLog",
+  "title": "コンソールログ",
+  "origin": "Firefox 開発者ツール",
+  "category": "開発者",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 353,
+  "key": "userscripts",
+  "title": "ユーザースクリプト管理",
+  "origin": "Greasemonkey",
+  "category": "開発者",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 354,
+  "key": "dev01",
+  "title": "要素の可視化",
+  "origin": "Chrome DevTools",
+  "category": "開発者",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "要素の枠線",
+   "要素サイズ",
+   "画像Alt",
+   "リンク先URL常時表示",
+   "すべて"
+  ]
+ },
+ {
+  "id": 355,
+  "key": "dev04",
+  "title": "ネットワークログ",
+  "origin": "Firefox DevTools",
+  "category": "開発者",
+  "type": "b",
+  "effect": "dev",
+  "param": "netLog",
+  "default": false
+ },
+ {
+  "id": 356,
+  "key": "dev05",
+  "title": "検査（DOM・CSS変数・ストレージ・Cookie）",
+  "origin": "Firefox DevTools",
+  "category": "開発者",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 357,
+  "key": "dev09",
+  "title": "計測表示",
+  "origin": "Chrome DevTools",
+  "category": "開発者",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "パフォーマンス",
+   "FPS",
+   "メモリ",
+   "ページ重量",
+   "読み込み時間",
+   "スクリプト実行時間",
+   "すべて"
+  ]
+ },
+ {
+  "id": 358,
+  "key": "dev12",
+  "title": "JavaScript無効",
+  "origin": "Firefox",
+  "category": "開発者",
+  "type": "b",
+  "effect": "dev",
+  "param": "jsOff",
+  "default": false
+ },
+ {
+  "id": 359,
+  "key": "dev13",
+  "title": "CSS無効",
+  "origin": "Firefox",
+  "category": "開発者",
+  "type": "b",
+  "effect": "css",
+  "param": "style,link[rel=stylesheet]{display:none}",
+  "default": false
+ },
+ {
+  "id": 360,
+  "key": "dev16",
+  "title": "レスポンシブ表示",
+  "origin": "Firefox DevTools",
+  "category": "開発者",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "端末幅",
+  "options": [
+   "端末幅",
+   "360px",
+   "768px",
+   "1024px"
+  ]
+ },
+ {
+  "id": 361,
+  "key": "devx09",
+  "title": "アクセシビリティ検査",
+  "origin": "Brave",
+  "category": "開発者",
+  "type": "b",
+  "effect": "media",
+  "param": "devx09",
+  "default": false
+ },
+ {
+  "id": 362,
+  "key": "devx11",
+  "title": "エミュレーション",
+  "origin": "Windows Phone",
+  "category": "開発者",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "デバイス",
+   "センサー",
+   "位置"
+  ]
+ },
+ {
+  "id": 363,
+  "key": "devx14",
+  "title": "ネットワーク制限",
+  "origin": "macOS",
+  "category": "開発者",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 364,
+  "key": "devx17",
+  "title": "ページ編集・実行",
+  "origin": "Chrome",
+  "category": "開発者",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "CSS編集",
+   "DOM編集",
+   "スクリプト実行"
+  ]
+ }
+]

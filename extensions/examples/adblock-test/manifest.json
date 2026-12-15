@@ -1,0 +1,29 @@
+{
+ "manifest_version": 2,
+ "name": "Adblock Test",
+ "version": "1.0",
+ "permissions": [
+  "webRequest",
+  "webRequestBlocking",
+  "<all_urls>",
+  "storage"
+ ],
+ "background": {
+  "scripts": [
+   "background.js"
+  ]
+ },
+ "content_scripts": [
+  {
+   "matches": [
+    "<all_urls>"
+   ],
+   "js": [
+    "content.js"
+   ]
+  }
+ ],
+ "browser_action": {
+  "default_title": "Adblock Test"
+ }
+}

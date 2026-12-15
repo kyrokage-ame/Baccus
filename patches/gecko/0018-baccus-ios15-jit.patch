@@ -1,0 +1,156 @@
+diff --git a/js/moz.configure b/js/moz.configure
+index 75a72ab..600a7ae 100644
+--- a/js/moz.configure
++++ b/js/moz.configure
+@@ -627,8 +627,8 @@ def has_apple_fast_wx(target):
+ 
+ 
+ # On Apple Silicon macOS we use MAP_JIT with pthread_jit_write_protect_np to
+-# implement JIT code write protection, while on iOS we use MAP_JIT with
+-# be_memory_inline_jit_restrict_*.
++# implement JIT code write protection. On iOS the pages stay RWX under
++# dynamic-codesigning plus a ptrace attach from the parent process.
+ set_define("JS_USE_APPLE_FAST_WX", True, when=has_apple_fast_wx)
+ 
+ 
+diff --git a/js/src/build/moz.build b/js/src/build/moz.build
+index 0cb0a2a..5e7cd05 100644
+--- a/js/src/build/moz.build
++++ b/js/src/build/moz.build
+@@ -90,9 +90,6 @@ if CONFIG["OS_ARCH"] == "WINNT":
+ 
+ OS_LIBS += CONFIG["LIBATOMIC_LIBS"]
+ 
+-if CONFIG["TARGET_OS"] == "iOS":
+-    OS_LIBS += ["-framework BrowserEngineCore"]
+-
+ OS_LIBS += CONFIG["REALTIME_LIBS"]
+ 
+ NO_EXPAND_LIBS = True
+diff --git a/js/src/jit/JitContext.cpp b/js/src/jit/JitContext.cpp
+index e1dd713..c2edd3e 100644
+--- a/js/src/jit/JitContext.cpp
++++ b/js/src/jit/JitContext.cpp
+@@ -149,7 +149,11 @@ bool jit::InitializeJit() {
+ 
+   if (HasJitBackend()) {
+     if (!InitProcessExecutableMemory()) {
++#ifdef XP_IOS
++      JitOptions.disableJitBackend = true;
++#else
+       return false;
++#endif
+     }
+   }
+ 
+diff --git a/js/src/jit/ProcessExecutableMemory.cpp b/js/src/jit/ProcessExecutableMemory.cpp
+index cea7d76..e9c1491 100644
+--- a/js/src/jit/ProcessExecutableMemory.cpp
++++ b/js/src/jit/ProcessExecutableMemory.cpp
+@@ -462,6 +462,10 @@ static void* ComputeRandomAllocationAddress() {
+ 
+ static void DecommitPages(void* addr, size_t bytes);
+ 
++#  if defined(XP_IOS)
++static bool gExecMemoryNeedsMprotect = false;
++#  endif
++
+ static void* ReserveProcessExecutableMemory(size_t bytes) {
+   // On most Unix platforms our strategy is as follows:
+   //
+@@ -515,6 +519,22 @@ static void* ReserveProcessExecutableMemory(size_t bytes) {
+ #  endif
+   void* p = MozTaggedAnonymousMmap(randomAddr, bytes, protection, flags, -1, 0,
+                                    "js-executable-memory");
++#  if defined(XP_IOS)
++  if (p == MAP_FAILED) {
++    p = MozTaggedAnonymousMmap(randomAddr, bytes,
++                               PROT_READ | PROT_WRITE | PROT_EXEC,
++                               MAP_NORESERVE | MAP_PRIVATE | MAP_ANON, -1, 0,
++                               "js-executable-memory");
++  }
++  if (p == MAP_FAILED) {
++    p = MozTaggedAnonymousMmap(randomAddr, bytes, PROT_NONE,
++                               MAP_NORESERVE | MAP_PRIVATE | MAP_ANON, -1, 0,
++                               "js-executable-memory");
++    if (p != MAP_FAILED) {
++      gExecMemoryNeedsMprotect = true;
++    }
++  }
++#  endif
+   if (p == MAP_FAILED) {
+     return nullptr;
+   }
+@@ -575,6 +595,11 @@ static unsigned ProtectionSettingToFlags(ProtectionSetting protection) {
+   if (mprotect(addr, bytes, flags)) {
+     return false;
+   }
++#    elif defined(XP_IOS)
++  if (gExecMemoryNeedsMprotect &&
++      mprotect(addr, bytes, PROT_READ | PROT_WRITE | PROT_EXEC)) {
++    return false;
++  }
+ #    endif
+   return true;
+ #  else
+@@ -597,6 +622,11 @@ static void DecommitPages(void* addr, size_t bytes) {
+ #    if !defined(JS_USE_APPLE_FAST_WX)
+   ret = mprotect(addr, bytes, PROT_NONE);
+   MOZ_RELEASE_ASSERT(ret == 0);
++#    elif defined(XP_IOS)
++  if (gExecMemoryNeedsMprotect) {
++    ret = mprotect(addr, bytes, PROT_NONE);
++    MOZ_RELEASE_ASSERT(ret == 0);
++  }
+ #    endif
+   do {
+     ret = madvise(addr, bytes, MADV_FREE_REUSABLE);
+diff --git a/js/src/jit/ProcessExecutableMemory.h b/js/src/jit/ProcessExecutableMemory.h
+index 4a08d4a..2969c00 100644
+--- a/js/src/jit/ProcessExecutableMemory.h
++++ b/js/src/jit/ProcessExecutableMemory.h
+@@ -7,10 +7,6 @@
+ 
+ #include "util/Poison.h"
+ 
+-#ifdef XP_IOS
+-#  include <BrowserEngineCore/BEMemory.h>
+-#endif
+-
+ namespace js {
+ namespace jit {
+ 
+@@ -18,6 +14,8 @@ namespace jit {
+ // attacks.
+ #if JS_BITS_PER_WORD == 32
+ static const size_t MaxCodeBytesPerProcess = 140 * 1024 * 1024;
++#elif defined(XP_IOS)
++static const size_t MaxCodeBytesPerProcess = 256 * 1024 * 1024;
+ #else
+ // This is the largest number which satisfies various alignment static
+ // asserts that is <= INT32_MAX. If we ever want to increase this, we need to
+@@ -123,22 +121,14 @@ class MOZ_RAII AutoMarkJitCodeWritableForThread {
+ 
+  public:
+   MOZ_ALWAYS_INLINE_EVEN_DEBUG AutoMarkJitCodeWritableForThread() {
+-#if defined(JS_USE_APPLE_FAST_WX)
+-#  if defined(XP_IOS)
+-    be_memory_inline_jit_restrict_rwx_to_rw_with_witness();
+-#  else
++#if defined(JS_USE_APPLE_FAST_WX) && !defined(XP_IOS)
+     markExecutable(false);
+-#  endif
+ #endif
+     checkConstructor();
+   }
+   MOZ_ALWAYS_INLINE_EVEN_DEBUG ~AutoMarkJitCodeWritableForThread() {
+-#if defined(JS_USE_APPLE_FAST_WX)
+-#  if defined(XP_IOS)
+-    be_memory_inline_jit_restrict_rwx_to_rx_with_witness();
+-#  else
++#if defined(JS_USE_APPLE_FAST_WX) && !defined(XP_IOS)
+     markExecutable(true);
+-#  endif
+ #endif
+     checkDestructor();
+   }

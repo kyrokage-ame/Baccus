@@ -1,0 +1,51 @@
+diff --git a/mozglue/misc/PerfStats.h b/mozglue/misc/PerfStats.h
+--- a/mozglue/misc/PerfStats.h
++++ b/mozglue/misc/PerfStats.h
+@@ -210,6 +210,13 @@
+     return detail::sPerfStatsSingleton;
+   }
+ 
++  static void FetchAddDouble(std::atomic<double>& aTarget, double aValue) {
++    double current = aTarget.load(std::memory_order_relaxed);
++    while (!aTarget.compare_exchange_weak(current, current + aValue,
++                                          std::memory_order_relaxed)) {
++    }
++  }
++
+   static void RecordMeasurementStartInternal(Metric aMetric) {
+     GetSingleton()->mRecordedStarts[static_cast<size_t>(aMetric)] =
+         TimeStamp::Now();
+@@ -218,9 +225,9 @@
+   static void RecordMeasurementEndInternal(Metric aMetric) {
+     PerfStats* singleton = GetSingleton();
+     auto idx = static_cast<MetricMask>(aMetric);
+-    singleton->mRecordedTimes[idx].fetch_add(
+-        (TimeStamp::Now() - singleton->mRecordedStarts[idx]).ToMilliseconds(),
+-        std::memory_order_relaxed);
++    FetchAddDouble(singleton->mRecordedTimes[idx],
++                   (TimeStamp::Now() - singleton->mRecordedStarts[idx])
++                       .ToMilliseconds());
+     ++singleton->mRecordedCounts[idx];
+   }
+ 
+@@ -228,8 +235,8 @@
+                                         TimeDuration aDuration) {
+     PerfStats* singleton = GetSingleton();
+     auto idx = static_cast<MetricMask>(aMetric);
+-    singleton->mRecordedTimes[idx].fetch_add(aDuration.ToMilliseconds(),
+-                                             std::memory_order_relaxed);
++    FetchAddDouble(singleton->mRecordedTimes[idx],
++                   aDuration.ToMilliseconds());
+     ++singleton->mRecordedCounts[idx];
+   }
+ 
+@@ -237,8 +244,7 @@
+                                                MetricCounter aIncrementAmount) {
+     PerfStats* singleton = GetSingleton();
+     auto idx = static_cast<MetricMask>(aMetric);
+-    singleton->mRecordedTimes[idx].fetch_add(double(aIncrementAmount),
+-                                             std::memory_order_relaxed);
++    FetchAddDouble(singleton->mRecordedTimes[idx], double(aIncrementAmount));
+     ++singleton->mRecordedCounts[idx];
+   }
+ 

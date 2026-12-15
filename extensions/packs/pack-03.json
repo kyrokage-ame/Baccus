@@ -1,0 +1,94 @@
+[
+ {
+  "id": 13,
+  "key": "swipeCloseTab",
+  "title": "スワイプでタブを閉じる",
+  "origin": "Safari",
+  "category": "タブ動作",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 14,
+  "key": "undoCloseTab",
+  "title": "閉じたタブを戻す",
+  "origin": "Firefox",
+  "category": "タブ動作",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 15,
+  "key": "duplicateTab",
+  "title": "タブ複製",
+  "origin": "Chrome",
+  "category": "タブ動作",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 16,
+  "key": "tabFreezeMinutes",
+  "title": "裏タブ凍結（分）",
+  "origin": "Edge スリーピングタブ",
+  "category": "タブ動作",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 5.0,
+  "min": 0.0,
+  "max": 30.0
+ },
+ {
+  "id": 17,
+  "key": "tabLimit",
+  "title": "タブ上限警告",
+  "origin": "Firefox",
+  "category": "タブ動作",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 20.0,
+  "min": 5.0,
+  "max": 50.0
+ },
+ {
+  "id": 18,
+  "key": "privateTabColor",
+  "title": "プライベートタブ色分け",
+  "origin": "Firefox",
+  "category": "タブ動作",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 19,
+  "key": "containerTabs",
+  "title": "コンテナタブ",
+  "origin": "Firefox Multi-Account Containers",
+  "category": "タブ動作",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 20,
+  "key": "tabCountBadge",
+  "title": "タブ数バッジ",
+  "origin": "Safari / Chrome",
+  "category": "タブ動作",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ }
+]

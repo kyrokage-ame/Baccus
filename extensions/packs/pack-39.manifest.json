@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-39",
+ "name": "ゲーム",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-39.json",
+ "count": 5
+}

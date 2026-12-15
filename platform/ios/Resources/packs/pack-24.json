@@ -1,0 +1,143 @@
+[
+ {
+  "id": 259,
+  "key": "downloadsList",
+  "title": "ダウンロード管理",
+  "origin": "Chrome",
+  "category": "ファイル管理",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 260,
+  "key": "downloadResume",
+  "title": "ダウンロード再開",
+  "origin": "Chrome",
+  "category": "ファイル管理",
+  "type": "a",
+  "effect": "legacy",
+  "param": ""
+ },
+ {
+  "id": 261,
+  "key": "file02",
+  "title": "ファイル検索",
+  "origin": "Android",
+  "category": "ファイル管理",
+  "type": "b",
+  "effect": "data",
+  "param": "file02",
+  "default": false
+ },
+ {
+  "id": 262,
+  "key": "file03",
+  "title": "ファイル並び替え",
+  "origin": "iOS",
+  "category": "ファイル管理",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "名前",
+  "options": [
+   "名前",
+   "日付",
+   "サイズ"
+  ]
+ },
+ {
+  "id": 263,
+  "key": "file04",
+  "title": "ファイル操作（削除・名前変更・移動・複製・共有）",
+  "origin": "macOS",
+  "category": "ファイル管理",
+  "type": "a",
+  "effect": "action",
+  "param": "fileDelete"
+ },
+ {
+  "id": 264,
+  "key": "file09",
+  "title": "ファイル圧縮・展開",
+  "origin": "Opera",
+  "category": "ファイル管理",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "両方",
+  "options": [
+   "圧縮",
+   "展開",
+   "両方"
+  ]
+ },
+ {
+  "id": 265,
+  "key": "file11",
+  "title": "ファイルプレビュー",
+  "origin": "Edge",
+  "category": "ファイル管理",
+  "type": "b",
+  "effect": "ui",
+  "param": "file11",
+  "default": false
+ },
+ {
+  "id": 266,
+  "key": "file13",
+  "title": "ファイル整理",
+  "origin": "Samsung Internet",
+  "category": "ファイル管理",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "フォルダ作成",
+   "フォルダ色分け",
+   "お気に入り",
+   "すべて"
+  ]
+ },
+ {
+  "id": 267,
+  "key": "file15",
+  "title": "最近のファイル",
+  "origin": "webOS",
+  "category": "ファイル管理",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 268,
+  "key": "file17",
+  "title": "ファイル履歴",
+  "origin": "Android",
+  "category": "ファイル管理",
+  "type": "b",
+  "effect": "data",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 269,
+  "key": "file18",
+  "title": "ファイル同期・バックアップ",
+  "origin": "iOS",
+  "category": "ファイル管理",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "同期",
+   "バックアップ",
+   "両方"
+  ]
+ }
+]

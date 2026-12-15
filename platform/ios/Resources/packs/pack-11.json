@@ -1,0 +1,166 @@
+[
+ {
+  "id": 90,
+  "key": "searchEngine",
+  "title": "検索エンジン",
+  "origin": "Firefox",
+  "category": "検索",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "DuckDuckGo",
+  "options": [
+   "DuckDuckGo",
+   "Google",
+   "Bing",
+   "Yahoo! JAPAN",
+   "Brave",
+   "Startpage",
+   "Ecosia",
+   "Mojeek",
+   "Yandex",
+   "Baidu",
+   "Naver",
+   "Qwant",
+   "Swisscows",
+   "MetaGer",
+   "SearXNG",
+   "Wikipedia",
+   "YouTube",
+   "GitHub",
+   "カスタム"
+  ]
+ },
+ {
+  "id": 91,
+  "key": "pasteAndGo",
+  "title": "貼り付けて移動",
+  "origin": "Opera",
+  "category": "検索",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 92,
+  "key": "voiceSearch",
+  "title": "音声検索",
+  "origin": "Chrome",
+  "category": "検索",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 93,
+  "key": "domainHighlight",
+  "title": "ドメイン強調表示",
+  "origin": "Firefox",
+  "category": "検索",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 94,
+  "key": "findInPage",
+  "title": "ページ内検索",
+  "origin": "Safari / Firefox",
+  "category": "検索",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 95,
+  "key": "sea01",
+  "title": "アドレスバー検索候補",
+  "origin": "Firefox",
+  "category": "検索",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "なし",
+  "options": [
+   "なし",
+   "検索履歴",
+   "ブックマーク",
+   "開いているタブ",
+   "すべて"
+  ]
+ },
+ {
+  "id": 96,
+  "key": "sea06",
+  "title": "選択テキストで検索",
+  "origin": "Safari",
+  "category": "検索",
+  "type": "b",
+  "effect": "input",
+  "param": "selSearch",
+  "default": false
+ },
+ {
+  "id": 97,
+  "key": "sea07",
+  "title": "画像で検索",
+  "origin": "Chrome Lens",
+  "category": "検索",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 98,
+  "key": "sea08",
+  "title": "サイト内検索ショートカット",
+  "origin": "Firefox",
+  "category": "検索",
+  "type": "b",
+  "effect": "data",
+  "param": "siteSearch",
+  "default": false
+ },
+ {
+  "id": 99,
+  "key": "sea09",
+  "title": "検索結果の新しいタブ表示",
+  "origin": "Chrome",
+  "category": "検索",
+  "type": "b",
+  "effect": "nav",
+  "param": "searchNewTab",
+  "default": false
+ },
+ {
+  "id": 100,
+  "key": "sea11",
+  "title": "ページ内検索オプション",
+  "origin": "Firefox",
+  "category": "検索",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "検索語ハイライト",
+   "件数表示",
+   "大文字小文字区別",
+   "単語単位",
+   "すべて"
+  ]
+ },
+ {
+  "id": 101,
+  "key": "sea19",
+  "title": "ショートカット一覧",
+  "origin": "Firefox",
+  "category": "検索",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ }
+]

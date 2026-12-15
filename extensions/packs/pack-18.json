@@ -1,0 +1,167 @@
+[
+ {
+  "id": 181,
+  "key": "pictureInPicture",
+  "title": "ピクチャインピクチャ",
+  "origin": "Safari",
+  "category": "ウィンドウ・分割",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 182,
+  "key": "win01",
+  "title": "分割レイアウト",
+  "origin": "iPad Safari",
+  "category": "ウィンドウ・分割",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "左右分割",
+   "上下分割",
+   "四分割"
+  ]
+ },
+ {
+  "id": 183,
+  "key": "win02",
+  "title": "分割比率",
+  "origin": "iPad",
+  "category": "ウィンドウ・分割",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 50.0,
+  "min": 20.0,
+  "max": 80.0
+ },
+ {
+  "id": 184,
+  "key": "win04",
+  "title": "フローティングウィンドウ",
+  "origin": "Android",
+  "category": "ウィンドウ・分割",
+  "type": "b",
+  "effect": "ui",
+  "param": "floatingWin",
+  "default": false
+ },
+ {
+  "id": 185,
+  "key": "win06",
+  "title": "タブを別ウィンドウ化",
+  "origin": "Chrome",
+  "category": "ウィンドウ・分割",
+  "type": "a",
+  "effect": "action",
+  "param": "tabToWindow"
+ },
+ {
+  "id": 186,
+  "key": "win07",
+  "title": "ウィンドウ一覧表示",
+  "origin": "Chrome",
+  "category": "ウィンドウ・分割",
+  "type": "a",
+  "effect": "action",
+  "param": "windowList"
+ },
+ {
+  "id": 187,
+  "key": "win11",
+  "title": "回転ロック",
+  "origin": "iOS",
+  "category": "ウィンドウ・分割",
+  "type": "b",
+  "effect": "ui",
+  "param": "rotationLock",
+  "default": false
+ },
+ {
+  "id": 188,
+  "key": "win12",
+  "title": "横画面レイアウト",
+  "origin": "iPad Safari",
+  "category": "ウィンドウ・分割",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "タブバー表示",
+   "アドレスバー縮小",
+   "両方"
+  ]
+ },
+ {
+  "id": 189,
+  "key": "win15",
+  "title": "ポップアップ・新規ウィンドウをタブ化",
+  "origin": "Firefox",
+  "category": "ウィンドウ・分割",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ポップアップをタブ化",
+   "新規ウィンドウをタブ化",
+   "両方"
+  ]
+ },
+ {
+  "id": 190,
+  "key": "win17",
+  "title": "分割側との連携",
+  "origin": "Edge",
+  "category": "ウィンドウ・分割",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "リンクを分割側で開く",
+   "同期スクロール",
+   "両方"
+  ]
+ },
+ {
+  "id": 191,
+  "key": "win19",
+  "title": "画面分割ショートカット",
+  "origin": "iPad",
+  "category": "ウィンドウ・分割",
+  "type": "b",
+  "effect": "input",
+  "param": "splitShortcut",
+  "default": false
+ },
+ {
+  "id": 192,
+  "key": "win20",
+  "title": "ウィンドウサイズ記憶",
+  "origin": "デスクトップFirefox",
+  "category": "ウィンドウ・分割",
+  "type": "b",
+  "effect": "data",
+  "param": "winSizeMemory",
+  "default": false
+ },
+ {
+  "id": 193,
+  "key": "split05",
+  "title": "分割操作（入替・移動・全画面・解除）",
+  "origin": "Vivaldi",
+  "category": "ウィンドウ・分割",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ }
+]

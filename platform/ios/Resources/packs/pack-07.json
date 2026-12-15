@@ -1,0 +1,112 @@
+[
+ {
+  "id": 53,
+  "key": "sec01",
+  "title": "接続の安全性",
+  "origin": "Firefox HTTPS-Only",
+  "category": "セキュリティ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "HTTPSのみ",
+   "混在コンテンツブロック",
+   "証明書エラーで停止",
+   "すべて"
+  ]
+ },
+ {
+  "id": 54,
+  "key": "sec05",
+  "title": "ダウンロード前スキャン表示",
+  "origin": "Edge SmartScreen",
+  "category": "セキュリティ",
+  "type": "b",
+  "effect": "data",
+  "param": "dlScan",
+  "default": false
+ },
+ {
+  "id": 55,
+  "key": "sec06",
+  "title": "安全警告",
+  "origin": "Chrome Safe Browsing",
+  "category": "セキュリティ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "フィッシング",
+   "安全でないフォーム",
+   "リダイレクト",
+   "すべて"
+  ]
+ },
+ {
+  "id": 56,
+  "key": "sec10",
+  "title": "サイト権限の確認",
+  "origin": "Safari",
+  "category": "セキュリティ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "位置情報の都度確認",
+   "カメラ・マイクの都度確認",
+   "通知の自動拒否",
+   "クリップボード読み取り拒否",
+   "すべて都度確認"
+  ]
+ },
+ {
+  "id": 57,
+  "key": "sec13",
+  "title": "ポップアップブロック",
+  "origin": "Firefox",
+  "category": "セキュリティ",
+  "type": "b",
+  "effect": "js",
+  "param": "window.open=()=>null",
+  "default": false
+ },
+ {
+  "id": 58,
+  "key": "sec15",
+  "title": "外部プロトコル・ディープリンク確認",
+  "origin": "Safari",
+  "category": "セキュリティ",
+  "type": "b",
+  "effect": "net",
+  "param": "extProto",
+  "default": false
+ },
+ {
+  "id": 59,
+  "key": "sec16",
+  "title": "セキュアDNS使用",
+  "origin": "Firefox DoH",
+  "category": "セキュリティ",
+  "type": "b",
+  "effect": "net",
+  "param": "doh",
+  "default": false
+ },
+ {
+  "id": 60,
+  "key": "sec17",
+  "title": "DNSプリフェッチ無効",
+  "origin": "Firefox",
+  "category": "セキュリティ",
+  "type": "b",
+  "effect": "css",
+  "param": "meta[http-equiv=x-dns-prefetch-control]{display:none}",
+  "default": false
+ }
+]

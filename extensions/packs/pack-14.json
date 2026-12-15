@@ -1,0 +1,122 @@
+[
+ {
+  "id": 134,
+  "key": "blurTheme",
+  "title": "テーマスタイル",
+  "origin": "iOS 12",
+  "category": "カスタマイズ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "ブラー＋ネオン",
+  "options": [
+   "標準",
+   "ブラー",
+   "ネオン",
+   "ブラー＋ネオン"
+  ]
+ },
+ {
+  "id": 135,
+  "key": "accentColor",
+  "title": "アクセントカラー選択",
+  "origin": "Vivaldi",
+  "category": "カスタマイズ",
+  "type": "c",
+  "effect": "legacy",
+  "param": "",
+  "default": "オレンジ",
+  "options": [
+   "オレンジ",
+   "ブルー",
+   "パープル",
+   "グリーン",
+   "ピンク"
+  ]
+ },
+ {
+  "id": 136,
+  "key": "cornerRadius",
+  "title": "角丸半径調整",
+  "origin": "iOS",
+  "category": "カスタマイズ",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 16.0,
+  "min": 0.0,
+  "max": 28.0
+ },
+ {
+  "id": 137,
+  "key": "borderWidth",
+  "title": "境界線の太さ調整",
+  "origin": "BlackBerry OS",
+  "category": "カスタマイズ",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 2.0,
+  "min": 0.0,
+  "max": 4.0
+ },
+ {
+  "id": 138,
+  "key": "shadowStrength",
+  "title": "影・発光の強さ調整",
+  "origin": "macOS Aqua",
+  "category": "カスタマイズ",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 5.0,
+  "min": 0.0,
+  "max": 10.0
+ },
+ {
+  "id": 139,
+  "key": "iconStyle",
+  "title": "アイコンスタイル切り替え",
+  "origin": "Symbian",
+  "category": "カスタマイズ",
+  "type": "c",
+  "effect": "legacy",
+  "param": "",
+  "default": "記号",
+  "options": [
+   "記号",
+   "文字",
+   "両方"
+  ]
+ },
+ {
+  "id": 140,
+  "key": "uiFontSize",
+  "title": "UIフォントサイズ調整",
+  "origin": "iOS Dynamic Type",
+  "category": "カスタマイズ",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 17.0,
+  "min": 13.0,
+  "max": 22.0
+ },
+ {
+  "id": 141,
+  "key": "haptics",
+  "title": "触覚フィードバック強さ",
+  "origin": "iPhone 7",
+  "category": "カスタマイズ",
+  "type": "c",
+  "effect": "legacy",
+  "param": "",
+  "default": "中",
+  "options": [
+   "オフ",
+   "弱",
+   "中",
+   "強"
+  ]
+ }
+]

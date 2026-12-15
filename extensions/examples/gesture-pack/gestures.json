@@ -1,0 +1,8 @@
+{
+ "circle": "reload",
+ "left": "back",
+ "right": "forward",
+ "down": "newTab",
+ "up": "tabs",
+ "l": "menu"
+}

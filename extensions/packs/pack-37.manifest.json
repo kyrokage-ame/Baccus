@@ -1,0 +1,10 @@
+{
+ "id": "pack.pack-37",
+ "name": "表示",
+ "version": "1.0",
+ "kind": "feature-pack",
+ "manifest_version": 2,
+ "permissions": [],
+ "entry": "pack-37.json",
+ "count": 7
+}

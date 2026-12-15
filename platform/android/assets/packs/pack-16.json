@@ -1,0 +1,104 @@
+[
+ {
+  "id": 150,
+  "key": "exp01",
+  "title": "ページ全体の色相回転",
+  "origin": "CSS filter",
+  "category": "実験機能",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "deg",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 360.0
+ },
+ {
+  "id": 151,
+  "key": "exp02",
+  "title": "ページ彩度調整",
+  "origin": "CSS filter",
+  "category": "実験機能",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "%",
+  "default": 100.0,
+  "min": 0.0,
+  "max": 200.0
+ },
+ {
+  "id": 152,
+  "key": "exp03",
+  "title": "ページ明度調整",
+  "origin": "CSS filter",
+  "category": "実験機能",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "%",
+  "default": 100.0,
+  "min": 50.0,
+  "max": 150.0
+ },
+ {
+  "id": 153,
+  "key": "exp04",
+  "title": "ページコントラスト調整",
+  "origin": "CSS filter",
+  "category": "実験機能",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "%",
+  "default": 100.0,
+  "min": 50.0,
+  "max": 200.0
+ },
+ {
+  "id": 154,
+  "key": "exp05",
+  "title": "ページブラー",
+  "origin": "CSS filter",
+  "category": "実験機能",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "px",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 10.0
+ },
+ {
+  "id": 155,
+  "key": "exp07",
+  "title": "ページ変形",
+  "origin": "CSS transform",
+  "category": "実験機能",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "傾斜",
+   "90度回転",
+   "180度回転",
+   "270度回転",
+   "ミラー"
+  ]
+ },
+ {
+  "id": 156,
+  "key": "exp12",
+  "title": "表示モード実験",
+  "origin": "CSS",
+  "category": "実験機能",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "ドット絵化",
+   "枠線のみ",
+   "リンク強調",
+   "見出しのみ"
+  ]
+ }
+]

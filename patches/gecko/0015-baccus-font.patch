@@ -1,0 +1,22 @@
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index b306c31..5ddbfed 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -8078,7 +8078,7 @@
+ #if defined(XP_WIN)
+   value: 60000
+ #else
+-  value: 8000
++  value: 3000
+ #endif
+   mirror: always
+ 
+@@ -8188,7 +8188,7 @@
+ # Cache shaped word results
+ - name: gfx.font_rendering.wordcache.maxentries
+   type: RelaxedAtomicUint32
+-  value: 10000
++  value: 4000
+   mirror: always
+ 
+ # The level of logging:

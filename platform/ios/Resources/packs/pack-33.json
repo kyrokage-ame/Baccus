@@ -1,0 +1,94 @@
+[
+ {
+  "id": 365,
+  "key": "aix01",
+  "title": "AI要約の対象",
+  "origin": "Edge",
+  "category": "AI連携",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "ページ",
+  "options": [
+   "ページ",
+   "選択文",
+   "音声",
+   "会議"
+  ]
+ },
+ {
+  "id": 366,
+  "key": "aix03",
+  "title": "AI質問応答",
+  "origin": "Samsung Internet",
+  "category": "AI連携",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 367,
+  "key": "aix04",
+  "title": "AI文章作成",
+  "origin": "Brave",
+  "category": "AI連携",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "文章校正",
+  "options": [
+   "文章校正",
+   "文章生成",
+   "返信文生成"
+  ]
+ },
+ {
+  "id": 368,
+  "key": "aix07",
+  "title": "AI説明の対象",
+  "origin": "Android",
+  "category": "AI連携",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "コード",
+  "options": [
+   "コード",
+   "画像",
+   "グラフ"
+  ]
+ },
+ {
+  "id": 369,
+  "key": "aix11",
+  "title": "AI整理提案",
+  "origin": "Firefox",
+  "category": "AI連携",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "タブ整理",
+  "options": [
+   "タブ整理",
+   "ブックマーク整理",
+   "検索提案"
+  ]
+ },
+ {
+  "id": 370,
+  "key": "aix17",
+  "title": "AI抽出・分析",
+  "origin": "Arc",
+  "category": "AI連携",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "要点抽出",
+  "options": [
+   "要点抽出",
+   "表抽出",
+   "キーワード抽出",
+   "感情分析"
+  ]
+ }
+]

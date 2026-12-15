@@ -1,0 +1,1 @@
+browser.webRequest.onBeforeRequest.addListener(function(details){if(details.url.indexOf('ads.example')>=0||details.url.indexOf('doubleclick.net')>=0)return {cancel:true};return {};},{urls:['<all_urls>']},['blocking']);

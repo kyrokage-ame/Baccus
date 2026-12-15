@@ -1,0 +1,31 @@
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index f5ef425..25cdd45 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -5105,7 +5105,7 @@
+ 
+ - name: dom.securecontext.allowlist_onions
+   type: bool
+-  value: false
++  value: true
+   mirror: always
+ 
+ # This pref enables Permissions-Policy header support.
+@@ -16205,7 +16205,7 @@
+ # rejected before being given to DNS. RFC 7686
+ - name: network.dns.blockDotOnion
+   type: RelaxedAtomicBool
+-  value: true
++  value: false
+   mirror: always
+ 
+ # These domains are treated as localhost equivalent
+@@ -16379,7 +16379,7 @@
+ # SOCKS4a proxy.
+ - name: network.proxy.socks_remote_dns
+   type: RelaxedAtomicBool
+-  value: false
++  value: true
+   mirror: always
+ 
+ # When receiving a network change event, the time (in ms) we wait to reload the

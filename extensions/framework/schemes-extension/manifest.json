@@ -1,0 +1,38 @@
+{
+  "manifest_version": 2,
+  "name": "Baccus Schemes",
+  "version": "1.0",
+  "description": "ftp / gopher / ipfs / ipns の受け口とDNS・PDF案内",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "baccus-schemes@kyrokage-ame",
+      "strict_min_version": "115.0"
+    }
+  },
+  "protocol_handlers": [
+    {
+      "protocol": "ftp",
+      "name": "Baccus FTP",
+      "uriTemplate": "handler.html?url=%s"
+    },
+    {
+      "protocol": "gopher",
+      "name": "Baccus Gopher",
+      "uriTemplate": "handler.html?url=%s"
+    },
+    {
+      "protocol": "ipfs",
+      "name": "Baccus IPFS",
+      "uriTemplate": "handler.html?url=%s"
+    },
+    {
+      "protocol": "ipns",
+      "name": "Baccus IPNS",
+      "uriTemplate": "handler.html?url=%s"
+    }
+  ],
+  "browser_action": {
+    "default_title": "Baccus Schemes",
+    "default_popup": "handler.html"
+  }
+}

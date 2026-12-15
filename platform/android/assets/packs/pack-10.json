@@ -1,0 +1,164 @@
+[
+ {
+  "id": 79,
+  "key": "speedDial",
+  "title": "スタートページのショートカット",
+  "origin": "Opera",
+  "category": "スタートページ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "スピードダイヤル",
+  "options": [
+   "スピードダイヤル",
+   "ショートカット",
+   "よく見るサイト",
+   "すべて",
+   "オフ"
+  ]
+ },
+ {
+  "id": 80,
+  "key": "startWallpaper",
+  "title": "スタートページ壁紙・背景色",
+  "origin": "Opera",
+  "category": "スタートページ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "グラデーション",
+  "options": [
+   "グラデーション",
+   "ダーク",
+   "ライト",
+   "ネオン",
+   "黒",
+   "白",
+   "青",
+   "赤"
+  ]
+ },
+ {
+  "id": 81,
+  "key": "start201",
+  "title": "スピードダイヤル列数",
+  "origin": "Opera",
+  "category": "スタートページ",
+  "type": "s",
+  "effect": "num",
+  "param": "col",
+  "default": 4.0,
+  "min": 2.0,
+  "max": 6.0
+ },
+ {
+  "id": 82,
+  "key": "start202",
+  "title": "スピードダイヤル大きさ",
+  "origin": "Opera",
+  "category": "スタートページ",
+  "type": "s",
+  "effect": "num",
+  "param": "px",
+  "default": 96.0,
+  "min": 64.0,
+  "max": 160.0
+ },
+ {
+  "id": 83,
+  "key": "start203",
+  "title": "よく見るサイト件数",
+  "origin": "Firefox",
+  "category": "スタートページ",
+  "type": "s",
+  "effect": "num",
+  "param": "count",
+  "default": 8.0,
+  "min": 0.0,
+  "max": 24.0
+ },
+ {
+  "id": 84,
+  "key": "start204",
+  "title": "スタートページに表示する項目",
+  "origin": "Firefox",
+  "category": "スタートページ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "最近の履歴",
+   "最近のブックマーク",
+   "おすすめ記事",
+   "天気",
+   "日付",
+   "検索欄",
+   "すべて"
+  ]
+ },
+ {
+  "id": 85,
+  "key": "start211",
+  "title": "壁紙ぼかし",
+  "origin": "Arc",
+  "category": "スタートページ",
+  "type": "s",
+  "effect": "num",
+  "param": "px",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 30.0
+ },
+ {
+  "id": 86,
+  "key": "start212",
+  "title": "壁紙暗さ調整",
+  "origin": "Arc",
+  "category": "スタートページ",
+  "type": "s",
+  "effect": "num",
+  "param": "%",
+  "default": 20.0,
+  "min": 0.0,
+  "max": 80.0
+ },
+ {
+  "id": 87,
+  "key": "start214",
+  "title": "ショートカット管理",
+  "origin": "Firefox",
+  "category": "スタートページ",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "手動編集",
+  "options": [
+   "手動編集",
+   "自動追加"
+  ]
+ },
+ {
+  "id": 88,
+  "key": "start216",
+  "title": "プライベートスタートページ",
+  "origin": "Firefox",
+  "category": "スタートページ",
+  "type": "b",
+  "effect": "ui",
+  "param": "privateStart",
+  "default": false
+ },
+ {
+  "id": 89,
+  "key": "start220",
+  "title": "スタートページのスクロール許可",
+  "origin": "Firefox",
+  "category": "スタートページ",
+  "type": "b",
+  "effect": "ui",
+  "param": "startScroll",
+  "default": false
+ }
+]

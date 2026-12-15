@@ -1,0 +1,90 @@
+[
+ {
+  "id": 1,
+  "key": "bottomTabBar",
+  "title": "下部タブバー",
+  "origin": "iOS 15 Safari",
+  "category": "レイアウト",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 2,
+  "key": "addressBarPosition",
+  "title": "アドレスバー位置",
+  "origin": "Safari / Firefox",
+  "category": "レイアウト",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "下",
+  "options": [
+   "下",
+   "上",
+   "フローティング"
+  ]
+ },
+ {
+  "id": 3,
+  "key": "toolbarHeight",
+  "title": "ツールバー高さ",
+  "origin": "Windows Phone",
+  "category": "レイアウト",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 64.0,
+  "min": 52.0,
+  "max": 88.0
+ },
+ {
+  "id": 4,
+  "key": "buttonSize",
+  "title": "ボタンサイズ",
+  "origin": "webOS",
+  "category": "レイアウト",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 56.0,
+  "min": 44.0,
+  "max": 72.0
+ },
+ {
+  "id": 5,
+  "key": "autoHideBars",
+  "title": "スクロールでバー自動非表示",
+  "origin": "Chrome for Android",
+  "category": "レイアウト",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 6,
+  "key": "fullscreen",
+  "title": "フルスクリーン",
+  "origin": "Opera",
+  "category": "レイアウト",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 7,
+  "key": "safeAreaPadding",
+  "title": "セーフエリア余白調整",
+  "origin": "iPhone X以降",
+  "category": "レイアウト",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 0.0,
+  "min": 0.0,
+  "max": 24.0
+ }
+]

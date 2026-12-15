@@ -1,0 +1,83 @@
+[
+ {
+  "id": 270,
+  "key": "clearOnExit",
+  "title": "終了時にデータを消す",
+  "origin": "Firefox",
+  "category": "データ管理",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 271,
+  "key": "clearCache",
+  "title": "キャッシュ削除",
+  "origin": "Safari",
+  "category": "データ管理",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 272,
+  "key": "data201",
+  "title": "サイトデータ一覧",
+  "origin": "Firefox",
+  "category": "データ管理",
+  "type": "a",
+  "effect": "action",
+  "param": "siteDataList"
+ },
+ {
+  "id": 273,
+  "key": "data202",
+  "title": "データ削除",
+  "origin": "Firefox",
+  "category": "データ管理",
+  "type": "a",
+  "effect": "action",
+  "param": "dataDelete"
+ },
+ {
+  "id": 274,
+  "key": "data208",
+  "title": "容量表示",
+  "origin": "Android",
+  "category": "データ管理",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "キャッシュ",
+   "履歴",
+   "ブックマーク",
+   "ダウンロード",
+   "ストレージ全体",
+   "すべて"
+  ]
+ },
+ {
+  "id": 275,
+  "key": "data210",
+  "title": "他ブラウザ・他端末から読み込み",
+  "origin": "Firefox",
+  "category": "データ管理",
+  "type": "a",
+  "effect": "action",
+  "param": ""
+ },
+ {
+  "id": 276,
+  "key": "data218",
+  "title": "リセット・初期化",
+  "origin": "Firefox",
+  "category": "データ管理",
+  "type": "a",
+  "effect": "action",
+  "param": "dataReset"
+ }
+]

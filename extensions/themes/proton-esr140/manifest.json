@@ -1,0 +1,11 @@
+{
+ "id": "theme.proton-esr140",
+ "name": "Proton",
+ "version": "1.0",
+ "kind": "theme",
+ "manifest_version": 2,
+ "permissions": [
+  "theme"
+ ],
+ "entry": "theme.json"
+}

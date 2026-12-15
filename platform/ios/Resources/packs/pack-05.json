@@ -1,0 +1,111 @@
+[
+ {
+  "id": 38,
+  "key": "readerButton",
+  "title": "リーダーボタン",
+  "origin": "Safari",
+  "category": "読書・表示",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": true
+ },
+ {
+  "id": 39,
+  "key": "readerMode",
+  "title": "リーダーモード",
+  "origin": "Safari / Firefox",
+  "category": "読書・表示",
+  "type": "a",
+  "effect": "legacy",
+  "param": ""
+ },
+ {
+  "id": 40,
+  "key": "readerFont",
+  "title": "リーダーフォント選択",
+  "origin": "Safari Reader",
+  "category": "読書・表示",
+  "type": "c",
+  "effect": "legacy",
+  "param": "",
+  "default": "システム",
+  "options": [
+   "システム",
+   "明朝",
+   "等幅"
+  ]
+ },
+ {
+  "id": 41,
+  "key": "readerLineHeight",
+  "title": "リーダー行間調整（x10）",
+  "origin": "Kindle",
+  "category": "読書・表示",
+  "type": "s",
+  "effect": "legacy",
+  "param": "",
+  "default": 16.0,
+  "min": 12.0,
+  "max": 22.0
+ },
+ {
+  "id": 42,
+  "key": "darkPage",
+  "title": "ページ色フィルター",
+  "origin": "Samsung Internet",
+  "category": "読書・表示",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "セピア",
+   "ダーク",
+   "色反転",
+   "モノクロ"
+  ]
+ },
+ {
+  "id": 43,
+  "key": "textZoom",
+  "title": "文字ズーム（%）",
+  "origin": "Chrome for Android",
+  "category": "読書・表示",
+  "type": "s",
+  "effect": "num",
+  "param": "",
+  "default": 100.0,
+  "min": 80.0,
+  "max": 200.0
+ },
+ {
+  "id": 44,
+  "key": "hideImages",
+  "title": "画像・背景の非表示",
+  "origin": "Opera Turbo",
+  "category": "読書・表示",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "画像非表示",
+   "背景画像非表示",
+   "テキストのみ表示"
+  ]
+ },
+ {
+  "id": 45,
+  "key": "desktopSite",
+  "title": "デスクトップ表示切り替え",
+  "origin": "Safari / Firefox",
+  "category": "読書・表示",
+  "type": "b",
+  "effect": "legacy",
+  "param": "",
+  "default": false
+ }
+]

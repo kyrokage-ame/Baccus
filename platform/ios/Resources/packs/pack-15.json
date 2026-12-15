@@ -1,0 +1,132 @@
+[
+ {
+  "id": 142,
+  "key": "anim01",
+  "title": "アニメーション速度",
+  "origin": "Firefox",
+  "category": "アニメーション",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "通常",
+  "options": [
+   "通常",
+   "全停止",
+   "半分の速度"
+  ]
+ },
+ {
+  "id": 143,
+  "key": "anim03",
+  "title": "スクロール動作",
+  "origin": "Chrome",
+  "category": "アニメーション",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "滑らかに",
+   "即時に"
+  ]
+ },
+ {
+  "id": 144,
+  "key": "anim05",
+  "title": "UIアニメーション",
+  "origin": "Vivaldi",
+  "category": "アニメーション",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "タブ切替",
+   "メニュー出現",
+   "アドレスバー伸縮",
+   "フェードイン",
+   "スライドイン",
+   "ズームイン",
+   "すべて"
+  ]
+ },
+ {
+  "id": 145,
+  "key": "anim08",
+  "title": "読み込み表示",
+  "origin": "Netscape",
+  "category": "アニメーション",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "スピナー",
+   "進捗バー",
+   "両方"
+  ]
+ },
+ {
+  "id": 146,
+  "key": "anim10",
+  "title": "GIF・SVGアニメーション停止",
+  "origin": "Firefox",
+  "category": "アニメーション",
+  "type": "b",
+  "effect": "ui",
+  "param": "",
+  "default": false
+ },
+ {
+  "id": 147,
+  "key": "anim12",
+  "title": "動きの抑制",
+  "origin": "アクセシビリティ",
+  "category": "アニメーション",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "オフ",
+  "options": [
+   "オフ",
+   "パララックス無効",
+   "ホバー効果無効",
+   "点滅停止",
+   "マーキー停止",
+   "すべて"
+  ]
+ },
+ {
+  "id": 148,
+  "key": "anim19",
+  "title": "アニメーション時間スライダー",
+  "origin": "CSS",
+  "category": "アニメーション",
+  "type": "s",
+  "effect": "cssvar",
+  "param": "ms",
+  "default": 250.0,
+  "min": 0.0,
+  "max": 1000.0
+ },
+ {
+  "id": 149,
+  "key": "anim20",
+  "title": "イージング選択",
+  "origin": "CSS",
+  "category": "アニメーション",
+  "type": "c",
+  "effect": "choice",
+  "param": "",
+  "default": "標準",
+  "options": [
+   "標準",
+   "ゆっくり",
+   "速く",
+   "跳ねる"
+  ]
+ }
+]

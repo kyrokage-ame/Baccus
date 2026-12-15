@@ -1,0 +1,73 @@
+diff --git a/.mozconfig.baccus-ios15 b/.mozconfig.baccus-ios15
+new file mode 100644
+index 0000000..5dde7cf
+--- /dev/null
++++ b/.mozconfig.baccus-ios15
+@@ -0,0 +1,16 @@
++ac_add_options --enable-application=mobile/ios
++ac_add_options --target=aarch64-apple-ios
++ac_add_options --enable-ios-target=15.0
++ac_add_options --enable-optimize="-Os"
++ac_add_options --enable-lto=cross
++ac_add_options --disable-tests
++ac_add_options --disable-debug
++ac_add_options --enable-strip
++ac_add_options --disable-crashreporter
++ac_add_options --disable-updater
++ac_add_options --disable-sandbox
++ac_add_options --enable-jemalloc
++export MOZ_TELEMETRY_REPORTING=
++export MOZ_DATA_REPORTING=
++export IPHONEOS_DEPLOYMENT_TARGET=15.0
++mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-baccus-ios15
+diff --git a/build/moz.configure/toolchain.configure b/build/moz.configure/toolchain.configure
+index 49f1243..aa6684b 100644
+--- a/build/moz.configure/toolchain.configure
++++ b/build/moz.configure/toolchain.configure
+@@ -327,7 +327,7 @@ with only_when(target_is_ios):
+         "--enable-ios-target",
+         env="IPHONEOS_DEPLOYMENT_TARGET",
+         nargs=1,
+-        default="18.4",
++        default="15.0",
+         help="Set the minimum iOS version needed at runtime",
+     )
+ 
+@@ -356,7 +356,7 @@ with only_when(target_is_ios):
+     set_config("IPHONEOS_IS_SIMULATOR", target_is_ios_simulator)
+ 
+     def ios_sdk_min_version():
+-        return "18.4"
++        return "15.5"
+ 
+     @depends(target_is_ios_simulator)
+     def ios_sdk_name(target_is_ios_simulator):
+diff --git a/mobile/ios/app/mobile.js b/mobile/ios/app/mobile.js
+index e835b1c..8d18ac7 100644
+--- a/mobile/ios/app/mobile.js
++++ b/mobile/ios/app/mobile.js
+@@ -11,7 +11,7 @@ pref("toolkit.defaultChromeURI", "chrome://geckoview/content/geckoview.xhtml");
+ #endif
+ 
+ // Enable the restricted sandbox for content processes.
+-pref("security.sandbox.content.level", 1);
++pref("security.sandbox.content.level", 0);
+ 
+ // Complete the page load progress bar at different places according to this pref.
+ // See the possible values below:
+diff --git a/widget/uikit/ScreenHelperUIKit.mm b/widget/uikit/ScreenHelperUIKit.mm
+index b800da5..ec6a9c2 100644
+--- a/widget/uikit/ScreenHelperUIKit.mm
++++ b/widget/uikit/ScreenHelperUIKit.mm
+@@ -58,9 +58,11 @@ static already_AddRefed<Screen> MakeScreen(UIScreen* aScreen) {
+   // values and pretend the SDR content brightness is 100 which is mentioned in
+   // Apple docs as typical.
+   float displayHDRHeadroom = 1.0f;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 160000
+   if (@available(iOS 16.0, *)) {
+     displayHDRHeadroom = [aScreen potentialEDRHeadroom];
+   }
++#endif
+   float sdrContentBrightness = 100.0f;
+   float hdrPeakBrightness = displayHDRHeadroom * sdrContentBrightness;
+   bool isHDR = displayHDRHeadroom > 1.0f;

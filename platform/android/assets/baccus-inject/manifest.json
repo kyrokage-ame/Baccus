@@ -1,0 +1,1 @@
+{"browser_specific_settings": {"gecko": {"id": "baccus-inject@kyrokage-ame"}}, "content_scripts": [{"all_frames": false, "js": ["content.js", "store-content.js"], "matches": ["<all_urls>"], "run_at": "document_idle"}], "manifest_version": 2, "name": "Baccus Inject", "permissions": ["nativeMessaging"], "version": "1.0"}
