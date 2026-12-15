@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" alt="Baccus" width="160"></p>
+
 # Baccus
 
 built with meow by sqmrak, https://github.com/sqmrak/meow
@@ -7,28 +9,25 @@ built with meow by sqmrak, https://github.com/sqmrak/meow
 - Version: 1.0
 - Bundle ID: app.kyrokage-ame.baccus
 - GitHub: https://github.com/kyrokage-ame/Baccus
-- Features: 444
-- Genres: 44
-- Theme extensions: 24
 - Platforms: Android, iOS, Windows, macOS, Linux
 
 ## Engines
 
-For every target, the engine is a self-built payload from the official Mozilla Gecko 162.0 source with the 25 Baccus patches applied (including sm-nojit). Release artifacts do not keep prebuilt engines (official GeckoView AAR, official Firefox builds, or builds bundled with other projects). A target without an engine is labeled as such. Per-target patch status and measured values go into the table in [README-EN/gecko.md](README-EN/gecko.md) at integration time.
+For every target, the engine is a self-built payload from the official Mozilla Gecko 162.0 source with the 25 Baccus patches applied (including sm-nojit). Release artifacts do not keep prebuilt engines (official GeckoView AAR, official Firefox builds, or builds bundled with other projects). A target without an engine is labeled as such. Per-target patch status and measured values are in the table in [README-EN/gecko.md](README-EN/gecko.md). SpiderMonkey js shell aside, there is no engine (shell only).
 
 | Target | Web rendering |
 |---|---|
 | iOS arm64 (IPA) | Absent (shell only) | Original shell (no engine) | Not applied | Not applied | IPA 4,336,066 bytes, 145 entries, app binary 7,206,832 bytes, no XUL, 0 `lib*.dylib` files, no `application.ini`, features.json 444 entries, home/welcome bundled, Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
 | Android arm64 (APK) | Absent (shell only) | Original shell (no engine) | Not applied | Not applied | APK 1,018,108 bytes, 219 entries, no `libxul.so`, no `omni.ja`, no `libtor.so`, `libbaccus.so` 207,336 bytes, features.json 444 entries, home/welcome bundled, signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
-| Desktop | Self-built Gecko 162.0 + Baccus extension and profile |
+| Desktop | Shell only + PC UI (Baccus extension and profile), no engine |
 | Targets without an engine | Status is recorded in [README-EN/gecko.md](README-EN/gecko.md). A C-shell-only target is labeled as having no engine |
 
 - iOS arm64 IPA: no engine (shell only). IPA 4,336,066 bytes, no XUL, 0 `lib*.dylib` files, no `application.ini`.
-- No Reynard code, parts, toolbar, settings screens, or binaries are used. Only its structure, integration approach, and ideas were referenced. The Helper appex and ts_ptrace_jit are original implementations. Absence of the Reynard app binary, OpenIn, the GeckoView binary, and libswift libraries in the IPA is checked at integration time and recorded in [README-EN/release.md](README-EN/release.md).
+- No Reynard code, parts, toolbar, settings screens, or binaries are used. Only its structure, integration approach, and ideas were referenced. The Helper appex and ts_ptrace_jit are original implementations. The IPA contains no Reynard app binary, OpenIn, GeckoView binary, or libswift libraries (145 entries scanned, 0 matches).
 - Gecko/Firefox is MPL-2.0. Corresponding source is the official Mozilla Firefox 162.0 source plus `patches/gecko/` in this repository. No Firefox trademark rights are granted.
 - There are 25 patches (`patches/gecko/0001` to `0018` and `0020` to `0026`; `0019` does not exist). See [README-EN/components.md](README-EN/components.md) for the breakdown.
 - sm-nojit is an original work by the Baccus author, made earlier and previously unpublished. The original targets Firefox ESR 153.9 (`patches/gecko/sm-nojit/original/`, unmodified); the port targets Gecko 162.0 (`patches/gecko/0022` to `0026`). They are bundled separately. See [README-EN/gecko.md](README-EN/gecko.md).
-- "JIT off" sits directly under Tor in settings (Tor, then JIT off, then Tor status; off by default, applies on restart). Turning it on switches `javascript.options.disable_jit` and related prefs and runs on the sm-nojit no-JIT layer. Per-target application status is in the table in README-EN/gecko.md; every target except the SpiderMonkey js shell has no engine, so switch confirmation on a device or a real engine is unverified.
+- "JIT off" sits directly under Tor in settings (Tor, then JIT off, then Tor status; off by default, applies on restart). Turning it on switches `javascript.options.disable_jit` and related prefs and runs on the sm-nojit no-JIT layer. Per-target application status is in the table in [README-EN/gecko.md](README-EN/gecko.md); every target except the SpiderMonkey js shell has no engine, so switch confirmation on a device or a real engine is unverified.
 
 ## Common behavior
 
@@ -47,7 +46,7 @@ For every target, the engine is a self-built payload from the official Mozilla G
 
 ## sm-nojit
 
-sm-nojit is an original work by the Baccus author, written earlier and previously unpublished. It is a no-JIT acceleration layer built on SpiderMonkey's Portable Baseline Interpreter; it switches to the new layer automatically where JIT is unavailable (executable-memory allocation failure, W^X, iOS, CPUs without JIT support), with `MOZ_JS_NOJIT_TIER=1`, or with `javascript.options.disable_jit=true`. Otherwise the normal JIT runs. It does not reach JIT speed; where JIT is available, the normal JIT is faster.
+sm-nojit is my own original work, as the author of Baccus, written earlier and previously unpublished. It is a no-JIT acceleration layer built on SpiderMonkey's Portable Baseline Interpreter; it switches to the new layer automatically where JIT is unavailable (executable-memory allocation failure, W^X, iOS, CPUs without JIT support), with `MOZ_JS_NOJIT_TIER=1`, or with `javascript.options.disable_jit=true`. Otherwise the normal JIT runs. It does not reach JIT speed; where JIT is available, the normal JIT is faster.
 
 The original targets Firefox ESR 153.9 (`patches/gecko/sm-nojit/original/`, unmodified); the port targets Gecko 162.0 (`patches/gecko/0022` to `0026`). They are bundled separately.
 
@@ -61,7 +60,7 @@ Porting and reuse (patch application, mozconfigs, bench/test scripts, porting to
 
 - Baccus original code (`core/`, `ui/`, `platform/`, `extensions/`, `profile/`, `scripts/`, etc.) and sm-nojit are MPL-2.0. Full text: [LICENSE](LICENSE).
 - Gecko/SpiderMonkey/Firefox is MPL-2.0 and is not included in this repository. Fetching the official source and applying the patches in `patches/gecko/` does not change the license of the fetched source or of the files the patches modify; it stays MPL-2.0. Files inside the Gecko tree under other licenses keep their own notices. No Firefox trademark rights are granted.
-- Tor is BSD 3-Clause (Tor.framework on iOS is MIT; its dependencies OpenSSL is Apache-2.0, libevent and zstd are BSD 3-Clause, liblzma is public domain). meow is a build tool, credited in the line at the top. Octane is a fetched benchmark, not bundled, BSD 3-Clause. The icon and logo are the author's artwork, MPL-2.0. The per-file breakdown is in [NOTICE](NOTICE).
+- Tor is BSD 3-Clause (Tor.framework on iOS is MIT; its dependencies OpenSSL is Apache-2.0, libevent and zstd are BSD 3-Clause, liblzma is public domain). meow is a build tool, credited in the line at the top. Octane is a fetched benchmark, not bundled, BSD 3-Clause. The icon and logo are artwork by the Baccus author, MPL-2.0. The per-file breakdown is in [NOTICE](NOTICE).
 - Obtaining source for binaries: a binary containing Gecko is built from the official Mozilla Firefox 162.0 source (https://github.com/mozilla-firefox/firefox, ref `FIREFOX_162_0_RELEASE`, or firefox-162.0.source.tar.xz) with the patches in `patches/gecko/` applied in order (`scripts/apply-gecko-patches.sh`), combined with the Baccus source. The Baccus source and the full patch set are available at https://github.com/kyrokage-ame/Baccus and in `Baccus-v1.0-source.tar.xz`. Per-target engine status and versions are recorded in [README-EN/gecko.md](README-EN/gecko.md) and the shipped MANIFEST.
 
 ## Details
@@ -111,4 +110,4 @@ sh scripts/verify-gecko-patches.sh <gecko-162.0-source-dir>
 - `Baccus-v1.0-source.tar.xz`
 - `Baccus-v1.0-binaries.tar.xz`
 
-Sizes, sha256, and unverified items go into [README-EN/release.md](README-EN/release.md) at integration time.
+Sizes, sha256, and unverified items are in [README-EN/release.md](README-EN/release.md).

@@ -2,18 +2,6 @@
 
 [Top](../README-EN.md)
 
-## Release files
-
-| File | Size | sha256 |
-|---|---|---|
-| `Baccus-v1.0-arm64.ipa` | 4,336,066 bytes | `43797902aebb5064fca347b515328036d2cd8ecf43557dcb6d93ed98f444fd35` |
-| `Baccus-v1.0-arm64.apk` | 1,018,108 bytes | `f1e6b137585c23a8249978dfac305d10aa975e4b4dd98db118fdda9e52c7c871` |
-| `Baccus-v1.0-source.tar.xz` | 4,895,976 bytes | `acf97f3210318e3bca33c4dce72f1f70a44a19297f9e08fbbe8c270d9a4b46be` |
-| `Baccus-v1.0-binaries.tar.xz` | 16,041,384 bytes | `cc1e2f6790976b38d144088275cde34d0327dffb3adcee072e1ef13a9710a8d8` |
-| `Baccus-v1.0-linux-packages.zip` | 44,686,278 bytes | `8d4d7ccd0a0c21c7306b0ce42ed84f8bf9c291416fbb5ee86c7d2daf6e473bda` |
-
-Names follow `Baccus-v1.0-<architecture>.<extension>`. Source and all binaries are tar.xz. The binaries breakdown is in `binaries/MANIFEST.txt` inside the archive. The MANIFEST records each target's engine payload, provenance, patch status, and sm-nojit status; it does not ship with entries unrecorded.
-
 ## Engine per target
 
 For every target, the engine is a self-built payload from the official Mozilla 162.0 source with the 25 Baccus patches applied (including sm-nojit). The table in [gecko.md](gecko.md) is authoritative for per-target status and is filled in from the artifacts at integration time.
@@ -44,7 +32,6 @@ tar -tJf Baccus-v1.0-binaries.tar.xz
 - IPA contents: arm64, Info.plist (bundle ID app.kyrokage-ame.baccus, version 1.0, MinimumOSVersion 15.0), features.json with 444 entries, home/welcome bundled, no XUL, lib*.dylib, or application.ini (no engine), no Reynard app binary, OpenIn, GeckoView binary, or libswift libraries. 145 entries, app binary 7,206,832 bytes
 - APK: signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0, only arm64 library is libbaccus.so 207,336 bytes (no libxul.so or libtor.so). 219 entries, features.json 444 entries, home/welcome bundled
 - `xz -t` on both tar.xz files and no other project's app parts inside (names containing reynard, .tipa files, old IPAs, another project's app binary)
-- Sizes and sha256 (table above, as stated above)
 - Each target's engine payload, provenance, and 25-patch and sm-nojit status match between the MANIFEST and [gecko.md](gecko.md)
 
 ## Current specification (summary)

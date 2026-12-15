@@ -2,18 +2,6 @@
 
 [トップ](../README.md)
 
-## 成果物
-
-| ファイル | サイズ | sha256 |
-|---|---|---|
-| `Baccus-v1.0-arm64.ipa` | 4,336,066 bytes | `43797902aebb5064fca347b515328036d2cd8ecf43557dcb6d93ed98f444fd35` |
-| `Baccus-v1.0-arm64.apk` | 1,018,108 bytes | `f1e6b137585c23a8249978dfac305d10aa975e4b4dd98db118fdda9e52c7c871` |
-| `Baccus-v1.0-source.tar.xz` | 4,895,976 bytes | `acf97f3210318e3bca33c4dce72f1f70a44a19297f9e08fbbe8c270d9a4b46be` |
-| `Baccus-v1.0-binaries.tar.xz` | 16,041,384 bytes | `cc1e2f6790976b38d144088275cde34d0327dffb3adcee072e1ef13a9710a8d8` |
-| `Baccus-v1.0-linux-packages.zip` | 44,686,278 bytes | `8d4d7ccd0a0c21c7306b0ce42ed84f8bf9c291416fbb5ee86c7d2daf6e473bda` |
-
-命名は`Baccus-v1.0-<アーキテクチャ>.<拡張子>`形式。ソースと全バイナリはtar.xz。binaries側の内訳はアーカイブ内`binaries/MANIFEST.txt`に書く。MANIFESTには対象ごとのエンジン実体・出所・パッチ適用状態・sm-nojit適用状態を記録し、未記録のまま出荷しない。
-
 ## 対象ごとのエンジン
 
 対象ごとの状態の正は[gecko.md](gecko.md)の表である。SpiderMonkey js shell以外はエンジンなし（シェルのみ）である。PC版UIはWindows、macOS、Linux各形式、Phoshに適用し、PocketMarketOSだけ例外で、同じprofile UIを含め、スマホ版UIそのまま（丸いタスクバーは検索欄を伸ばさずスマホ寸法、サイドバーそのまま）を使う。
@@ -44,7 +32,6 @@ tar -tJf Baccus-v1.0-binaries.tar.xz
 - IPAの中身: arm64、Info.plist（バンドルID app.kyrokage-ame.baccus、バージョン1.0、MinimumOSVersion 15.0）、features.json 444件、home/welcome同梱、XUL・lib*.dylib・application.iniなし（エンジンなし）、Reynard本体・OpenIn・GeckoViewバイナリ・libswift系なし。entries 145、app binary 7,206,832 bytes
 - APK: 署名v2/v3検証OK、badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0、arm64ライブラリはlibbaccus.so 207,336 bytesのみ（libxul.so・libtor.soなし）。entries 219、features.json 444件、home/welcome同梱
 - tar.xz両方の`xz -t`と、中身に他プロジェクトのアプリパーツ（ファイル名にreynardを含むもの、.tipa、旧IPA、他プロジェクト本体）が無いこと
-- サイズとsha256（上の表）
 - 対象ごとのエンジン実体・出所・パッチ25件とsm-nojitの適用状態がMANIFESTと[gecko.md](gecko.md)で一致すること
 
 ## 現在の仕様（要点）

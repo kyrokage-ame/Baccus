@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" alt="Baccus" width="160"></p>
+
 # Baccus
 
 built with meow by sqmrak, https://github.com/sqmrak/meow
