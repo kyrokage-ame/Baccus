@@ -47,7 +47,7 @@ built with meow by sqmrak, https://github.com/sqmrak/meow
 
 ## sm-nojit
 
-sm-nojitはBaccus作者が以前に作り、未公開だった独自開発物である。SpiderMonkeyのPortable Baseline Interpreterを土台にしたノーJIT高速化層で、JITが使えない環境（実行可能メモリ確保失敗、W^X、iOS、JIT未対応CPU）、`MOZ_JS_NOJIT_TIER=1`、`javascript.options.disable_jit=true`のときに新層へ自動で切り替わる。それ以外は通常のJIT。JITには届かず、JITが使える環境では通常JITの方が速い。
+sm-nojitはBaccus作者の私が以前に作り、未公開だった独自開発物である。SpiderMonkeyのPortable Baseline Interpreterを土台にしたノーJIT高速化層で、JITが使えない環境（実行可能メモリ確保失敗、W^X、iOS、JIT未対応CPU）、`MOZ_JS_NOJIT_TIER=1`、`javascript.options.disable_jit=true`のときに新層へ自動で切り替わる。それ以外は通常のJIT。JITには届かず、JITが使える環境では通常JITの方が速い。
 
 原版はFirefox ESR 153.9向け（`patches/gecko/sm-nojit/original/`、改変なし）、移植版はGecko 162.0向け（`patches/gecko/0022`〜`0026`）で、区別して同梱する。
 
