@@ -103,10 +103,11 @@ export RANLIB="$NDK_BIN/llvm-ranlib"
 export STRIP="$NDK_BIN/llvm-strip"
 export NM="$NDK_BIN/llvm-nm"
 export OBJDUMP="$NDK_BIN/llvm-objdump"
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
-export RUSTFLAGS="${RUSTFLAGS:--C debuginfo=0 -C opt-level=s}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
+export RUSTFLAGS="${RUSTFLAGS:--C debuginfo=0 -C opt-level=s -C codegen-units=1}"
 export GRADLE_OPTS="${GRADLE_OPTS:--Xmx1g -Djava.net.preferIPv4Stack=true}"
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Djava.net.preferIPv4Stack=true"
+export GRADLE_FLAGS="${GRADLE_FLAGS:-} -Djava.net.preferIPv4Stack=true"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$ENGINE_SRC/gradle-home-android}"
 mkdir -p "$GRADLE_USER_HOME"
 python3 - "$GRADLE_USER_HOME/gradle.properties" <<'PYEOF'
@@ -115,7 +116,7 @@ import sys
 import urllib.parse
 lines = [
     "org.gradle.workers.max=1",
-    "org.gradle.daemon=true",
+    "org.gradle.daemon=false",
     "org.gradle.daemon.client.timeout=1800000",
     "systemProp.org.gradle.internal.http.connectionTimeout=120000",
     "systemProp.org.gradle.internal.http.socketTimeout=1800000",
@@ -125,18 +126,16 @@ lines = [
     "org.gradle.parallel=false",
     "kotlin.daemon.jvmargs=-Xmx1g",
 ]
-proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY") or ""
-u = urllib.parse.urlparse(proxy)
-if u.hostname and u.port:
-    for scheme in ("http", "https"):
-        lines.append("systemProp.%s.proxyHost=%s" % (scheme, u.hostname))
-        lines.append("systemProp.%s.proxyPort=%d" % (scheme, u.port))
 with open(sys.argv[1], "w") as f:
     f.write("\n".join(lines) + "\n")
 PYEOF
 export PATH="$ENGINE_SRC/host-tools/bin:$CARGO_HOME/bin:$JDK/bin:/usr/lib/llvm-23/bin:$PATH"
 export MOZBUILD_STATE_PATH="${MOZBUILD_STATE_PATH:-$ENGINE_SRC/mozbuild-android}"
 mkdir -p "$MOZBUILD_STATE_PATH"
+if ! curl -s -m 5 --noproxy '*' -o /dev/null http://127.0.0.1:18080/plugins.gradle.org/m2/; then
+    nohup python3 "$ROOT/scripts/maven-mirror.py" > "$ENGINE_SRC/maven-mirror.log" 2>&1 &
+    sleep 3
+fi
 export MOZCONFIG="$ROOT/build/mozconfig.baccus-android-$ABI_NAME"
 export MOZ_BUILD_DATE="${MOZ_BUILD_DATE:-20261215000000}"
 for patch in "$ROOT"/patches/gecko/*.patch; do
@@ -188,3 +187,30 @@ done
 OBJDIR="$ENGINE_SRC/obj-baccus-android-$ABI_NAME"
 find "$OBJDIR" -name "*.aar" -size +1M 2>/dev/null | head -20
 ls -la "$OBJDIR/dist/bin" 2>/dev/null | head -30
+case "$ABI_NAME" in
+    arm64) ABI="arm64-v8a" ;;
+    arm) ABI="armeabi-v7a" ;;
+    x86) ABI="x86" ;;
+    x86_64) ABI="x86_64" ;;
+esac
+attempt=1
+until ./mach gradle geckoview:publishDebugPublicationToMavenRepository; do
+    if [ "$attempt" -ge 10 ]; then
+        exit 1
+    fi
+    attempt=$((attempt + 1))
+    echo "gradle publish retry $attempt"
+    sleep 20
+done
+AAR_SRC="$(find "$OBJDIR/gradle/maven" -name "*.aar" -size +1M | head -1)"
+POM_SRC="$(find "$OBJDIR/gradle/maven" -name "*.pom" | head -1)"
+if [ -z "$AAR_SRC" ] || [ -z "$POM_SRC" ]; then
+    echo "published GeckoView AAR/POM not found under $OBJDIR/gradle/maven" >&2
+    exit 1
+fi
+SELFBUILT="$ROOT/../engine/android-selfbuilt"
+mkdir -p "$SELFBUILT"
+cp "$AAR_SRC" "$SELFBUILT/geckoview-$ABI-162.0-baccus.aar"
+cp "$POM_SRC" "$SELFBUILT/geckoview-$ABI-162.0-baccus.pom"
+ls -la "$SELFBUILT/geckoview-$ABI-162.0-baccus.aar" "$SELFBUILT/geckoview-$ABI-162.0-baccus.pom"
+sha256sum "$SELFBUILT/geckoview-$ABI-162.0-baccus.aar"
