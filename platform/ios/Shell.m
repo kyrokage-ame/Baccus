@@ -160,7 +160,7 @@ static void BCRegisterDefaults(void) {
     defaults[@"baccus.dns.provider"] = @"cloudflare";
     defaults[@"baccus.dns.customUrl"] = @"";
     defaults[@"baccus.pdf.scripting"] = @YES;
-    defaults[@"baccus.perf.hwaccel"] = @NO;
+    defaults[@"baccus.perf.hwaccel"] = @YES;
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
     if (![[NSUserDefaults standardUserDefaults]
             objectForKey:@"baccus.desktop.enabled"]
@@ -1150,7 +1150,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"dom.ipc.processCount.extension": @1,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"dom.ipc.processPrelaunch.fission.number": @0,
-        @"fission.autostart": @NO,
+        @"fission.autostart": @YES,
         @"browser.cache.disk.enable": @YES,
         @"browser.cache.disk.capacity": cacheLight ? @65536 : @262144,
         @"browser.cache.disk.smart_size.enabled": @NO,

@@ -768,6 +768,8 @@ static void BCPrepareEnvironment(void) {
 @property (nonatomic, strong) id<GeckoEventDispatcher> gecko;
 @property (nonatomic, strong) NSMutableArray *queue;
 @property (nonatomic, strong) NSMutableDictionary *listeners;
+@property (nonatomic) BOOL activated;
+@property (nonatomic, copy) void (^onActivated)(void);
 @end
 
 static volatile long long BCTrafficCount = 0;
@@ -860,6 +862,8 @@ static void BCTrafficLog(NSString *message) {
     if (!self.gecko) return;
     NSArray *pending;
     @synchronized (self) {
+        if (self.activated) return;
+        self.activated = YES;
         pending = self.queue;
         self.queue = nil;
     }
@@ -876,6 +880,11 @@ static void BCTrafficLog(NSString *message) {
                 @"dispatcher activate exception type=%@ name=%@ reason=%@",
                 item[@"type"], exception.name, exception.reason]);
         }
+    }
+    void (^activated)(void) = self.onActivated;
+    if (activated) {
+        if ([NSThread isMainThread]) activated();
+        else dispatch_async(dispatch_get_main_queue(), activated);
     }
 }
 
@@ -896,7 +905,8 @@ static void BCTrafficLog(NSString *message) {
         return;
     }
     @synchronized (self) {
-        if (self.queue) {
+        if (!self.activated || !self.gecko) {
+            if (!self.queue) self.queue = [NSMutableArray array];
             [self.queue addObject:@{
                 @"type": type,
                 @"message": message ?: [NSNull null],
@@ -904,11 +914,6 @@ static void BCTrafficLog(NSString *message) {
             }];
             return;
         }
-    }
-    if (!self.gecko) {
-        BCStartupLog([NSString stringWithFormat:
-            @"dispatch dropped no gecko type=%@", type]);
-        return;
     }
     @try {
         [self.gecko dispatchToGecko:type message:message callback:callback];
@@ -1035,6 +1040,11 @@ static void BCTrafficLog(NSString *message) {
     if (self) {
         _privateMode = privateMode;
         _dispatcher = [[BCGeckoDispatcher alloc] init];
+        __weak BCGeckoSession *weakActivated = self;
+        _dispatcher.onActivated = ^{
+            void (^handler)(void) = weakActivated.onActivated;
+            if (handler) handler();
+        };
         _sessionId = [[NSUUID UUID].UUIDString
             stringByReplacingOccurrencesOfString:@"-" withString:@""];
         __weak BCGeckoSession *weakSelf = self;
@@ -1061,6 +1071,10 @@ static void BCTrafficLog(NSString *message) {
 
 - (BOOL)isOpen {
     return self.window != nil;
+}
+
+- (BOOL)isActivated {
+    return self.dispatcher.activated;
 }
 
 - (UIView *)view {
@@ -1102,7 +1116,7 @@ static void BCTrafficLog(NSString *message) {
         @"GeckoViewContent": @YES,
         @"GeckoViewProcessHangMonitor": @YES,
         @"GeckoViewNavigation": @YES,
-        @"GeckoViewPermission": @YES,
+        @"GeckoViewPermission": @NO,
         @"GeckoViewProgress": @YES,
     };
     BCOpenWindowFn openWindow = (BCOpenWindowFn)BCSymbol("GeckoViewOpenWindow");

@@ -91,6 +91,7 @@ static NSError *BCBackendError(NSString *message) {
 - (void)applySettings;
 - (void)updateActive;
 - (void)ensureOpen;
+- (void)geckoActivated;
 @end
 
 @interface BCGeckoBackend : NSObject <BCGeckoBackend>
@@ -117,13 +118,12 @@ static NSError *BCBackendError(NSString *message) {
             @"userAgentOverride": [NSNull null],
             @"viewportMode": @0,
             @"displayMode": @0,
-            @"suspendMediaWhenInactive": @YES,
+            @"suspendMediaWhenInactive": @NO,
             @"allowJavascript": @YES,
             @"fullAccessibilityTree": @NO,
             @"isPopup": @NO,
             @"sessionContextId": [NSNull null],
             @"unsafeSessionContextId": [NSNull null],
-            @"pageZoom": @1.0,
         }];
         _evalCompletions = [NSMutableDictionary dictionary];
         _container = [[BCBackendContainerView alloc]
@@ -161,12 +161,22 @@ static NSError *BCBackendError(NSString *message) {
         };
         _container.layoutChanged = ^{
             [weak ensureOpen];
+            if (weak.geckoSession.isActivated) {
+                UIView *view = weak.geckoSession.view;
+                if (view.superview == weak.container
+                    && !CGRectEqualToRect(view.frame,
+                        weak.container.bounds))
+                    view.frame = weak.container.bounds;
+            }
         };
         _geckoSession = [[BCGeckoSession alloc]
             initWithPrivateMode:isPrivate];
         _geckoSession.eventHandler = ^BOOL(NSString *type, id message,
                                            id<EventCallback> callback) {
             return [weak handleType:type message:message callback:callback];
+        };
+        _geckoSession.onActivated = ^{
+            [weak geckoActivated];
         };
     }
     return self;
@@ -213,8 +223,26 @@ static NSError *BCBackendError(NSString *message) {
         && bounds.size.width >= 1 && bounds.size.height >= 1;
 }
 
+- (void)geckoActivated {
+    BCStartupLog([NSString stringWithFormat:
+        @"backend geckoActivated frame=%@ pending=%@",
+        NSStringFromCGRect(self.container.frame),
+        self.pendingURL ?: @""]);
+    UIView *view = self.geckoSession.view;
+    if (view.superview == self.container) {
+        view.frame = self.container.bounds;
+        BCStartupLog([NSString stringWithFormat:
+            @"backend view resized frame=%@ window=%d",
+            NSStringFromCGRect(view.frame), view.window != nil]);
+    }
+    [self applySettings];
+    [self updateActive];
+    [self flushPendingURL];
+}
+
 - (void)flushPendingURL {
-    if (!self.geckoSession.isOpen || !self.pendingURL.length) return;
+    if (!self.geckoSession.isOpen || !self.geckoSession.isActivated
+        || !self.pendingURL.length) return;
     if (![self containerReady]) return;
     NSString *url = self.pendingURL;
     self.pendingURL = nil;
@@ -272,13 +300,12 @@ static NSError *BCBackendError(NSString *message) {
     self.openFailed = NO;
     self.errorLabel.hidden = YES;
     self.logCopyButton.hidden = YES;
-    view.frame = self.container.bounds;
+    view.frame = self.geckoSession.isActivated
+        ? self.container.bounds : CGRectMake(0, 0, 1, 1);
     view.autoresizingMask = UIViewAutoresizingFlexibleWidth
         | UIViewAutoresizingFlexibleHeight;
     view.backgroundColor = [UIColor whiteColor];
     [self.container addSubview:view];
-    [self.container layoutIfNeeded];
-    [view layoutIfNeeded];
     BCStartupLog([NSString stringWithFormat:
         @"backend view added class=%@ frame=%@ window=%d",
         NSStringFromClass(view.class), NSStringFromCGRect(view.frame),
@@ -294,12 +321,14 @@ static NSError *BCBackendError(NSString *message) {
 }
 
 - (void)updateActive {
-    if (!self.geckoSession.isOpen || self.closed) return;
+    if (!self.geckoSession.isOpen || !self.geckoSession.isActivated
+        || self.closed) return;
     [self.geckoSession setActive:self.inWindow && !self.suspended];
 }
 
 - (void)applySettings {
-    if (!self.geckoSession.isOpen) return;
+    if (!self.geckoSession.isOpen || !self.geckoSession.isActivated)
+        return;
     [self.geckoSession dispatchType:@"GeckoView:UpdateSettings"
         message:[self.settings copy]];
 }

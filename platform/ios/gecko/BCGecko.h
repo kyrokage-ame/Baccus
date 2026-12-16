@@ -62,6 +62,8 @@ typedef BOOL (^BCGeckoEventHandler)(NSString *type, id message,
 
 @interface BCGeckoSession : NSObject
 @property (nonatomic, copy) BCGeckoEventHandler eventHandler;
+@property (nonatomic, copy) void (^onActivated)(void);
+@property (nonatomic, readonly) BOOL isActivated;
 @property (nonatomic, strong, readonly) BCGeckoDispatcher *dispatcher;
 @property (nonatomic, copy, readonly) NSString *sessionId;
 @property (nonatomic, readonly) BOOL isOpen;
