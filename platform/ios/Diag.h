@@ -20,3 +20,7 @@ void BCDiagMarkStart(int level);
 int BCDiagMain(int argc, char *argv[]);
 UIViewController *BCDiagMakeViewController(void);
 void BCDiagInstallOverlay(UIWindowScene *scene);
+void BCDiagStepBegin(int step, NSString *name);
+void BCDiagStepEnd(int step);
+int BCDiagCurrentStep(void);
+NSString *BCDiagCurrentStepName(void);

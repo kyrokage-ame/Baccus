@@ -1,4 +1,5 @@
 #import "Engine.h"
+#import "gecko/BCGecko.h"
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #import <string.h>
@@ -35,10 +36,16 @@ static NSError *BCEngineError(NSString *message) {
         _title = @"";
         _zoomScale = 1.0;
         BCEngineRuntime *runtime = [BCEngineRuntime shared];
+        BCStartupLog([NSString stringWithFormat:
+            @"engine session init private=%d backend=%d", isPrivate,
+            runtime.backend != nil]);
         if (runtime.backend) {
             _backendSession = [runtime.backend
                 createBackendSessionForEngineSession:self private:isPrivate];
         }
+        BCStartupLog([NSString stringWithFormat:
+            @"engine session init done backendAttached=%d",
+            _backendSession != nil]);
     }
     return self;
 }
@@ -74,6 +81,9 @@ static NSError *BCEngineError(NSString *message) {
 }
 
 - (void)loadURLString:(NSString *)urlString {
+    BCStartupLog([NSString stringWithFormat:
+        @"engine loadURLString url=%@ closed=%d backendAttached=%d",
+        urlString ?: @"", _closed, _backendSession != nil]);
     if (_closed) return;
     _urlString = [urlString copy] ?: @"";
     _progress = 0;
@@ -373,6 +383,9 @@ static NSError *BCEngineError(NSString *message) {
 }
 
 - (void)backendDidCrash {
+    BCStartupLog([NSString stringWithFormat:
+        @"engine backendDidCrash url=%@ %@", _urlString ?: @"",
+        BCDiagMonitorSummary()]);
     _loading = NO;
     if ([_delegate respondsToSelector:@selector(engineSessionDidCrash:)])
         [_delegate engineSessionDidCrash:self];
@@ -409,9 +422,14 @@ static NSError *BCEngineError(NSString *message) {
 - (instancetype)init {
     if ((self = [super init])) {
         Class backendClass = NSClassFromString(@"BCGeckoBackend");
+        BCStartupLog([NSString stringWithFormat:
+            @"engine runtime init backendClass=%d",
+            backendClass != nil]);
         if (backendClass
             && [backendClass conformsToProtocol:@protocol(BCGeckoBackend)])
             _backend = [[backendClass alloc] init];
+        BCStartupLog([NSString stringWithFormat:
+            @"engine runtime init done backend=%d", _backend != nil]);
     }
     return self;
 }
@@ -498,7 +516,12 @@ static NSError *BCEngineError(NSString *message) {
 
 - (void)startWithPrefs:(NSDictionary *)prefs
     completion:(void (^)(BOOL started, NSError *error))completion {
+    BCStartupLog([NSString stringWithFormat:
+        @"engine runtime start prefs=%lu backend=%d profileDir=%@",
+        (unsigned long)prefs.count, _backend != nil,
+        self.profileDir ?: @""]);
     [self prepareProfileWithPrefs:prefs];
+    BCStartupLog(@"engine runtime profile prepared");
     if (!_backend) {
         if (completion)
             completion(NO, BCEngineError(self.statusText));

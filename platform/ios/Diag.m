@@ -5,8 +5,11 @@
 #import <stdlib.h>
 
 static int BCDiagCurrentLevel = 0;
+static int BCDiagStep = 0;
+static NSString *BCDiagStepName = @"";
 static NSDate *BCDiagStageStart = nil;
-static BOOL BCDiagSurvivedLogged = NO;
+static BOOL BCDiagSurvived10Logged = NO;
+static BOOL BCDiagSurvived20Logged = NO;
 static BOOL BCDiagSurvived60Logged = NO;
 
 BOOL BCDiagEnabled(void) {
@@ -23,6 +26,14 @@ int BCDiagLevel(void) {
 
 void BCDiagSetLevel(int level) {
     BCDiagCurrentLevel = level;
+}
+
+int BCDiagCurrentStep(void) {
+    return BCDiagStep;
+}
+
+NSString *BCDiagCurrentStepName(void) {
+    return BCDiagStepName;
 }
 
 static NSString *BCDiagDocumentsDir(void) {
@@ -62,51 +73,126 @@ int BCDiagConsumeArmed(void) {
     return text.intValue;
 }
 
-void BCDiagMarkStart(int level) {
-    BCDiagStageStart = [NSDate date];
-    BCDiagSurvivedLogged = NO;
-    BCDiagSurvived60Logged = NO;
+static void BCDiagWriteLast(int survived) {
     BCDiagWriteState(@"baccus-diag-last",
-        [NSString stringWithFormat:@"level=%d started=%.0f survived=0\n",
-            level, BCDiagStageStart.timeIntervalSince1970]);
+        [NSString stringWithFormat:
+            @"level=%d step=%d stepName=%@ started=%.0f survived=%d\n",
+            BCDiagCurrentLevel, BCDiagStep, BCDiagStepName ?: @"",
+            BCDiagStageStart.timeIntervalSince1970, survived]);
+}
+
+void BCDiagMarkStart(int level) {
+    BCDiagCurrentLevel = level;
+    BCDiagStep = 0;
+    BCDiagStepName = @"";
+    BCDiagStageStart = [NSDate date];
+    BCDiagSurvived10Logged = NO;
+    BCDiagSurvived20Logged = NO;
+    BCDiagSurvived60Logged = NO;
+    BCDiagWriteLast(0);
     BCStartupLog([NSString stringWithFormat:
         @"DIAG RUN level=%d start", level]);
 }
 
-static void BCDiagMarkSurvived(int seconds) {
-    NSString *text = BCDiagReadState(@"baccus-diag-last") ?: @"";
-    text = [text stringByReplacingOccurrencesOfString:@"survived=0"
-        withString:[NSString stringWithFormat:@"survived=%d", seconds]];
-    BCDiagWriteState(@"baccus-diag-last", text);
+void BCDiagStepBegin(int step, NSString *name) {
+    BCDiagStep = step;
+    BCDiagStepName = [name copy] ?: @"";
+    BCDiagWriteLast(0);
     BCStartupLog([NSString stringWithFormat:
-        @"DIAG SURVIVED %ds level=%d", seconds, BCDiagCurrentLevel]);
+        @"DIAG STEP %d BEGIN %@", step, BCDiagStepName]);
+}
+
+void BCDiagStepEnd(int step) {
+    BCStartupLog([NSString stringWithFormat:
+        @"DIAG STEP %d END %@", step, BCDiagStepName]);
+    BCDiagWriteLast(0);
+}
+
+static void BCDiagMarkSurvived(int seconds) {
+    BCDiagWriteLast(seconds);
+    BCStartupLog([NSString stringWithFormat:
+        @"DIAG SURVIVED %ds level=%d step=%d", seconds,
+        BCDiagCurrentLevel, BCDiagStep]);
+}
+
+static NSString *BCDiagLogText(void) {
+    NSString *path = BCStartupLogFilePath();
+    if (!path.length) return @"";
+    NSFileHandle *handle =
+        [NSFileHandle fileHandleForReadingAtPath:path];
+    if (!handle) return @"";
+    unsigned long long size = [handle seekToEndOfFile];
+    unsigned long long start = size > 262144 ? size - 262144 : 0;
+    [handle seekToFileOffset:start];
+    NSData *data = [handle readDataToEndOfFile];
+    [handle closeFile];
+    return [[NSString alloc] initWithData:data
+        encoding:NSUTF8StringEncoding] ?: @"";
+}
+
+static NSArray<NSString *> *BCDiagLastLaunchLines(void) {
+    NSString *text = BCDiagLogText();
+    if (!text.length) return @[];
+    NSArray<NSString *> *lines =
+        [text componentsSeparatedByString:@"\n"];
+    NSInteger start = 0;
+    for (NSInteger i = (NSInteger)lines.count - 1; i >= 0; i--) {
+        if ([lines[i] containsString:@"=== launch"]) {
+            start = i;
+            break;
+        }
+    }
+    return [lines subarrayWithRange:
+        NSMakeRange((NSUInteger)start, lines.count - (NSUInteger)start)];
 }
 
 static NSString *BCDiagPreviousSummary(void) {
     NSString *text = BCDiagReadState(@"baccus-diag-last");
     if (!text.length) return @"前回: なし";
     int level = 0;
+    int step = 0;
     int survived = 0;
+    NSString *stepName = @"";
     for (NSString *part in [text componentsSeparatedByString:@" "]) {
-        if ([part hasPrefix:@"level="]) level = [part substringFromIndex:6].intValue;
+        if ([part hasPrefix:@"level="])
+            level = [part substringFromIndex:6].intValue;
+        if ([part hasPrefix:@"step="])
+            step = [part substringFromIndex:5].intValue;
+        if ([part hasPrefix:@"stepName="])
+            stepName = [part substringFromIndex:9];
         if ([part hasPrefix:@"survived="])
             survived = [part substringFromIndex:9].intValue;
     }
+    NSMutableString *summary = [NSMutableString stringWithFormat:
+        @"前回: level=%d step=%d %@ ", level, step, stepName];
     if (survived > 0)
-        return [NSString stringWithFormat:
-            @"前回: level=%d %d秒生存", level, survived];
-    return [NSString stringWithFormat:
-        @"前回: level=%d 生存確認前に終了（クラッシュ疑い）", level];
+        [summary appendFormat:@"%d秒生存", survived];
+    else
+        [summary appendString:@"生存確認前に終了"];
+    NSArray<NSString *> *lines = BCDiagLastLaunchLines();
+    NSString *signal = nil;
+    NSString *lastStep = nil;
+    NSString *lastHeartbeat = nil;
+    NSString *lastLine = nil;
+    for (NSString *line in lines) {
+        if (!line.length) continue;
+        lastLine = line;
+        if ([line containsString:@" SIGNAL "]
+            || [line containsString:@" EXCEPTION "])
+            signal = line;
+        if ([line containsString:@"DIAG STEP"]) lastStep = line;
+        if ([line containsString:@"heartbeat"]) lastHeartbeat = line;
+    }
+    if (signal) [summary appendFormat:@"\n%@", signal];
+    if (lastStep) [summary appendFormat:@"\n%@", lastStep];
+    if (lastHeartbeat) [summary appendFormat:@"\n%@", lastHeartbeat];
+    if (lastLine && lastLine != lastHeartbeat && lastLine != signal)
+        [summary appendFormat:@"\n最後: %@", lastLine];
+    return summary;
 }
 
 static NSString *BCDiagLogTail(NSUInteger maxLines) {
-    NSString *path = BCStartupLogFilePath();
-    NSString *text = path.length
-        ? [NSString stringWithContentsOfFile:path
-            encoding:NSUTF8StringEncoding error:nil] : nil;
-    if (!text.length) return @"";
-    NSArray<NSString *> *lines =
-        [text componentsSeparatedByString:@"\n"];
+    NSArray<NSString *> *lines = BCDiagLastLaunchLines();
     if (lines.count > maxLines)
         lines = [lines subarrayWithRange:
             NSMakeRange(lines.count - maxLines, maxLines)];
@@ -117,6 +203,7 @@ static NSString *BCDiagLogTail(NSUInteger maxLines) {
 @property (nonatomic, strong) UIWindow *window;
 @property (nonatomic, strong) UILabel *label;
 @property (nonatomic, strong) NSTimer *timer;
+@property (nonatomic, strong) CADisplayLink *displayLink;
 @property (nonatomic) NSUInteger ticks;
 @end
 
@@ -151,21 +238,30 @@ static NSString *BCDiagLogTail(NSUInteger maxLines) {
     [root.view addSubview:self.label];
     self.window.hidden = NO;
     if (!BCDiagStageStart) BCDiagStageStart = [NSDate date];
-    self.timer = [NSTimer scheduledTimerWithTimeInterval:0.5
+    self.displayLink = [CADisplayLink displayLinkWithTarget:self
+        selector:@selector(frame)];
+    [self.displayLink addToRunLoop:[NSRunLoop mainRunLoop]
+        forMode:NSRunLoopCommonModes];
+    self.timer = [NSTimer scheduledTimerWithTimeInterval:0.25
         target:self selector:@selector(tick) userInfo:nil repeats:YES];
+    BCStartupLog(@"DIAG overlay installed");
     [self tick];
+}
+
+- (void)frame {
+    BCNoteFrame();
 }
 
 - (void)tick {
     self.ticks++;
     NSTimeInterval elapsed =
         -[BCDiagStageStart timeIntervalSinceNow];
-    if (self.ticks % 2 == 0)
-        BCStartupLog([NSString stringWithFormat:
-            @"DIAG heartbeat level=%d elapsed=%.0fs",
-            BCDiagCurrentLevel, elapsed]);
-    if (elapsed >= 20 && !BCDiagSurvivedLogged) {
-        BCDiagSurvivedLogged = YES;
+    if (elapsed >= 10 && !BCDiagSurvived10Logged) {
+        BCDiagSurvived10Logged = YES;
+        BCDiagMarkSurvived(10);
+    }
+    if (elapsed >= 20 && !BCDiagSurvived20Logged) {
+        BCDiagSurvived20Logged = YES;
         BCDiagMarkSurvived(20);
     }
     if (elapsed >= 60 && !BCDiagSurvived60Logged) {
@@ -173,12 +269,13 @@ static NSString *BCDiagLogTail(NSUInteger maxLines) {
         BCDiagMarkSurvived(60);
     }
     CGRect bounds = self.window.bounds;
-    CGFloat height = MIN(190, bounds.size.height * 0.34);
+    CGFloat height = MIN(240, bounds.size.height * 0.42);
     self.label.frame = CGRectMake(0, bounds.size.height - height,
         bounds.size.width, height);
     self.label.text = [NSString stringWithFormat:
-        @"DIAG level=%d elapsed=%.0fs\n%@",
-        BCDiagCurrentLevel, elapsed, BCDiagLogTail(14)];
+        @"DIAG2 level=%d step=%d %@ elapsed=%.0fs %@\n%@",
+        BCDiagCurrentLevel, BCDiagStep, BCDiagStepName, elapsed,
+        BCDiagMonitorSummary(), BCDiagLogTail(12)];
 }
 
 @end
@@ -197,10 +294,10 @@ void BCDiagInstallOverlay(UIWindowScene *scene) {
 @implementation BCDiagViewController
 
 - (UIButton *)buttonWithTitle:(NSString *)title
-    action:(SEL)action tag:(NSInteger)tag {
+    action:(SEL)action tag:(NSInteger)tag size:(CGFloat)size {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
-    button.titleLabel.font = [UIFont systemFontOfSize:17];
+    button.titleLabel.font = [UIFont systemFontOfSize:size];
     button.titleLabel.numberOfLines = 0;
     button.contentHorizontalAlignment =
         UIControlContentHorizontalAlignmentLeft;
@@ -212,7 +309,7 @@ void BCDiagInstallOverlay(UIWindowScene *scene) {
 
 - (void)refresh {
     self.previousLabel.text = BCDiagPreviousSummary();
-    self.logView.text = BCDiagLogTail(200);
+    self.logView.text = BCDiagLogTail(300);
     NSRange end = NSMakeRange(self.logView.text.length, 0);
     [self.logView scrollRangeToVisible:end];
 }
@@ -221,40 +318,64 @@ void BCDiagInstallOverlay(UIWindowScene *scene) {
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor whiteColor];
     UILabel *title = [[UILabel alloc] init];
+#ifdef BACCUS_DIAG2
+    title.text = @"Baccus 診断版2 1.0";
+#else
     title.text = @"Baccus 診断版 1.0";
+#endif
     title.font = [UIFont boldSystemFontOfSize:22];
     self.previousLabel = [[UILabel alloc] init];
     self.previousLabel.numberOfLines = 0;
-    self.previousLabel.font = [UIFont systemFontOfSize:15];
+    self.previousLabel.font = [UIFont monospacedSystemFontOfSize:11
+        weight:UIFontWeightRegular];
     self.statusLabel = [[UILabel alloc] init];
     self.statusLabel.numberOfLines = 0;
     self.statusLabel.font = [UIFont systemFontOfSize:13];
     self.statusLabel.text =
-        @"2〜5をタップすると終了します。もう一度アイコンをタップしてください。"
-        @"落ちたら再起動するとここに前回結果とログが出ます。";
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        title,
-        self.previousLabel,
-        self.statusLabel,
+        @"まず「自動段階実行」を1回。タップすると終了します。"
+        @"もう一度アイコンをタップすると段階が進みます。"
+        @"落ちたら再起動すると前回結果とログが出ます。";
+    NSMutableArray *items = [NSMutableArray arrayWithObjects:
+        title, self.previousLabel, self.statusLabel,
+        [self buttonWithTitle:@"自動段階実行（推奨・これ1回）"
+            action:@selector(armLevel:) tag:20 size:19],
         [self buttonWithTitle:@"1: XUL読み込み・シンボル確認（この画面で実行）"
-            action:@selector(runDlopen) tag:1],
-        [self buttonWithTitle:@"2: Gecko初期化のみ（ブラウザUIなし）"
-            action:@selector(armLevel:) tag:2],
-        [self buttonWithTitle:@"3: ブラウザUI＋エンジン開始（タブなし）"
-            action:@selector(armLevel:) tag:3],
-        [self buttonWithTitle:@"4: タブ作成＋about:blank表示"
-            action:@selector(armLevel:) tag:4],
+            action:@selector(runDlopen) tag:1 size:15],
+        [self buttonWithTitle:@"2: Gecko初期化のみ（ブラウザ画面なし）"
+            action:@selector(armLevel:) tag:2 size:15],
+        [self buttonWithTitle:@"3: ブラウザ画面のみ（エンジン開始・タブなし）"
+            action:@selector(armLevel:) tag:3 size:15],
+        [self buttonWithTitle:@"4: ブラウザ画面＋エンジン開始（タブなし）"
+            action:@selector(armLevel:) tag:4 size:15],
         [self buttonWithTitle:@"5: 通常起動"
-            action:@selector(armLevel:) tag:5],
-        [self buttonWithTitle:@"ログを共有"
-            action:@selector(shareLog) tag:0],
-        [self buttonWithTitle:@"ログ消去"
-            action:@selector(clearLog) tag:0],
-    ]];
+            action:@selector(armLevel:) tag:5 size:15],
+        nil];
+    NSArray<NSString *> *steps = @[
+        @"段階1で停止: 画面描画確認",
+        @"段階2で停止: エンジン開始",
+        @"段階3で停止: セッション作成",
+        @"段階4で停止: GeckoViewOpenWindow",
+        @"段階5で停止: Web表示を画面へ追加",
+        @"段階6で停止: about:blank表示",
+        @"段階7で停止: ホーム表示",
+        @"段階8で停止: 通常表示",
+    ];
+    for (NSUInteger i = 0; i < steps.count; i++)
+        [items addObject:[self buttonWithTitle:steps[i]
+            action:@selector(armLevel:) tag:(NSInteger)(21 + i) size:13]];
+    [items addObject:[self buttonWithTitle:@"ログを共有"
+        action:@selector(shareLog) tag:0 size:15]];
+    [items addObject:[self buttonWithTitle:@"ログ消去"
+        action:@selector(clearLog) tag:0 size:15]];
+    UIStackView *stack = [[UIStackView alloc]
+        initWithArrangedSubviews:items];
     stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 10;
+    stack.spacing = 8;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:stack];
+    UIScrollView *scroll = [[UIScrollView alloc] init];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:scroll];
+    [scroll addSubview:stack];
     self.logView = [[UITextView alloc] init];
     self.logView.editable = NO;
     self.logView.font = [UIFont monospacedSystemFontOfSize:10
@@ -265,13 +386,20 @@ void BCDiagInstallOverlay(UIWindowScene *scene) {
     [self.view addSubview:self.logView];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [stack.topAnchor constraintEqualToAnchor:safe.topAnchor
+        [scroll.topAnchor constraintEqualToAnchor:safe.topAnchor
             constant:12],
-        [stack.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor
+        [scroll.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor
             constant:16],
-        [stack.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor
+        [scroll.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor
             constant:-16],
-        [self.logView.topAnchor constraintEqualToAnchor:stack.bottomAnchor
+        [scroll.heightAnchor constraintEqualToAnchor:safe.heightAnchor
+            multiplier:0.52],
+        [stack.topAnchor constraintEqualToAnchor:scroll.topAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:scroll.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:scroll.trailingAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:scroll.bottomAnchor],
+        [stack.widthAnchor constraintEqualToAnchor:scroll.widthAnchor],
+        [self.logView.topAnchor constraintEqualToAnchor:scroll.bottomAnchor
             constant:12],
         [self.logView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor
             constant:8],

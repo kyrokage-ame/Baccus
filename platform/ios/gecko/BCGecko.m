@@ -7,8 +7,12 @@
 #import <signal.h>
 #import <fcntl.h>
 #import <string.h>
+#import <errno.h>
+#import <time.h>
+#import <pthread.h>
 #import <execinfo.h>
 #import <mach/mach.h>
+#import <os/proc.h>
 
 extern char **environ;
 
@@ -17,6 +21,22 @@ typedef void (*BCChildProcessInitFn)(void *, id, id);
 typedef id (*BCOpenWindowFn)(NSString *, id, NSDictionary *, BOOL);
 typedef void (*BCVoidFn)(void);
 typedef void (*BCReportJITFn)(int, BOOL, uint64_t, uint64_t);
+
+static struct timespec BCProcessStart;
+static pthread_mutex_t BCLogMutex = PTHREAD_MUTEX_INITIALIZER;
+static int BCLogFd = -1;
+static unsigned long long BCLogSeq = 0;
+static volatile unsigned long long BCFrameCount = 0;
+static volatile long long BCMainProbeSentMs = 0;
+static volatile long long BCMainAckMs = 0;
+static volatile int BCMainProbePending = 0;
+
+static long long BCMonotonicMs(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (long long)(now.tv_sec - BCProcessStart.tv_sec) * 1000
+        + (now.tv_nsec - BCProcessStart.tv_nsec) / 1000000;
+}
 
 static NSString *BCHostDocumentsDir(void) {
     NSString *base = @"/var/mobile/Containers/Data/Application";
@@ -59,26 +79,109 @@ NSString *BCStartupLogFilePath(void) {
     return BCStartupLogPath();
 }
 
-static uint64_t BCMemoryFootprint(void) {
+static void BCMemoryInfo(uint64_t *footprint, uint64_t *resident,
+                         uint64_t *available) {
     task_vm_info_data_t info;
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     kern_return_t result = task_info(mach_task_self(), TASK_VM_INFO,
         (task_info_t)&info, &count);
-    if (result != KERN_SUCCESS) return 0;
-    return info.phys_footprint;
+    if (footprint) *footprint = result == KERN_SUCCESS
+        ? (uint64_t)info.phys_footprint : 0;
+    if (resident) *resident = result == KERN_SUCCESS
+        ? (uint64_t)info.resident_size : 0;
+    if (available) *available = (uint64_t)os_proc_available_memory();
 }
 
-static void BCSignalHandler(int signalNumber, siginfo_t *info, void *context) {
+static int BCThreadCount(void) {
+    thread_act_array_t threads = NULL;
+    mach_msg_type_number_t count = 0;
+    kern_return_t result = task_threads(mach_task_self(), &threads, &count);
+    if (result != KERN_SUCCESS) return -1;
+    for (mach_msg_type_number_t i = 0; i < count; i++)
+        mach_port_deallocate(mach_task_self(), threads[i]);
+    vm_deallocate(mach_task_self(), (vm_address_t)threads,
+        count * sizeof(thread_t));
+    return (int)count;
+}
+
+static double BCCpuSeconds(void) {
+    task_basic_info_data_t info;
+    mach_msg_type_number_t count = TASK_BASIC_INFO_COUNT;
+    kern_return_t result = task_info(mach_task_self(), TASK_BASIC_INFO,
+        (task_info_t)&info, &count);
+    if (result != KERN_SUCCESS) return 0;
+    return info.user_time.seconds + info.user_time.microseconds / 1000000.0
+        + info.system_time.seconds
+        + info.system_time.microseconds / 1000000.0;
+}
+
+void BCStartupLog(NSString *message) {
+    uint64_t footprint = 0;
+    uint64_t available = 0;
+    BCMemoryInfo(&footprint, NULL, &available);
+    uint64_t tid = 0;
+    pthread_threadid_np(NULL, &tid);
+    pthread_mutex_lock(&BCLogMutex);
+    unsigned long long seq = ++BCLogSeq;
+    NSString *line = [NSString stringWithFormat:
+        @"+%lldms seq=%llu pid=%d tid=%llu main=%d mem=%lluMB avail=%lluMB %@\n",
+        BCMonotonicMs(), seq, (int)getpid(), (unsigned long long)tid,
+        [NSThread isMainThread] ? 1 : 0,
+        (unsigned long long)(footprint / 1048576),
+        (unsigned long long)(available / 1048576), message ?: @""];
+    if (BCLogFd < 0) {
+        NSString *path = BCStartupLogPath();
+        if (path.length) {
+            [[NSFileManager defaultManager]
+                createDirectoryAtPath:path.stringByDeletingLastPathComponent
+                withIntermediateDirectories:YES attributes:nil error:nil];
+            BCLogFd = open(path.fileSystemRepresentation,
+                O_WRONLY | O_CREAT | O_APPEND, 0644);
+        }
+    }
+    if (BCLogFd >= 0) {
+        NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
+        const char *bytes = data.bytes;
+        NSUInteger left = data.length;
+        while (left > 0) {
+            ssize_t written = write(BCLogFd, bytes, left);
+            if (written <= 0) break;
+            bytes += written;
+            left -= (NSUInteger)written;
+        }
+    }
+    pthread_mutex_unlock(&BCLogMutex);
+#ifndef BACCUS_DIAG
+    NSLog(@"Baccus %@", message);
+#endif
+}
+
+static const int BCSignals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV,
+    SIGSYS, SIGTRAP, SIGTERM, SIGQUIT};
+static struct sigaction BCPreviousActions[16];
+static NSUncaughtExceptionHandler *BCPreviousExceptionHandler = NULL;
+
+static void BCSignalHandler(int signalNumber, siginfo_t *info,
+                            void *context) {
     const char *env = getenv("MOZ_BACCUS_STARTUP_LOG");
     if (env && env[0]) {
         int fd = open(env, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) {
-            char buffer[192];
+            uint64_t footprint = 0;
+            uint64_t available = 0;
+            BCMemoryInfo(&footprint, NULL, &available);
+            uint64_t tid = 0;
+            pthread_threadid_np(NULL, &tid);
+            char buffer[320];
             int length = snprintf(buffer, sizeof(buffer),
-                "signal %d code=%d addr=%p pid=%d mem=%lluMB\n",
-                signalNumber, info ? info->si_code : 0,
-                info ? info->si_addr : NULL, (int)getpid(),
-                (unsigned long long)(BCMemoryFootprint() / 1048576));
+                "+%lldms SIGNAL %d (%s) code=%d addr=%p pid=%d tid=%llu "
+                "mem=%lluMB avail=%lluMB frames=%llu\n",
+                BCMonotonicMs(), signalNumber, strsignal(signalNumber),
+                info ? info->si_code : 0, info ? info->si_addr : NULL,
+                (int)getpid(), (unsigned long long)tid,
+                (unsigned long long)(footprint / 1048576),
+                (unsigned long long)(available / 1048576),
+                BCFrameCount);
             if (length > 0) write(fd, buffer, (size_t)length);
             void *frames[64];
             int frameCount = backtrace(frames, 64);
@@ -88,17 +191,70 @@ static void BCSignalHandler(int signalNumber, siginfo_t *info, void *context) {
             close(fd);
         }
     }
+    for (NSUInteger i = 0; i < sizeof(BCSignals) / sizeof(BCSignals[0]);
+         i++) {
+        if (BCSignals[i] != signalNumber) continue;
+        struct sigaction previous = BCPreviousActions[i];
+        if (previous.sa_flags & SA_SIGINFO) {
+            if (previous.sa_sigaction
+                && previous.sa_sigaction != BCSignalHandler) {
+                previous.sa_sigaction(signalNumber, info, context);
+                return;
+            }
+        } else if (previous.sa_handler != SIG_DFL
+                   && previous.sa_handler != SIG_IGN
+                   && previous.sa_handler != NULL) {
+            previous.sa_handler(signalNumber);
+            return;
+        }
+        break;
+    }
     signal(signalNumber, SIG_DFL);
     raise(signalNumber);
+    _exit(128 + signalNumber);
 }
-
-void BCStartupLog(NSString *message);
 
 static void BCExceptionHandler(NSException *exception) {
     BCStartupLog([NSString stringWithFormat:
-        @"uncaught exception %@ %@\n%@",
-        exception.name, exception.reason,
+        @"EXCEPTION %@ %@\n%@", exception.name, exception.reason,
         [exception.callStackSymbols componentsJoinedByString:@"\n"]]);
+    if (BCPreviousExceptionHandler
+        && BCPreviousExceptionHandler != BCExceptionHandler)
+        BCPreviousExceptionHandler(exception);
+}
+
+static void BCInstallSignalHandlers(BOOL logReplacement) {
+    for (NSUInteger i = 0; i < sizeof(BCSignals) / sizeof(BCSignals[0]);
+         i++) {
+        struct sigaction current;
+        memset(&current, 0, sizeof(current));
+        sigaction(BCSignals[i], NULL, &current);
+        BOOL ours = (current.sa_flags & SA_SIGINFO)
+            && current.sa_sigaction == BCSignalHandler;
+        if (ours) continue;
+        if (logReplacement)
+            BCStartupLog([NSString stringWithFormat:
+                @"signal handler replaced sig=%d (%s) handler=%p reinstall",
+                BCSignals[i], strsignal(BCSignals[i]),
+                (current.sa_flags & SA_SIGINFO)
+                    ? (void *)current.sa_sigaction
+                    : (void *)current.sa_handler]);
+        BCPreviousActions[i] = current;
+        struct sigaction action;
+        memset(&action, 0, sizeof(action));
+        action.sa_sigaction = BCSignalHandler;
+        action.sa_flags = SA_SIGINFO;
+        sigemptyset(&action.sa_mask);
+        sigaction(BCSignals[i], &action, NULL);
+    }
+    NSUncaughtExceptionHandler *current =
+        NSGetUncaughtExceptionHandler();
+    if (current != BCExceptionHandler) {
+        if (logReplacement && current)
+            BCStartupLog(@"exception handler replaced reinstall");
+        BCPreviousExceptionHandler = current;
+        NSSetUncaughtExceptionHandler(BCExceptionHandler);
+    }
 }
 
 void BCReinstallCrashLog(void) {
@@ -106,49 +262,199 @@ void BCReinstallCrashLog(void) {
     if (path.length)
         setenv("MOZ_BACCUS_STARTUP_LOG",
             path.fileSystemRepresentation, 1);
-    NSSetUncaughtExceptionHandler(BCExceptionHandler);
-    int signals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGSYS,
-        SIGTRAP};
-    struct sigaction action;
-    memset(&action, 0, sizeof(action));
-    action.sa_sigaction = BCSignalHandler;
-    action.sa_flags = SA_SIGINFO;
-    sigemptyset(&action.sa_mask);
-    for (NSUInteger i = 0; i < sizeof(signals) / sizeof(signals[0]); i++)
-        sigaction(signals[i], &action, NULL);
+    BCInstallSignalHandlers(NO);
+}
+
+static void BCAtexitLog(void) {
+    const char *env = getenv("MOZ_BACCUS_STARTUP_LOG");
+    if (!env || !env[0]) return;
+    int fd = open(env, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0) return;
+    char buffer[160];
+    int length = snprintf(buffer, sizeof(buffer),
+        "+%lldms atexit pid=%d frames=%llu\n", BCMonotonicMs(),
+        (int)getpid(), BCFrameCount);
+    if (length > 0) write(fd, buffer, (size_t)length);
+    fsync(fd);
+    close(fd);
+}
+
+typedef struct {
+    int pid;
+    char type[48];
+    long long startMs;
+    int alive;
+} BCChildRecord;
+static BCChildRecord BCChildren[16];
+static pthread_mutex_t BCChildrenMutex = PTHREAD_MUTEX_INITIALIZER;
+
+void BCNoteChildPID(int pid, NSString *processType) {
+    if (pid <= 0) return;
+    pthread_mutex_lock(&BCChildrenMutex);
+    for (int i = 0; i < 16; i++) {
+        if (BCChildren[i].pid == pid && BCChildren[i].alive) {
+            pthread_mutex_unlock(&BCChildrenMutex);
+            return;
+        }
+    }
+    for (int i = 0; i < 16; i++) {
+        if (BCChildren[i].pid == 0 || !BCChildren[i].alive) {
+            BCChildren[i].pid = pid;
+            BCChildren[i].startMs = BCMonotonicMs();
+            BCChildren[i].alive = 1;
+            strncpy(BCChildren[i].type,
+                processType.UTF8String ?: "", 47);
+            BCChildren[i].type[47] = '\0';
+            break;
+        }
+    }
+    pthread_mutex_unlock(&BCChildrenMutex);
+}
+
+void BCNoteFrame(void) {
+    unsigned long long count = __sync_add_and_fetch(&BCFrameCount, 1);
+    if (count == 1)
+        BCStartupLog(@"first frame rendered");
+}
+
+static long long BCMainLagMs(void) {
+    if (!BCMainProbePending) return 0;
+    long long lag = BCMonotonicMs() - BCMainProbeSentMs;
+    return lag > 0 ? lag : 0;
+}
+
+NSString *BCDiagMonitorSummary(void) {
+    uint64_t footprint = 0;
+    uint64_t available = 0;
+    BCMemoryInfo(&footprint, NULL, &available);
+    return [NSString stringWithFormat:
+        @"mem=%lluMB avail=%lluMB lag=%lldms frames=%llu threads=%d",
+        (unsigned long long)(footprint / 1048576),
+        (unsigned long long)(available / 1048576), BCMainLagMs(),
+        BCFrameCount, BCThreadCount()];
+}
+
+static void *BCMonitorMain(void *unused) {
+    long long tick = 0;
+    for (;;) {
+        long long elapsed = BCMonotonicMs();
+        long intervalUs;
+#ifdef BACCUS_DIAG
+        if (elapsed < 180000) intervalUs = 250000;
+        else if (elapsed < 600000) intervalUs = 1000000;
+        else intervalUs = 5000000;
+#else
+        if (elapsed >= 60000) break;
+        intervalUs = 1000000;
+#endif
+        usleep((useconds_t)intervalUs);
+        tick++;
+        if (!BCMainProbePending) {
+            BCMainProbeSentMs = BCMonotonicMs();
+            BCMainProbePending = 1;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                BCMainAckMs = BCMonotonicMs();
+                BCMainProbePending = 0;
+            });
+        }
+#ifdef BACCUS_DIAG
+        BCInstallSignalHandlers(YES);
+#endif
+        pthread_mutex_lock(&BCChildrenMutex);
+        for (int i = 0; i < 16; i++) {
+            if (!BCChildren[i].pid || !BCChildren[i].alive) continue;
+            errno = 0;
+            if (kill(BCChildren[i].pid, 0) != 0 && errno == ESRCH) {
+                BCChildren[i].alive = 0;
+                BCStartupLog([NSString stringWithFormat:
+                    @"child died pid=%d type=%s after=%lldms",
+                    BCChildren[i].pid, BCChildren[i].type,
+                    BCMonotonicMs() - BCChildren[i].startMs]);
+            }
+        }
+        pthread_mutex_unlock(&BCChildrenMutex);
+        uint64_t footprint = 0;
+        uint64_t resident = 0;
+        uint64_t available = 0;
+        BCMemoryInfo(&footprint, &resident, &available);
+        NSMutableString *children = [NSMutableString string];
+        pthread_mutex_lock(&BCChildrenMutex);
+        for (int i = 0; i < 16; i++) {
+            if (BCChildren[i].pid && BCChildren[i].alive)
+                [children appendFormat:@"%s%d:%s",
+                    children.length ? "," : "", BCChildren[i].pid,
+                    BCChildren[i].type];
+        }
+        pthread_mutex_unlock(&BCChildrenMutex);
+        BCStartupLog([NSString stringWithFormat:
+            @"heartbeat tick=%lld mem=%lluMB resident=%lluMB "
+            @"avail=%lluMB lag=%lldms frames=%llu threads=%d cpu=%.1fs "
+            @"children=[%@]",
+            tick, (unsigned long long)(footprint / 1048576),
+            (unsigned long long)(resident / 1048576),
+            (unsigned long long)(available / 1048576), BCMainLagMs(),
+            BCFrameCount, BCThreadCount(), BCCpuSeconds(), children]);
+    }
+    return NULL;
 }
 
 void BCInstallCrashLog(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        clock_gettime(CLOCK_MONOTONIC, &BCProcessStart);
+        NSString *bundle = [[NSBundle mainBundle] bundlePath];
+        BOOL isExtension =
+            [bundle.pathExtension isEqualToString:@"appex"];
+        NSString *path = BCStartupLogPath();
+        if (path.length && !isExtension) {
+            NSFileManager *fm = [NSFileManager defaultManager];
+            NSDictionary *attrs =
+                [fm attributesOfItemAtPath:path error:nil];
+            if ([attrs fileSize] > 4194304) {
+                NSString *old = [path stringByAppendingString:@".old"];
+                [fm removeItemAtPath:old error:nil];
+                [fm moveItemAtPath:path toPath:old error:nil];
+            }
+        }
         BCReinstallCrashLog();
+        atexit(BCAtexitLog);
+#ifdef BACCUS_DIAG
+        if (path.length) {
+            int fd = open(path.fileSystemRepresentation,
+                O_WRONLY | O_CREAT | O_APPEND, 0644);
+            if (fd >= 0) {
+                dup2(fd, STDOUT_FILENO);
+                dup2(fd, STDERR_FILENO);
+                if (fd > STDERR_FILENO) close(fd);
+                setvbuf(stdout, NULL, _IOLBF, 0);
+                setvbuf(stderr, NULL, _IOLBF, 0);
+            }
+        }
+#endif
+        BCStartupLog([NSString stringWithFormat:
+            @"=== launch pid=%d bundle=%@ date=%@ diag=%d ===",
+            (int)getpid(), bundle ?: @"", [NSDate date],
+#ifdef BACCUS_DIAG
+            1
+#else
+            0
+#endif
+        ]);
+        dispatch_source_t pressure = dispatch_source_create(
+            DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
+            DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL,
+            dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+        dispatch_source_set_event_handler(pressure, ^{
+            unsigned long flags = dispatch_source_get_data(pressure);
+            BCStartupLog([NSString stringWithFormat:
+                @"memory pressure flags=%lu %@", flags,
+                BCDiagMonitorSummary()]);
+        });
+        dispatch_resume(pressure);
+        pthread_t thread;
+        if (pthread_create(&thread, NULL, BCMonitorMain, NULL) == 0)
+            pthread_detach(thread);
     });
-}
-
-void BCStartupLog(NSString *message) {
-    static NSLock *lock;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ lock = [[NSLock alloc] init]; });
-    NSString *line = [NSString stringWithFormat:
-        @"%@ pid=%d mem=%lluMB %@\n", [NSDate date], (int)getpid(),
-        (unsigned long long)(BCMemoryFootprint() / 1048576),
-        message ?: @""];
-    NSLog(@"Baccus %@", message);
-    NSString *path = BCStartupLogPath();
-    if (!path.length) return;
-    [lock lock];
-    [[NSFileManager defaultManager]
-        createDirectoryAtPath:path.stringByDeletingLastPathComponent
-        withIntermediateDirectories:YES attributes:nil error:nil];
-    int fd = open(path.fileSystemRepresentation,
-        O_WRONLY | O_CREAT | O_APPEND, 0644);
-    if (fd >= 0) {
-        NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
-        write(fd, data.bytes, data.length);
-        fsync(fd);
-        close(fd);
-    }
-    [lock unlock];
 }
 
 static NSString *BCAppBundlePath(void) {
@@ -166,14 +472,22 @@ static void *BCXULHandle(void) {
     dispatch_once(&once, ^{
         NSString *path = [BCAppBundlePath()
             stringByAppendingPathComponent:@"Frameworks/XUL"];
-        BCStartupLog([NSString stringWithFormat:@"dlopen %@", path]);
+        NSDictionary *attrs = [[NSFileManager defaultManager]
+            attributesOfItemAtPath:path error:nil];
+        BCStartupLog([NSString stringWithFormat:
+            @"dlopen enter path=%@ size=%llu", path,
+            (unsigned long long)[attrs fileSize]]);
+        long long started = BCMonotonicMs();
         handle = dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
         if (!handle) {
             const char *error = dlerror();
             BCStartupLog([NSString stringWithFormat:
-                @"dlopen failed: %s", error ?: "unknown"]);
+                @"dlopen failed ms=%lld error=%s",
+                BCMonotonicMs() - started, error ?: "unknown"]);
         } else {
-            BCStartupLog(@"dlopen ok");
+            BCStartupLog([NSString stringWithFormat:
+                @"dlopen ok ms=%lld handle=%p",
+                BCMonotonicMs() - started, handle]);
         }
     });
     return handle;
@@ -182,7 +496,8 @@ static void *BCXULHandle(void) {
 static void *BCSymbol(const char *name) {
     void *handle = BCXULHandle();
     void *sym = handle ? dlsym(handle, name) : NULL;
-    if (!sym) NSLog(@"Baccus Gecko symbol missing: %s", name);
+    BCStartupLog([NSString stringWithFormat:@"dlsym %s %@",
+        name, sym ? @"ok" : @"missing"]);
     return sym;
 }
 
@@ -200,8 +515,8 @@ NSString *BCDiagDlopenCheck(void) {
     NSMutableString *result = [NSMutableString stringWithString:@"1: dlopen ok"];
     for (NSUInteger i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         void *sym = dlsym(handle, names[i]);
-        BCStartupLog([NSString stringWithFormat:@"DIAG symbol %s %@",
-            names[i], sym ? @"ok" : @"missing"]);
+        BCStartupLog([NSString stringWithFormat:@"DIAG symbol %s %@ addr=%p",
+            names[i], sym ? @"ok" : @"missing", sym]);
         [result appendFormat:@"\n%s: %@", names[i],
             sym ? @"ok" : @"missing"];
     }
@@ -253,6 +568,10 @@ static void BCPrepareEnvironment(void) {
     setenv("TMPDIR", tmp.fileSystemRepresentation, 0);
     setenv("MOZ_DISABLE_CRASHREPORTER", "1", 0);
     setenv("MOZ_CRASHREPORTER_DISABLE", "1", 0);
+    BCStartupLog([NSString stringWithFormat:
+        @"prepareEnvironment appData=%@ localData=%@ tmp=%@ profile=%@ "
+        @"home=%s", appData, localData, tmp, profile,
+        getenv("HOME") ?: ""]);
 }
 
 @interface BCGeckoDispatcher ()
@@ -260,6 +579,19 @@ static void BCPrepareEnvironment(void) {
 @property (nonatomic, strong) NSMutableArray *queue;
 @property (nonatomic, strong) NSMutableDictionary *listeners;
 @end
+
+static volatile long long BCTrafficCount = 0;
+
+static void BCTrafficLog(NSString *message) {
+#ifdef BACCUS_DIAG
+    long long count = __sync_add_and_fetch(&BCTrafficCount, 1);
+    if (count <= 3000) BCStartupLog(message);
+    else if (count == 3001)
+        BCStartupLog(@"traffic log cap reached");
+#else
+    (void)message;
+#endif
+}
 
 @implementation BCGeckoDispatcher
 
@@ -292,6 +624,8 @@ static void BCPrepareEnvironment(void) {
 - (void)deliverType:(NSString *)type
             message:(id)message
            callback:(id<EventCallback>)callback {
+    BCTrafficLog([NSString stringWithFormat:
+        @"dispatch->swift type=%@ callback=%d", type, callback != nil]);
     NSArray *handlers = [self handlersForType:type];
     BCGeckoEventHandler wildcard = self.wildcardHandler;
     void (^run)(void) = ^{
@@ -306,6 +640,9 @@ static void BCPrepareEnvironment(void) {
 }
 
 - (void)attach:(id<GeckoEventDispatcher>)gecko {
+    BCStartupLog([NSString stringWithFormat:
+        @"dispatcher attach gecko=%@ queued=%lu",
+        gecko ? @"yes" : @"no", (unsigned long)self.queue.count]);
     self.gecko = gecko;
 }
 
@@ -331,6 +668,8 @@ static void BCPrepareEnvironment(void) {
         self.queue = nil;
     }
     for (NSDictionary *item in pending) {
+        BCTrafficLog([NSString stringWithFormat:
+            @"dispatch->gecko(queued) type=%@", item[@"type"]]);
         id callback = item[@"callback"];
         [self.gecko dispatchToGecko:item[@"type"]
                             message:item[@"message"] == [NSNull null] ? nil : item[@"message"]
@@ -346,6 +685,10 @@ static void BCPrepareEnvironment(void) {
              message:(id)message
             callback:(id<EventCallback>)callback {
     NSArray *handlers = [self handlersForType:type];
+    BCTrafficLog([NSString stringWithFormat:
+        @"dispatch type=%@ handlers=%lu queued=%d gecko=%d", type,
+        (unsigned long)handlers.count, self.queue != nil,
+        self.gecko != nil]);
     if (handlers.count > 0) {
         [self deliverType:type message:message callback:callback];
         return;
@@ -406,6 +749,8 @@ static void BCPrepareEnvironment(void) {
 }
 
 - (id<SwiftEventDispatcher>)dispatcherByName:(const char *)name {
+    BCStartupLog([NSString stringWithFormat:
+        @"dispatcherByName %s", name ?: ""]);
     return [self dispatcherNamed:[NSString stringWithUTF8String:name]];
 }
 
@@ -413,6 +758,7 @@ static void BCPrepareEnvironment(void) {
     int childPid = pid.intValue;
     BCStartupLog([NSString stringWithFormat:
         @"child started pid=%d type=%@", childPid, processType]);
+    BCNoteChildPID(childPid, processType);
     [self.runtimeDispatcherObject deliverType:@"GeckoRuntime.ChildProcessDidStart"
                                       message:@{@"pid": pid ?: @0,
                                                 @"processType": processType ?: @""}
@@ -426,16 +772,30 @@ static void BCPrepareEnvironment(void) {
             snprintf(pidText, sizeof(pidText), "%d", childPid);
             char *args[] = {(char *)helper.fileSystemRepresentation, pidText, NULL};
             pid_t spawned = 0;
-            if (posix_spawn(&spawned, args[0], NULL, NULL, args, environ) == 0) {
+            int spawnResult = posix_spawn(&spawned, args[0], NULL, NULL,
+                args, environ);
+            BCStartupLog([NSString stringWithFormat:
+                @"jit helper spawn pid=%d result=%d spawned=%d",
+                childPid, spawnResult, (int)spawned]);
+            if (spawnResult == 0) {
                 int status = 0;
                 waitpid(spawned, &status, 0);
+                BCStartupLog([NSString stringWithFormat:
+                    @"jit helper exit pid=%d status=%d exited=%d code=%d "
+                    @"signal=%d", childPid, status,
+                    WIFEXITED(status) ? 1 : 0,
+                    WIFEXITED(status) ? WEXITSTATUS(status) : -1,
+                    WIFSIGNALED(status) ? WTERMSIG(status) : 0]);
                 ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
             }
         }
         BCStartupLog([NSString stringWithFormat:
             @"jit pid=%d ok=%d", childPid, ok]);
         BCReportJITFn report = (BCReportJITFn)BCSymbol("ReportJITStatusForChild");
+        BCStartupLog([NSString stringWithFormat:
+            @"ReportJITStatusForChild enter pid=%d ok=%d", childPid, ok]);
         if (report) report(childPid, ok, 0, 0);
+        BCStartupLog(@"ReportJITStatusForChild returned");
     });
 }
 
@@ -488,6 +848,10 @@ static void BCPrepareEnvironment(void) {
 }
 
 - (void)open {
+    BCStartupLog([NSString stringWithFormat:
+        @"session open enter id=%@ alreadyOpen=%d private=%d",
+        [self.sessionId substringToIndex:8], self.window != nil,
+        self.privateMode]);
     if (self.window) return;
     NSDictionary *settings = @{
         @"chromeUri": [NSNull null],
@@ -517,18 +881,25 @@ static void BCPrepareEnvironment(void) {
         return;
     }
     BCStartupLog(@"GeckoViewOpenWindow enter");
+    long long started = BCMonotonicMs();
     self.window = openWindow(self.sessionId, self.dispatcher,
                              @{@"settings": settings, @"modules": modules},
                              self.privateMode);
+    UIView *view = self.window.view;
     BCStartupLog([NSString stringWithFormat:
-        @"GeckoViewOpenWindow returned window=%@ view=%@",
-        self.window ? @"yes" : @"no",
-        self.window.view ? @"yes" : @"no"]);
+        @"GeckoViewOpenWindow returned ms=%lld window=%@ view=%@ "
+        @"viewClass=%@ frame=%@",
+        BCMonotonicMs() - started, self.window ? @"yes" : @"no",
+        view ? @"yes" : @"no",
+        view ? NSStringFromClass(view.class) : @"",
+        view ? NSStringFromCGRect(view.frame) : @""]);
 }
 
 - (void)close {
+    BCStartupLog(@"session close enter");
     [self.window close];
     self.window = nil;
+    BCStartupLog(@"session close done");
 }
 
 - (void)dispatchType:(NSString *)type message:(id)message {
@@ -565,12 +936,16 @@ static void BCPrepareEnvironment(void) {
 }
 
 - (void)setActive:(BOOL)active {
+    BCStartupLog([NSString stringWithFormat:
+        @"session setActive=%d open=%d", active, self.isOpen]);
     [self dispatchType:@"GeckoView:SetActive" message:@{@"active": @(active)}];
 }
 
 @end
 
 void BCGeckoSetDefaultPrefs(NSDictionary<NSString *, id> *prefs) {
+    BCStartupLog([NSString stringWithFormat:
+        @"SetDefaultPrefs count=%lu", (unsigned long)prefs.count]);
     [[BCGeckoRuntime sharedRuntime].runtimeDispatcherObject
         dispatchType:@"GeckoView:SetDefaultPrefs" message:prefs];
 }
@@ -612,7 +987,11 @@ static NSDictionary *BCLightweightPrefs(void) {
 
 int BCGeckoMain(int argc, char *argv[]) {
     BCInstallCrashLog();
-    BCStartupLog(@"BCGeckoMain enter");
+    NSMutableString *args = [NSMutableString string];
+    for (int i = 0; i < argc; i++)
+        [args appendFormat:@"%s%s", i ? " " : "", argv[i] ?: ""];
+    BCStartupLog([NSString stringWithFormat:
+        @"BCGeckoMain enter argc=%d argv=%@", argc, args]);
     BCPrepareEnvironment();
     BCGeckoSetDefaultPrefs(BCLightweightPrefs());
     BCMainProcessInitFn mainInit = (BCMainProcessInitFn)BCSymbol("MainProcessInit");
@@ -620,10 +999,13 @@ int BCGeckoMain(int argc, char *argv[]) {
         BCStartupLog(@"MainProcessInit missing");
         return 255;
     }
-    BCStartupLog(@"MainProcessInit enter");
+    BCStartupLog([NSString stringWithFormat:
+        @"MainProcessInit enter %@", BCDiagMonitorSummary()]);
+    long long started = BCMonotonicMs();
     int result = mainInit(argc, argv, [BCGeckoRuntime sharedRuntime]);
     BCStartupLog([NSString stringWithFormat:
-        @"MainProcessInit returned %d", result]);
+        @"MainProcessInit returned %d ms=%lld %@", result,
+        BCMonotonicMs() - started, BCDiagMonitorSummary()]);
     return result;
 }
 
@@ -646,7 +1028,10 @@ void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> proc
         BCStartupLog(@"ChildProcessInit missing");
         return;
     }
-    BCStartupLog(@"ChildProcessInit enter");
+    BCStartupLog([NSString stringWithFormat:
+        @"ChildProcessInit enter connection=%p process=%@ %@",
+        (void *)connection, process ? @"yes" : @"no",
+        BCDiagMonitorSummary()]);
     childInit((void *)connection, process, [BCGeckoRuntime sharedRuntime]);
     BCStartupLog(@"ChildProcessInit returned");
 }

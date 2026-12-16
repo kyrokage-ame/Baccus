@@ -16,13 +16,17 @@ extern int NSExtensionMain(int argc, char *argv[]);
 @implementation BaccusHelperMain
 
 - (void)lockdownSandbox:(NSString *)revision {
-    NSLog(@"Baccus Helper lockdownSandbox %@", revision);
+    BCStartupLog([NSString stringWithFormat:
+        @"Helper lockdownSandbox revision=%@", revision ?: @""]);
 }
 
 - (void)beginRequestWithExtensionContext:(NSExtensionContext *)context {
     static BaccusHelperMain *retained = nil;
     retained = self;
-    BCStartupLog(@"Helper beginRequest");
+    BCStartupLog([NSString stringWithFormat:
+        @"Helper beginRequest items=%lu started=%d %@",
+        (unsigned long)context.inputItems.count, self.started,
+        BCDiagMonitorSummary()]);
     NSXPCListenerEndpoint *endpoint = nil;
     for (NSExtensionItem *item in context.inputItems) {
         id value = item.userInfo[@"BaccusXPCListenerEndpoint"];
@@ -37,10 +41,18 @@ extern int NSExtensionMain(int argc, char *argv[]);
     }
     if (self.started) return;
     self.started = YES;
+    BCStartupLog(@"Helper endpoint found");
     self.connection = [[NSXPCConnection alloc] initWithListenerEndpoint:endpoint];
     self.connection.remoteObjectInterface =
         [NSXPCInterface interfaceWithProtocol:@protocol(BaccusBootstrapPing)];
+    self.connection.interruptionHandler = ^{
+        BCStartupLog(@"Helper XPC interruption");
+    };
+    self.connection.invalidationHandler = ^{
+        BCStartupLog(@"Helper XPC invalidation");
+    };
     [self.connection resume];
+    BCStartupLog(@"Helper XPC connection resumed");
     void *xpc = BCGeckoXPCConnectionFromNSXPC(self.connection);
     if (!xpc || xpc_get_type((__bridge xpc_object_t)xpc) != XPC_TYPE_CONNECTION) {
         BCStartupLog(@"Helper bridge failed");
@@ -55,7 +67,8 @@ extern int NSExtensionMain(int argc, char *argv[]);
 }
 
 - (void)cancelRequestWithError:(NSError *)error {
-    NSLog(@"Baccus Helper cancelled %@", error);
+    BCStartupLog([NSString stringWithFormat:
+        @"Helper cancelled error=%@", error]);
 }
 
 @end
@@ -63,7 +76,12 @@ extern int NSExtensionMain(int argc, char *argv[]);
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         BCInstallCrashLog();
-        BCStartupLog(@"Helper main enter");
+        NSMutableString *args = [NSMutableString string];
+        for (int i = 0; i < argc; i++)
+            [args appendFormat:@"%s%s", i ? " " : "", argv[i] ?: ""];
+        BCStartupLog([NSString stringWithFormat:
+            @"Helper main enter argc=%d argv=%@ log=%@", argc, args,
+            BCStartupLogFilePath() ?: @""]);
         return NSExtensionMain(argc, argv);
     }
 }

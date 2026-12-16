@@ -50,6 +50,9 @@ static NSError *BCBackendError(NSString *message) {
 @implementation BCBackendContainerView
 - (void)didMoveToWindow {
     [super didMoveToWindow];
+    BCStartupLog([NSString stringWithFormat:
+        @"backend container didMoveToWindow inWindow=%d frame=%@",
+        self.window != nil, NSStringFromCGRect(self.frame)]);
     if (self.windowChanged) self.windowChanged(self.window != nil);
 }
 @end
@@ -147,12 +150,20 @@ static NSError *BCBackendError(NSString *message) {
         | UIViewAutoresizingFlexibleHeight;
     view.backgroundColor = [UIColor whiteColor];
     [self.container addSubview:view];
+    BCStartupLog([NSString stringWithFormat:
+        @"backend view added class=%@ frame=%@",
+        NSStringFromClass(view.class), NSStringFromCGRect(view.frame)]);
     [self applySettings];
+    BCStartupLog(@"backend settings applied");
     [self updateActive];
+    BCStartupLog([NSString stringWithFormat:
+        @"backend active updated inWindow=%d suspended=%d pending=%@",
+        self.inWindow, self.suspended, self.pendingURL ?: @""]);
     if (self.pendingURL.length) {
         NSString *url = self.pendingURL;
         self.pendingURL = nil;
         [self.geckoSession loadURI:url];
+        BCStartupLog(@"backend pendingURL dispatched");
     }
 }
 
@@ -168,6 +179,9 @@ static NSError *BCBackendError(NSString *message) {
 }
 
 - (void)loadURLString:(NSString *)urlString {
+    BCStartupLog([NSString stringWithFormat:
+        @"backend loadURLString url=%@ closed=%d open=%d",
+        urlString ?: @"", self.closed, self.geckoSession.isOpen]);
     if (self.closed) return;
     NSString *url = urlString.length ? urlString : @"about:blank";
     self.currentURL = url;
@@ -611,6 +625,9 @@ static NSError *BCBackendError(NSString *message) {
 - (void)startWithProfileDir:(NSString *)profileDir
     prefs:(NSDictionary *)prefs
     completion:(void (^)(BOOL, NSError *))completion {
+    BCStartupLog([NSString stringWithFormat:
+        @"backend start profileDir=%@ prefs=%lu", profileDir ?: @"",
+        (unsigned long)prefs.count]);
     self.profileDir = profileDir;
     NSMutableDictionary *merged =
         [NSMutableDictionary dictionaryWithDictionary:prefs ?: @{}];
@@ -622,6 +639,7 @@ static NSError *BCBackendError(NSString *message) {
     merged[@"network.http.max-connections"] = @48;
     BCGeckoSetDefaultPrefs(merged);
     self.started = YES;
+    BCStartupLog(@"backend start done");
     if (completion) completion(YES, nil);
 }
 
@@ -640,10 +658,14 @@ static NSError *BCBackendError(NSString *message) {
 
 - (id<BCGeckoBackendSession>)createBackendSessionForEngineSession:
     (BCEngineSession *)session private:(BOOL)isPrivate {
+    BCStartupLog([NSString stringWithFormat:
+        @"backend createSession private=%d sessions=%lu", isPrivate,
+        (unsigned long)self.sessions.count]);
     BCGeckoBackendSession *backendSession =
         [[BCGeckoBackendSession alloc] initWithEngineSession:session
             backend:self private:isPrivate];
     [self.sessions addObject:backendSession];
+    BCStartupLog(@"backend createSession done");
     return backendSession;
 }
 
