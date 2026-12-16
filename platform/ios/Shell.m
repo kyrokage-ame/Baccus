@@ -1,6 +1,5 @@
 #import <UIKit/UIKit.h>
 #import "Engine.h"
-#import "Diag.h"
 #import "gecko/BCGecko.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
@@ -3939,6 +3938,7 @@ static NSString *BCHostOfUrl(NSString *url) {
     self.tableView.tableHeaderView = search;
     self.query = @"";
 }
+
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     BCApplyThemeToVC(self);
@@ -11838,7 +11838,12 @@ static void BCHaptic(void) {
 @property (nonatomic, strong) NSMutableArray<BCTab *> *tabs;
 @property (nonatomic) NSInteger currentIndex;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *closedTabs;
+@property (nonatomic, strong) UIView *engineBanner;
+@property (nonatomic, strong) UILabel *engineBannerLabel;
+@property (nonatomic) BOOL firstTabShown;
 - (void)showCurrentTab;
+- (void)showEngineBanner:(NSString *)reason;
+- (void)hideEngineBanner;
 - (void)loadURLString:(NSString *)url inTab:(BCTab *)tab;
 - (void)applyUserAgentForTab:(BCTab *)tab urlString:(NSString *)urlString;
 - (void)releaseSessionOfTab:(BCTab *)tab;
@@ -11927,38 +11932,11 @@ static void BCHaptic(void) {
         @"browser tabs restored count=%lu first=%@",
         (unsigned long)_tabs.count,
         _tabs.firstObject.urlString ?: @""]);
-    if (BCDiagEnabled() && BCDiagLevel() >= 20) {
-        [_tabs removeAllObjects];
-        BCTab *home = [[BCTab alloc] init];
-        home.urlString = @"home://page";
-        home.title = @"";
-        [_tabs addObject:home];
-        _currentIndex = 0;
-        BCStartupLog(@"DIAG auto tabs reset");
-    }
     [BCSharedOverlay() installOn:self];
     BCStartupLog(@"browser overlay installed");
-    BOOL diagHoldTab = BCDiagEnabled()
-        && (BCDiagLevel() == 3 || BCDiagLevel() == 4
-            || BCDiagLevel() >= 20);
-    if (diagHoldTab) {
-        BCStartupLog([NSString stringWithFormat:
-            @"DIAG level=%d tab show held", BCDiagLevel()]);
-    } else {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            BCStartupLog(@"first tab show");
-            [self showCurrentTab];
-            [BCSharedOverlay() refresh];
-            BCStartupLog(@"first tab show done");
-        });
-    }
+    if (BCStartupModeCurrent() != BCStartupModeNormal)
+        [self showEngineBanner:BCStartupModeReason()];
     __weak BCBrowserVC *weak = self;
-    BOOL diagHoldEngine = BCDiagEnabled()
-        && (BCDiagLevel() == 3 || BCDiagLevel() >= 20);
-    if (diagHoldEngine) {
-        BCStartupLog([NSString stringWithFormat:
-            @"DIAG level=%d engine start held", BCDiagLevel()]);
-    } else {
     BCStartupLog(@"engine start enter");
     [[BCEngineRuntime shared] startWithPrefs:BCBuildGeckoPrefs()
         completion:^(BOOL started, NSError *error) {
@@ -11966,32 +11944,18 @@ static void BCHaptic(void) {
                 @"engine start completion started=%d error=%@",
                 started, error.localizedDescription ?: @""]);
             if (!started) {
-                [BCSharedOverlay() refresh];
-                return;
-            }
-            if (BCDiagEnabled() && BCDiagLevel() == 4) {
-                BCStartupLog(@"DIAG level=4 tab show held after engine");
+                if (BCGeckoDisabled())
+                    [weak showEngineBanner:BCStartupModeReason()];
                 [BCSharedOverlay() refresh];
                 return;
             }
             for (BCTab *tab in weak.tabs)
                 if (tab.session && !tab.session.backendAttached)
                     [weak releaseSessionOfTab:tab];
-            [weak showCurrentTab];
+            if (weak.firstTabShown) [weak showCurrentTab];
             [BCSharedOverlay() refresh];
         }];
-    }
     BCStartupLog(@"browser viewDidLoad done");
-#ifdef BACCUS_DIAG
-    if (BCDiagLevel() >= 20) {
-        BCStartupLog(@"DIAG auto schedule step=1 delay=1.0s");
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-            (int64_t)(1.0 * NSEC_PER_SEC)),
-            dispatch_get_main_queue(), ^{
-                [self diagAutoStep:1];
-            });
-    }
-#endif
     [[NSNotificationCenter defaultCenter] addObserver:self
         selector:@selector(saveSession)
         name:UIApplicationDidEnterBackgroundNotification object:nil];
@@ -12007,8 +11971,77 @@ static void BCHaptic(void) {
     [[NSNotificationCenter defaultCenter] addObserver:self
         selector:@selector(appDidBecomeActive)
         name:UIApplicationDidBecomeActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+        selector:@selector(engineFailureNotified:)
+        name:BCGeckoFailureNotification object:nil];
     [self becomeFirstResponder];
 }
+
+- (void)showEngineBanner:(NSString *)reason {
+    if (!self.engineBanner) {
+        self.engineBanner = [[UIView alloc] initWithFrame:CGRectZero];
+        self.engineBanner.backgroundColor = BCHex(@"#fff4e5");
+        self.engineBanner.layer.cornerRadius = 12;
+        self.engineBanner.layer.borderWidth = 1;
+        self.engineBanner.layer.borderColor =
+            BCHex(@"#e0a800").CGColor;
+        self.engineBannerLabel =
+            [[UILabel alloc] initWithFrame:CGRectZero];
+        self.engineBannerLabel.numberOfLines = 0;
+        self.engineBannerLabel.font = [UIFont systemFontOfSize:13];
+        self.engineBannerLabel.textColor = BCHex(@"#15141a");
+        [self.engineBanner addSubview:self.engineBannerLabel];
+        UIButton *retry = [UIButton buttonWithType:UIButtonTypeSystem];
+        retry.tag = 9911;
+        [retry setTitle:@"再試行" forState:UIControlStateNormal];
+        [retry setTitleColor:[UIColor whiteColor]
+            forState:UIControlStateNormal];
+        retry.titleLabel.font =
+            [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        retry.backgroundColor = BCHex(@"#0060df");
+        retry.layer.cornerRadius = 8;
+        [retry addTarget:self action:@selector(engineRetryTapped)
+            forControlEvents:UIControlEventTouchUpInside];
+        [self.engineBanner addSubview:retry];
+        [self.view addSubview:self.engineBanner];
+    }
+    NSString *text = reason.length ? reason
+        : @"ページ表示を開始できませんでした。";
+    self.engineBannerLabel.text = [NSString stringWithFormat:
+        @"%@\nログ: Documents/baccus-startup.txt", text];
+    self.engineBanner.hidden = NO;
+    [self.view bringSubviewToFront:self.engineBanner];
+    [self.view setNeedsLayout];
+    BCStartupLog([NSString stringWithFormat:
+        @"engine banner shown reason=%@", text]);
+}
+
+- (void)hideEngineBanner {
+    self.engineBanner.hidden = YES;
+}
+
+- (void)engineFailureNotified:(NSNotification *)note {
+    NSString *reason = note.userInfo[@"reason"];
+    [self showEngineBanner:reason];
+}
+
+- (void)engineRetryTapped {
+    BCStartupLog([NSString stringWithFormat:
+        @"engine retry tapped mode=%ld",
+        (long)BCStartupModeCurrent()]);
+    if (BCGeckoDisabled()) {
+        BCStartupClearGuard();
+        BCStartupLog(@"engine retry restarting app");
+        exit(0);
+    }
+    BCStartupAllowSessionOpen();
+    [self hideEngineBanner];
+    BCTab *tab = [self currentTab];
+    if (tab) [self releaseSessionOfTab:tab];
+    [self showCurrentTab];
+    [BCSharedOverlay() refresh];
+}
+
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
@@ -12022,107 +12055,30 @@ static void BCHaptic(void) {
     BCStartupLog([NSString stringWithFormat:
         @"browser viewDidAppear window=%d bounds=%@ %@",
         self.view.window != nil, NSStringFromCGRect(self.view.bounds),
-        BCDiagMonitorSummary()]);
-}
-
-#ifdef BACCUS_DIAG
-- (void)diagAutoStep:(int)step {
-    NSArray<NSString *> *names = @[@"", @"画面描画確認", @"エンジン開始",
-        @"セッション作成", @"GeckoViewOpenWindow", @"Web表示を画面へ追加",
-        @"about:blank表示", @"ホーム表示", @"通常表示"];
-    if (step < 1 || step > 8) return;
-    BCDiagStepBegin(step, names[step]);
-    BCTab *tab = [self currentTab];
-    switch (step) {
-        case 1: {
-            [self.view setNeedsLayout];
-            [self.view layoutIfNeeded];
-            [BCSharedOverlay() refresh];
-            UIGraphicsBeginImageContextWithOptions(
-                self.view.bounds.size, YES, 0.25);
-            BOOL drawn = [self.view drawViewHierarchyInRect:
-                self.view.bounds afterScreenUpdates:NO];
-            UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-            UIGraphicsEndImageContext();
-            BCStartupLog([NSString stringWithFormat:
-                @"DIAG step1 snapshot drawn=%d size=%@",
-                drawn, NSStringFromCGSize(image.size)]);
-            break;
-        }
-        case 2: {
-            BCStartupLog(@"engine start enter (diag step2)");
-            [[BCEngineRuntime shared] startWithPrefs:BCBuildGeckoPrefs()
-                completion:^(BOOL started, NSError *error) {
-                    BCStartupLog([NSString stringWithFormat:
-                        @"engine start completion started=%d error=%@",
-                        started, error.localizedDescription ?: @""]);
-                }];
-            break;
-        }
-        case 3: {
-            tab.session = [[BCEngineRuntime shared]
-                createSessionPrivate:tab.isPrivate delegate:self];
-            BCStartupLog([NSString stringWithFormat:
-                @"DIAG step3 session created backendAttached=%d",
-                tab.session.backendAttached]);
-            break;
-        }
-        case 4: {
-            UIView *content = tab.session.contentView;
-            BCStartupLog([NSString stringWithFormat:
-                @"DIAG step4 contentView=%@ class=%@ frame=%@ superview=%d",
-                content ? @"yes" : @"no",
-                content ? NSStringFromClass(content.class) : @"",
-                content ? NSStringFromCGRect(content.frame) : @"",
-                content.superview != nil]);
-            break;
-        }
-        case 5: {
-            tab.session.contentView.frame = self.view.bounds;
-            [self.view insertSubview:tab.session.contentView atIndex:0];
-            [self.view setNeedsLayout];
-            [self.view layoutIfNeeded];
-            [BCSharedOverlay() refresh];
-            BCStartupLog([NSString stringWithFormat:
-                @"DIAG step5 inserted frame=%@ window=%d",
-                NSStringFromCGRect(tab.session.contentView.frame),
-                tab.session.contentView.window != nil]);
-            break;
-        }
-        case 6: {
-            [self applyUserAgentForTab:tab urlString:@"about:blank"];
-            [tab.session loadURLString:@"about:blank"];
-            BCStartupLog(@"DIAG step6 load about:blank dispatched");
-            break;
-        }
-        case 7: {
-            [self loadURLString:@"home://page" inTab:tab];
-            BCStartupLog(@"DIAG step7 load home dispatched");
-            break;
-        }
-        case 8: {
-            [self showCurrentTab];
-            [BCSharedOverlay() refresh];
-            BCStartupLog(@"DIAG step8 normal show done");
-            break;
-        }
-    }
-    BCDiagStepEnd(step);
-    int stopAfter = BCDiagLevel() >= 21 ? BCDiagLevel() - 20 : 8;
-    if (step >= stopAfter) {
-        BCStartupLog([NSString stringWithFormat:
-            @"DIAG AUTO DONE stoppedAfterStep=%d level=%d %@",
-            step, BCDiagLevel(), BCDiagMonitorSummary()]);
-        return;
-    }
-    BCStartupLog([NSString stringWithFormat:
-        @"DIAG auto schedule step=%d delay=2.5s", step + 1]);
+        BCMonitorSummary()]);
+    if (self.firstTabShown) return;
+    self.firstTabShown = YES;
+    BCStartupMarkStage(BCStartupSessionHeld()
+        ? @"session-held" : @"ui");
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-        (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [self diagAutoStep:step + 1];
+        (int64_t)(0.35 * NSEC_PER_SEC)),
+        dispatch_get_main_queue(), ^{
+            BCStartupLog(@"first tab show");
+            @try {
+                [self showCurrentTab];
+            } @catch (NSException *exception) {
+                BCStartupLog([NSString stringWithFormat:
+                    @"first tab show exception name=%@ reason=%@",
+                    exception.name, exception.reason]);
+                [self showEngineBanner:
+                    @"ページ表示を開始できませんでした。"];
+            }
+            [BCSharedOverlay() refresh];
+            if (self.engineBanner && !self.engineBanner.hidden)
+                [self.view bringSubviewToFront:self.engineBanner];
+            BCStartupLog(@"first tab show done");
         });
 }
-#endif
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
@@ -12135,6 +12091,18 @@ static void BCHaptic(void) {
             ? UIEdgeInsetsMake(safe.top + barH, 0, safe.bottom, 0)
             : UIEdgeInsetsMake(safe.top, 0, safe.bottom + barH, 0);
         [session setContentInset:inset];
+    }
+    if (self.engineBanner && !self.engineBanner.hidden) {
+        CGFloat top = self.view.safeAreaInsets.top + 8;
+        if (BCBarOnTop()) top += BCBarHeight() + BCBarMargin();
+        CGFloat width = MAX(200, self.view.bounds.size.width - 24);
+        self.engineBanner.frame =
+            CGRectMake(12, top, width, 76);
+        self.engineBannerLabel.frame =
+            CGRectMake(12, 8, width - 108, 60);
+        UIView *retry = [self.engineBanner viewWithTag:9911];
+        retry.frame = CGRectMake(width - 88, 18, 76, 40);
+        [self.view bringSubviewToFront:self.engineBanner];
     }
     [BCSharedOverlay() refresh];
 }
@@ -12423,6 +12391,11 @@ static void BCHaptic(void) {
 - (void)loadURLString:(NSString *)url {
     BCTab *tab = [self currentTab];
     if (!tab) return;
+    if (BCStartupSessionHeld()) {
+        BCStartupAllowSessionOpen();
+        [self hideEngineBanner];
+        [self releaseSessionOfTab:tab];
+    }
     [self syncHomeWidgets];
     tab.suspended = NO;
     [self loadURLString:url inTab:tab];
@@ -12807,6 +12780,7 @@ static void BCHaptic(void) {
 - (void)engineSession:(BCEngineSession *)session
     didFailWithError:(NSError *)error {
     [BCSharedOverlay() refresh];
+    if (BCGeckoDisabled() || BCStartupSessionHeld()) return;
     if (!session.backendAttached) return;
     if (error.code == NSURLErrorCancelled) return;
     if (session != [self currentSession]) return;
@@ -13380,17 +13354,18 @@ static BOOL BCSceneConnected = NO;
     BCStartupLog([NSString stringWithFormat:
         @"app didFinishLaunching options=%@ state=%ld %@",
         launchOptions.allKeys, (long)application.applicationState,
-        BCDiagMonitorSummary()]);
+        BCMonitorSummary()]);
     return YES;
 }
 
 - (void)applicationWillTerminate:(UIApplication *)application {
     BCStartupLog(@"app willTerminate");
+    BCStartupMarkReady();
 }
 
 - (void)applicationDidReceiveMemoryWarning:(UIApplication *)application {
     BCStartupLog([NSString stringWithFormat:
-        @"app memoryWarning %@", BCDiagMonitorSummary()]);
+        @"app memoryWarning %@", BCMonitorSummary()]);
 }
 
 - (UISceneConfiguration *)application:(UIApplication *)application
@@ -13413,12 +13388,12 @@ static BOOL BCSceneConnected = NO;
     BCSceneConnected = YES;
     BCReinstallCrashLog();
     BCStartupLog([NSString stringWithFormat:
-        @"scene willConnect diag=%d level=%d role=%@ urlContexts=%lu "
+        @"scene willConnect mode=%ld role=%@ urlContexts=%lu "
         @"activities=%lu %@",
-        BCDiagEnabled(), BCDiagLevel(), session.role,
+        (long)BCStartupModeCurrent(), session.role,
         (unsigned long)connectionOptions.URLContexts.count,
         (unsigned long)connectionOptions.userActivities.count,
-        BCDiagMonitorSummary()]);
+        BCMonitorSummary()]);
     BCRegisterDefaults();
     BCStartupLog(@"scene defaults registered");
     BCPrepareGeckoProfile();
@@ -13429,17 +13404,6 @@ static BOOL BCSceneConnected = NO;
     BCStartupLog([NSString stringWithFormat:
         @"scene window created bounds=%@",
         NSStringFromCGRect(self.window.bounds)]);
-    if (BCDiagEnabled() && BCDiagLevel() < 3) {
-        BCStartupLog([NSString stringWithFormat:
-            @"DIAG level=%d browser skipped", BCDiagLevel()]);
-        self.window.rootViewController = BCDiagMakeViewController();
-        BCStartupLog(@"scene diag root set");
-        [self.window makeKeyAndVisible];
-        BCStartupLog(@"scene makeKeyAndVisible done");
-        BCDiagInstallOverlay(windowScene);
-        BCStartupLog(@"scene willConnect done");
-        return;
-    }
     BCStartupLog(@"scene browser create enter");
     self.browser = [[BCBrowserVC alloc] init];
     BCStartupLog(@"scene browser created");
@@ -13447,7 +13411,6 @@ static BOOL BCSceneConnected = NO;
     BCStartupLog(@"scene browser root set");
     [self.window makeKeyAndVisible];
     BCStartupLog(@"scene makeKeyAndVisible done");
-    BCDiagInstallOverlay(windowScene);
     BCStartupLog(@"scene willConnect done");
     for (UIOpenURLContext *context in connectionOptions.URLContexts)
         [self handleURL:context.URL];
@@ -13469,7 +13432,7 @@ static BOOL BCSceneConnected = NO;
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     BCStartupLog([NSString stringWithFormat:
-        @"scene didBecomeActive %@", BCDiagMonitorSummary()]);
+        @"scene didBecomeActive %@", BCMonitorSummary()]);
 }
 
 - (void)sceneWillResignActive:(UIScene *)scene {
@@ -13482,7 +13445,9 @@ static BOOL BCSceneConnected = NO;
 
 - (void)sceneDidEnterBackground:(UIScene *)scene {
     BCStartupLog([NSString stringWithFormat:
-        @"scene didEnterBackground %@", BCDiagMonitorSummary()]);
+        @"scene didEnterBackground %@", BCMonitorSummary()]);
+    if (BCStartupModeCurrent() == BCStartupModeNormal)
+        BCStartupMarkReady();
 }
 
 - (void)sceneDidDisconnect:(UIScene *)scene {
@@ -13527,23 +13492,24 @@ int main(int argc, char *argv[]) {
             @"main enter argc=%d argv=%@ bundle=%@ log=%@", argc, args,
             [[NSBundle mainBundle] bundlePath],
             BCStartupLogFilePath() ?: @""]);
-#ifdef BACCUS_DIAG
-        int armed = BCDiagConsumeArmed();
+        BCStartupMode mode = BCStartupPrepare();
         BCStartupLog([NSString stringWithFormat:
-            @"DIAG armed consumed=%d", armed]);
-        if (armed < 2) return BCDiagMain(argc, argv);
-        BCDiagSetLevel(armed);
-        BCDiagMarkStart(armed);
-#endif
+            @"main startup mode=%ld", (long)mode]);
         BCRegisterDefaults();
         BCStartupLog(@"main defaults registered");
         BCPrepareGeckoProfile();
         BCStartupLog(@"profile prepared");
+        if (mode == BCStartupModeGeckoDisabled) {
+            BCStartupLog(@"main shell only gecko disabled");
+            return UIApplicationMain(argc, argv, nil, @"BCAppDelegate");
+        }
         int result = BCGeckoMain(argc, argv);
         if (!BCSceneConnected) {
             BCStartupLog([NSString stringWithFormat:
                 @"Gecko main returned %d before scene, shell fallback",
                 result]);
+            BCStartupForceGeckoDisabled(
+                @"Geckoを起動できませんでした。画面だけ表示しています。");
             return UIApplicationMain(argc, argv, nil, @"BCAppDelegate");
         }
         return result;

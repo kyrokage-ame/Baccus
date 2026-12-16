@@ -70,7 +70,7 @@ static NSString *BCStartupLogPath(void) {
         }
         if (dir.length)
             cached = [dir stringByAppendingPathComponent:
-                @"baccus-startup.log"];
+                @"baccus-startup.txt"];
     });
     return cached;
 }
@@ -151,9 +151,6 @@ void BCStartupLog(NSString *message) {
         }
     }
     pthread_mutex_unlock(&BCLogMutex);
-#ifndef BACCUS_DIAG
-    NSLog(@"Baccus %@", message);
-#endif
 }
 
 static const int BCSignals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV,
@@ -323,7 +320,7 @@ static long long BCMainLagMs(void) {
     return lag > 0 ? lag : 0;
 }
 
-NSString *BCDiagMonitorSummary(void) {
+NSString *BCMonitorSummary(void) {
     uint64_t footprint = 0;
     uint64_t available = 0;
     BCMemoryInfo(&footprint, NULL, &available);
@@ -338,15 +335,8 @@ static void *BCMonitorMain(void *unused) {
     long long tick = 0;
     for (;;) {
         long long elapsed = BCMonotonicMs();
-        long intervalUs;
-#ifdef BACCUS_DIAG
-        if (elapsed < 180000) intervalUs = 250000;
-        else if (elapsed < 600000) intervalUs = 1000000;
-        else intervalUs = 5000000;
-#else
         if (elapsed >= 60000) break;
-        intervalUs = 1000000;
-#endif
+        long intervalUs = 1000000;
         usleep((useconds_t)intervalUs);
         tick++;
         if (!BCMainProbePending) {
@@ -357,9 +347,7 @@ static void *BCMonitorMain(void *unused) {
                 BCMainProbePending = 0;
             });
         }
-#ifdef BACCUS_DIAG
         BCInstallSignalHandlers(YES);
-#endif
         pthread_mutex_lock(&BCChildrenMutex);
         for (int i = 0; i < 16; i++) {
             if (!BCChildren[i].pid || !BCChildren[i].alive) continue;
@@ -418,8 +406,7 @@ void BCInstallCrashLog(void) {
         }
         BCReinstallCrashLog();
         atexit(BCAtexitLog);
-#ifdef BACCUS_DIAG
-        if (path.length) {
+        if (path.length && !isExtension) {
             int fd = open(path.fileSystemRepresentation,
                 O_WRONLY | O_CREAT | O_APPEND, 0644);
             if (fd >= 0) {
@@ -430,16 +417,9 @@ void BCInstallCrashLog(void) {
                 setvbuf(stderr, NULL, _IOLBF, 0);
             }
         }
-#endif
         BCStartupLog([NSString stringWithFormat:
-            @"=== launch pid=%d bundle=%@ date=%@ diag=%d ===",
-            (int)getpid(), bundle ?: @"", [NSDate date],
-#ifdef BACCUS_DIAG
-            1
-#else
-            0
-#endif
-        ]);
+            @"=== launch pid=%d bundle=%@ date=%@ ===",
+            (int)getpid(), bundle ?: @"", [NSDate date]]);
         dispatch_source_t pressure = dispatch_source_create(
             DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
             DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL,
@@ -448,12 +428,172 @@ void BCInstallCrashLog(void) {
             unsigned long flags = dispatch_source_get_data(pressure);
             BCStartupLog([NSString stringWithFormat:
                 @"memory pressure flags=%lu %@", flags,
-                BCDiagMonitorSummary()]);
+                BCMonitorSummary()]);
         });
         dispatch_resume(pressure);
         pthread_t thread;
         if (pthread_create(&thread, NULL, BCMonitorMain, NULL) == 0)
             pthread_detach(thread);
+    });
+}
+
+
+NSString *const BCGeckoFailureNotification = @"baccus.gecko.failure";
+static BCStartupMode BCStartupModeValue = BCStartupModeNormal;
+static NSString *BCStartupReasonValue = @"";
+static BOOL BCStartupPrepared = NO;
+static BOOL BCStartupSessionAllowed = NO;
+static BOOL BCFirstSessionOpenDone = NO;
+
+static NSString *BCStartupStatePath(void) {
+    NSString *log = BCStartupLogPath();
+    if (!log.length) return nil;
+    return [log.stringByDeletingLastPathComponent
+        stringByAppendingPathComponent:@"baccus-startup-state.txt"];
+}
+
+static NSDictionary *BCStartupReadState(void) {
+    NSString *path = BCStartupStatePath();
+    NSString *text = path.length
+        ? [NSString stringWithContentsOfFile:path
+            encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSMutableDictionary *state = [NSMutableDictionary dictionary];
+    for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+        NSRange eq = [line rangeOfString:@"="];
+        if (eq.location == NSNotFound || eq.location == 0) continue;
+        state[[line substringToIndex:eq.location]] =
+            [line substringFromIndex:eq.location + 1];
+    }
+    return state;
+}
+
+static void BCStartupWriteState(NSString *stage) {
+    NSString *path = BCStartupStatePath();
+    if (!path.length) return;
+    NSString *dir = path.stringByDeletingLastPathComponent;
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+        withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *text = [NSString stringWithFormat:
+        @"stage=%@\nmode=%ld\nupdated=%.0f\nreason=%@\n",
+        stage ?: @"", (long)BCStartupModeValue,
+        [NSDate date].timeIntervalSince1970,
+        BCStartupReasonValue ?: @""];
+    NSString *tmp = [path stringByAppendingString:@".tmp"];
+    NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
+    int fd = open(tmp.fileSystemRepresentation,
+        O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return;
+    const char *bytes = data.bytes;
+    NSUInteger left = data.length;
+    while (left > 0) {
+        ssize_t written = write(fd, bytes, left);
+        if (written <= 0) break;
+        bytes += written;
+        left -= (NSUInteger)written;
+    }
+    fsync(fd);
+    close(fd);
+    rename(tmp.fileSystemRepresentation, path.fileSystemRepresentation);
+    int dirFd = open(dir.fileSystemRepresentation, O_RDONLY);
+    if (dirFd >= 0) {
+        fsync(dirFd);
+        close(dirFd);
+    }
+}
+
+BCStartupMode BCStartupPrepare(void) {
+    if (BCStartupPrepared) return BCStartupModeValue;
+    BCStartupPrepared = YES;
+    NSDictionary *state = BCStartupReadState();
+    NSString *stage = state[@"stage"];
+    if ([stage isEqualToString:@"gecko-init"]
+        || [stage isEqualToString:@"gecko-disabled"]) {
+        BCStartupModeValue = BCStartupModeGeckoDisabled;
+        BCStartupReasonValue =
+            @"前回、Geckoの起動中に終了しました。画面だけ表示しています。";
+        BCStartupWriteState(@"gecko-disabled");
+    } else if ([stage isEqualToString:@"ui"]
+        || [stage isEqualToString:@"session-open"]
+        || [stage isEqualToString:@"first-load"]
+        || [stage isEqualToString:@"session-held"]) {
+        BCStartupModeValue = BCStartupModeSessionHeld;
+        BCStartupReasonValue =
+            @"前回、ページ表示の開始中に終了しました。表示を止めています。";
+        BCStartupWriteState(@"session-held");
+    } else {
+        BCStartupModeValue = BCStartupModeNormal;
+        BCStartupReasonValue = @"";
+        BCStartupWriteState(@"gecko-init");
+    }
+    BCStartupLog([NSString stringWithFormat:
+        @"startup prepare previousStage=%@ mode=%ld",
+        stage ?: @"", (long)BCStartupModeValue]);
+    return BCStartupModeValue;
+}
+
+BCStartupMode BCStartupModeCurrent(void) {
+    return BCStartupModeValue;
+}
+
+NSString *BCStartupModeReason(void) {
+    return BCStartupReasonValue ?: @"";
+}
+
+BOOL BCGeckoDisabled(void) {
+    return BCStartupModeValue == BCStartupModeGeckoDisabled;
+}
+
+BOOL BCStartupSessionHeld(void) {
+    return BCStartupModeValue == BCStartupModeSessionHeld
+        && !BCStartupSessionAllowed;
+}
+
+void BCStartupAllowSessionOpen(void) {
+    BCStartupSessionAllowed = YES;
+    BCStartupLog(@"startup session open allowed by user");
+}
+
+void BCStartupMarkStage(NSString *stage) {
+    if (BCGeckoDisabled()) return;
+    if (BCStartupModeValue == BCStartupModeSessionHeld
+        && !BCStartupSessionAllowed
+        && ![stage isEqualToString:@"session-held"]) return;
+    BCStartupWriteState(stage);
+    BCStartupLog([NSString stringWithFormat:@"startup stage=%@", stage]);
+}
+
+void BCStartupMarkReady(void) {
+    if (BCGeckoDisabled()) return;
+    if (BCStartupModeValue == BCStartupModeSessionHeld
+        && !BCStartupSessionAllowed) return;
+    BCStartupWriteState(@"ready");
+    BCStartupLog(@"startup stage=ready");
+}
+
+void BCStartupClearGuard(void) {
+    BCStartupModeValue = BCStartupModeNormal;
+    BCStartupReasonValue = @"";
+    BCStartupSessionAllowed = YES;
+    BCStartupWriteState(@"ready");
+    BCStartupLog(@"startup guard cleared");
+}
+
+void BCStartupForceGeckoDisabled(NSString *reason) {
+    BCStartupModeValue = BCStartupModeGeckoDisabled;
+    BCStartupReasonValue = reason.length ? [reason copy]
+        : @"Geckoを起動できませんでした。画面だけ表示しています。";
+    BCStartupWriteState(@"gecko-disabled");
+    BCStartupLog(@"startup forced gecko disabled");
+}
+
+void BCGeckoNotifyFailure(NSString *reason) {
+    BCStartupLog([NSString stringWithFormat:
+        @"gecko failure notify reason=%@", reason ?: @""]);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:BCGeckoFailureNotification
+            object:nil
+            userInfo:@{@"reason": reason ?: @""}];
     });
 }
 
@@ -499,29 +639,6 @@ static void *BCSymbol(const char *name) {
     BCStartupLog([NSString stringWithFormat:@"dlsym %s %@",
         name, sym ? @"ok" : @"missing"]);
     return sym;
-}
-
-NSString *BCDiagDlopenCheck(void) {
-    BCInstallCrashLog();
-    BCStartupLog(@"DIAG dlopen check enter");
-    void *handle = BCXULHandle();
-    if (!handle) {
-        BCStartupLog(@"DIAG dlopen check failed");
-        return @"1: dlopen失敗";
-    }
-    const char *names[] = {"MainProcessInit", "ChildProcessInit",
-        "GeckoViewOpenWindow", "XPCConnectionFromNSXPC",
-        "ReportJITStatusForChild", "KillContentProcesses"};
-    NSMutableString *result = [NSMutableString stringWithString:@"1: dlopen ok"];
-    for (NSUInteger i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-        void *sym = dlsym(handle, names[i]);
-        BCStartupLog([NSString stringWithFormat:@"DIAG symbol %s %@ addr=%p",
-            names[i], sym ? @"ok" : @"missing", sym]);
-        [result appendFormat:@"\n%s: %@", names[i],
-            sym ? @"ok" : @"missing"];
-    }
-    BCStartupLog(@"DIAG dlopen check done");
-    return result;
 }
 
 static NSString *BCContainerPath(void) {
@@ -583,14 +700,10 @@ static void BCPrepareEnvironment(void) {
 static volatile long long BCTrafficCount = 0;
 
 static void BCTrafficLog(NSString *message) {
-#ifdef BACCUS_DIAG
     long long count = __sync_add_and_fetch(&BCTrafficCount, 1);
     if (count <= 3000) BCStartupLog(message);
     else if (count == 3001)
         BCStartupLog(@"traffic log cap reached");
-#else
-    (void)message;
-#endif
 }
 
 @implementation BCGeckoDispatcher
@@ -629,11 +742,21 @@ static void BCTrafficLog(NSString *message) {
     NSArray *handlers = [self handlersForType:type];
     BCGeckoEventHandler wildcard = self.wildcardHandler;
     void (^run)(void) = ^{
-        BOOL handled = NO;
-        for (BCGeckoEventHandler handler in handlers) {
-            if (handler(type, message, callback)) handled = YES;
+        @try {
+            BOOL handled = NO;
+            for (BCGeckoEventHandler handler in handlers) {
+                if (handler(type, message, callback)) handled = YES;
+            }
+            if (!handled && wildcard) wildcard(type, message, callback);
+        } @catch (NSException *exception) {
+            BCStartupLog([NSString stringWithFormat:
+                @"dispatcher handler exception type=%@ name=%@ reason=%@",
+                type, exception.name, exception.reason]);
+            if (callback) {
+                @try { [callback sendError:nil]; }
+                @catch (NSException *ignored) {}
+            }
         }
-        if (!handled && wildcard) wildcard(type, message, callback);
     };
     if ([NSThread isMainThread]) run();
     else dispatch_async(dispatch_get_main_queue(), run);
@@ -671,9 +794,15 @@ static void BCTrafficLog(NSString *message) {
         BCTrafficLog([NSString stringWithFormat:
             @"dispatch->gecko(queued) type=%@", item[@"type"]]);
         id callback = item[@"callback"];
-        [self.gecko dispatchToGecko:item[@"type"]
-                            message:item[@"message"] == [NSNull null] ? nil : item[@"message"]
-                           callback:callback == [NSNull null] ? nil : callback];
+        @try {
+            [self.gecko dispatchToGecko:item[@"type"]
+                                message:item[@"message"] == [NSNull null] ? nil : item[@"message"]
+                               callback:callback == [NSNull null] ? nil : callback];
+        } @catch (NSException *exception) {
+            BCStartupLog([NSString stringWithFormat:
+                @"dispatcher activate exception type=%@ name=%@ reason=%@",
+                item[@"type"], exception.name, exception.reason]);
+        }
     }
 }
 
@@ -703,7 +832,18 @@ static void BCTrafficLog(NSString *message) {
             return;
         }
     }
-    [self.gecko dispatchToGecko:type message:message callback:callback];
+    if (!self.gecko) {
+        BCStartupLog([NSString stringWithFormat:
+            @"dispatch dropped no gecko type=%@", type]);
+        return;
+    }
+    @try {
+        [self.gecko dispatchToGecko:type message:message callback:callback];
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"dispatch exception type=%@ name=%@ reason=%@",
+            type, exception.name, exception.reason]);
+    }
 }
 
 @end
@@ -794,7 +934,14 @@ static void BCTrafficLog(NSString *message) {
         BCReportJITFn report = (BCReportJITFn)BCSymbol("ReportJITStatusForChild");
         BCStartupLog([NSString stringWithFormat:
             @"ReportJITStatusForChild enter pid=%d ok=%d", childPid, ok]);
-        if (report) report(childPid, ok, 0, 0);
+        if (report) {
+            @try { report(childPid, ok, 0, 0); }
+            @catch (NSException *exception) {
+                BCStartupLog([NSString stringWithFormat:
+                    @"ReportJITStatusForChild exception name=%@ reason=%@",
+                    exception.name, exception.reason]);
+            }
+        }
         BCStartupLog(@"ReportJITStatusForChild returned");
     });
 }
@@ -847,12 +994,22 @@ static void BCTrafficLog(NSString *message) {
     return self.window.view;
 }
 
-- (void)open {
+- (BOOL)open {
     BCStartupLog([NSString stringWithFormat:
-        @"session open enter id=%@ alreadyOpen=%d private=%d",
+        @"session open enter id=%@ alreadyOpen=%d private=%d mode=%ld",
         [self.sessionId substringToIndex:8], self.window != nil,
-        self.privateMode]);
-    if (self.window) return;
+        self.privateMode, (long)BCStartupModeCurrent()]);
+    if (self.window) return YES;
+    if (BCGeckoDisabled()) {
+        BCStartupLog(@"session open blocked gecko disabled");
+        BCGeckoNotifyFailure(BCStartupModeReason());
+        return NO;
+    }
+    if (BCStartupSessionHeld()) {
+        BCStartupLog(@"session open held");
+        BCGeckoNotifyFailure(BCStartupModeReason());
+        return NO;
+    }
     NSDictionary *settings = @{
         @"chromeUri": [NSNull null],
         @"screenId": @0,
@@ -878,26 +1035,70 @@ static void BCTrafficLog(NSString *message) {
     BCOpenWindowFn openWindow = (BCOpenWindowFn)BCSymbol("GeckoViewOpenWindow");
     if (!openWindow) {
         BCStartupLog(@"GeckoViewOpenWindow missing");
-        return;
+        BCGeckoNotifyFailure(@"Geckoの表示部品が見つかりませんでした。");
+        return NO;
     }
+    BOOL firstOpen = !BCFirstSessionOpenDone;
+    if (firstOpen) BCStartupMarkStage(@"session-open");
     BCStartupLog(@"GeckoViewOpenWindow enter");
     long long started = BCMonotonicMs();
-    self.window = openWindow(self.sessionId, self.dispatcher,
-                             @{@"settings": settings, @"modules": modules},
-                             self.privateMode);
-    UIView *view = self.window.view;
+    id<GeckoViewWindow> window = nil;
+    @try {
+        window = openWindow(self.sessionId, self.dispatcher,
+                            @{@"settings": settings, @"modules": modules},
+                            self.privateMode);
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"GeckoViewOpenWindow exception ms=%lld name=%@ reason=%@",
+            BCMonotonicMs() - started, exception.name, exception.reason]);
+        BCGeckoNotifyFailure(@"ページ表示を開始できませんでした。");
+        return NO;
+    }
+    UIView *view = nil;
+    @try {
+        view = window ? window.view : nil;
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"GeckoViewOpenWindow view exception name=%@ reason=%@",
+            exception.name, exception.reason]);
+        view = nil;
+    }
     BCStartupLog([NSString stringWithFormat:
         @"GeckoViewOpenWindow returned ms=%lld window=%@ view=%@ "
         @"viewClass=%@ frame=%@",
-        BCMonotonicMs() - started, self.window ? @"yes" : @"no",
+        BCMonotonicMs() - started, window ? @"yes" : @"no",
         view ? @"yes" : @"no",
         view ? NSStringFromClass(view.class) : @"",
         view ? NSStringFromCGRect(view.frame) : @""]);
+    if (!window || ![view isKindOfClass:[UIView class]]) {
+        BCStartupLog(@"GeckoViewOpenWindow returned no view");
+        if (window) {
+            @try { [window close]; } @catch (NSException *ignored) {}
+        }
+        BCGeckoNotifyFailure(@"ページ表示を開始できませんでした。");
+        return NO;
+    }
+    self.window = window;
+    if (firstOpen) {
+        BCFirstSessionOpenDone = YES;
+        BCStartupMarkStage(@"first-load");
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+            (int64_t)(8.0 * NSEC_PER_SEC)),
+            dispatch_get_main_queue(), ^{
+                BCStartupMarkReady();
+            });
+    }
+    return YES;
 }
 
 - (void)close {
     BCStartupLog(@"session close enter");
-    [self.window close];
+    @try { [self.window close]; }
+    @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"session close exception name=%@ reason=%@",
+            exception.name, exception.reason]);
+    }
     self.window = nil;
     BCStartupLog(@"session close done");
 }
@@ -944,6 +1145,10 @@ static void BCTrafficLog(NSString *message) {
 @end
 
 void BCGeckoSetDefaultPrefs(NSDictionary<NSString *, id> *prefs) {
+    if (BCGeckoDisabled()) {
+        BCStartupLog(@"SetDefaultPrefs skipped gecko disabled");
+        return;
+    }
     BCStartupLog([NSString stringWithFormat:
         @"SetDefaultPrefs count=%lu", (unsigned long)prefs.count]);
     [[BCGeckoRuntime sharedRuntime].runtimeDispatcherObject
@@ -951,8 +1156,16 @@ void BCGeckoSetDefaultPrefs(NSDictionary<NSString *, id> *prefs) {
 }
 
 void BCGeckoKillContentProcesses(void) {
+    if (BCGeckoDisabled()) return;
     BCVoidFn kill = (BCVoidFn)BCSymbol("KillContentProcesses");
-    if (kill) kill();
+    if (kill) {
+        @try { kill(); }
+        @catch (NSException *exception) {
+            BCStartupLog([NSString stringWithFormat:
+                @"KillContentProcesses exception name=%@ reason=%@",
+                exception.name, exception.reason]);
+        }
+    }
 }
 
 static NSDictionary *BCLightweightPrefs(void) {
@@ -987,6 +1200,10 @@ static NSDictionary *BCLightweightPrefs(void) {
 
 int BCGeckoMain(int argc, char *argv[]) {
     BCInstallCrashLog();
+    if (BCGeckoDisabled()) {
+        BCStartupLog(@"BCGeckoMain skipped gecko disabled");
+        return 253;
+    }
     NSMutableString *args = [NSMutableString string];
     for (int i = 0; i < argc; i++)
         [args appendFormat:@"%s%s", i ? " " : "", argv[i] ?: ""];
@@ -1000,12 +1217,20 @@ int BCGeckoMain(int argc, char *argv[]) {
         return 255;
     }
     BCStartupLog([NSString stringWithFormat:
-        @"MainProcessInit enter %@", BCDiagMonitorSummary()]);
+        @"MainProcessInit enter %@", BCMonitorSummary()]);
     long long started = BCMonotonicMs();
-    int result = mainInit(argc, argv, [BCGeckoRuntime sharedRuntime]);
+    int result = 254;
+    @try {
+        result = mainInit(argc, argv, [BCGeckoRuntime sharedRuntime]);
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"MainProcessInit exception ms=%lld name=%@ reason=%@",
+            BCMonotonicMs() - started, exception.name, exception.reason]);
+        return 254;
+    }
     BCStartupLog([NSString stringWithFormat:
         @"MainProcessInit returned %d ms=%lld %@", result,
-        BCMonotonicMs() - started, BCDiagMonitorSummary()]);
+        BCMonotonicMs() - started, BCMonitorSummary()]);
     return result;
 }
 
@@ -1016,7 +1241,14 @@ void *BCGeckoXPCConnectionFromNSXPC(NSXPCConnection *connection) {
         BCStartupLog(@"XPCConnectionFromNSXPC missing");
         return NULL;
     }
-    return bridge(connection);
+    @try {
+        return bridge(connection);
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"XPCConnectionFromNSXPC exception name=%@ reason=%@",
+            exception.name, exception.reason]);
+        return NULL;
+    }
 }
 
 void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> process) {
@@ -1031,7 +1263,14 @@ void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> proc
     BCStartupLog([NSString stringWithFormat:
         @"ChildProcessInit enter connection=%p process=%@ %@",
         (void *)connection, process ? @"yes" : @"no",
-        BCDiagMonitorSummary()]);
-    childInit((void *)connection, process, [BCGeckoRuntime sharedRuntime]);
+        BCMonitorSummary()]);
+    @try {
+        childInit((void *)connection, process,
+            [BCGeckoRuntime sharedRuntime]);
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"ChildProcessInit exception name=%@ reason=%@",
+            exception.name, exception.reason]);
+    }
     BCStartupLog(@"ChildProcessInit returned");
 }

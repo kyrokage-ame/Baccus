@@ -74,6 +74,9 @@ static NSError *BCBackendError(NSString *message) {
 @property (nonatomic) BOOL closed;
 @property (nonatomic) BOOL inWindow;
 @property (nonatomic) BOOL bridgeInjected;
+@property (nonatomic, strong) UILabel *errorLabel;
+@property (nonatomic) BOOL openFailed;
+@property (nonatomic, copy) NSString *openFailureText;
 @property (nonatomic, strong) NSMutableDictionary *evalCompletions;
 - (instancetype)initWithEngineSession:(BCEngineSession *)session
     backend:(BCGeckoBackend *)backend private:(BOOL)isPrivate;
@@ -117,6 +120,16 @@ static NSError *BCBackendError(NSString *message) {
         _container = [[BCBackendContainerView alloc]
             initWithFrame:CGRectZero];
         _container.backgroundColor = [UIColor whiteColor];
+        _errorLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+        _errorLabel.numberOfLines = 0;
+        _errorLabel.textAlignment = NSTextAlignmentCenter;
+        _errorLabel.font = [UIFont systemFontOfSize:15];
+        _errorLabel.textColor = [UIColor darkGrayColor];
+        _errorLabel.autoresizingMask =
+            UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        _errorLabel.text = BCGeckoDisabled() || BCStartupSessionHeld()
+            ? BCStartupModeReason() : @"";
+        [_container addSubview:_errorLabel];
         __weak BCGeckoBackendSession *weak = self;
         _container.windowChanged = ^(BOOL inWindow) {
             weak.inWindow = inWindow;
@@ -133,18 +146,49 @@ static NSError *BCBackendError(NSString *message) {
 }
 
 - (UIView *)contentView {
-    [self ensureOpen];
+    self.errorLabel.frame = self.container.bounds;
     return self.container;
+}
+
+- (void)showOpenFailure:(NSString *)text {
+    self.openFailed = YES;
+    self.openFailureText = text.length ? text
+        : @"ページ表示を開始できませんでした。";
+    self.errorLabel.text = [NSString stringWithFormat:@"%@\n%@",
+        self.openFailureText, self.currentURL ?: @""];
+    self.errorLabel.frame = self.container.bounds;
+    self.errorLabel.hidden = NO;
+    [self.container bringSubviewToFront:self.errorLabel];
 }
 
 - (void)ensureOpen {
     if (self.closed || self.geckoSession.isOpen) return;
+    if (BCGeckoDisabled() || BCStartupSessionHeld()) {
+        BCStartupLog(@"backend ensureOpen blocked");
+        [self showOpenFailure:BCStartupModeReason()];
+        BCGeckoNotifyFailure(BCStartupModeReason());
+        return;
+    }
     BCStartupLog(@"backend ensureOpen");
-    [self.geckoSession open];
+    BOOL opened = NO;
+    @try {
+        opened = [self.geckoSession open];
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"backend ensureOpen exception name=%@ reason=%@",
+            exception.name, exception.reason]);
+        opened = NO;
+    }
     BCStartupLog([NSString stringWithFormat:
-        @"backend ensureOpen done open=%d", self.geckoSession.isOpen]);
-    UIView *view = self.geckoSession.view;
-    if (!view) return;
+        @"backend ensureOpen done opened=%d open=%d", opened,
+        self.geckoSession.isOpen]);
+    UIView *view = opened ? self.geckoSession.view : nil;
+    if (!view) {
+        [self showOpenFailure:@"ページ表示を開始できませんでした。"];
+        return;
+    }
+    self.openFailed = NO;
+    self.errorLabel.hidden = YES;
     view.frame = self.container.bounds;
     view.autoresizingMask = UIViewAutoresizingFlexibleWidth
         | UIViewAutoresizingFlexibleHeight;
@@ -188,7 +232,12 @@ static NSError *BCBackendError(NSString *message) {
     self.bridgeInjected = NO;
     [self ensureOpen];
     if (self.geckoSession.isOpen) [self.geckoSession loadURI:url];
-    else self.pendingURL = url;
+    else {
+        self.pendingURL = url;
+        [self.engineSession backendDidFailWithError:
+            BCBackendError(self.openFailureText.length
+                ? self.openFailureText : BCStartupModeReason())];
+    }
 }
 
 - (void)loadHTMLString:(NSString *)html baseURLString:(NSString *)base {
@@ -613,6 +662,8 @@ static NSError *BCBackendError(NSString *message) {
 }
 
 - (NSString *)statusText {
+    if (BCGeckoDisabled()) return @"Geckoを起動できませんでした";
+    if (BCStartupSessionHeld()) return @"ページ表示を止めています";
     return self.started ? @"Gecko" : @"Gecko起動待ち";
 }
 
@@ -629,6 +680,13 @@ static NSError *BCBackendError(NSString *message) {
         @"backend start profileDir=%@ prefs=%lu", profileDir ?: @"",
         (unsigned long)prefs.count]);
     self.profileDir = profileDir;
+    if (BCGeckoDisabled()) {
+        self.started = NO;
+        BCStartupLog(@"backend start blocked gecko disabled");
+        if (completion)
+            completion(NO, BCBackendError(BCStartupModeReason()));
+        return;
+    }
     NSMutableDictionary *merged =
         [NSMutableDictionary dictionaryWithDictionary:prefs ?: @{}];
     merged[@"dom.ipc.processCount"] = @1;
@@ -661,9 +719,18 @@ static NSError *BCBackendError(NSString *message) {
     BCStartupLog([NSString stringWithFormat:
         @"backend createSession private=%d sessions=%lu", isPrivate,
         (unsigned long)self.sessions.count]);
-    BCGeckoBackendSession *backendSession =
-        [[BCGeckoBackendSession alloc] initWithEngineSession:session
-            backend:self private:isPrivate];
+    BCGeckoBackendSession *backendSession = nil;
+    @try {
+        backendSession =
+            [[BCGeckoBackendSession alloc] initWithEngineSession:session
+                backend:self private:isPrivate];
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"backend createSession exception name=%@ reason=%@",
+            exception.name, exception.reason]);
+        BCGeckoNotifyFailure(@"ページ表示を開始できませんでした。");
+        return nil;
+    }
     [self.sessions addObject:backendSession];
     BCStartupLog(@"backend createSession done");
     return backendSession;

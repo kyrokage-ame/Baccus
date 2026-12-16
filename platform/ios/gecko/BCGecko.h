@@ -67,7 +67,7 @@ typedef BOOL (^BCGeckoEventHandler)(NSString *type, id message,
 @property (nonatomic, readonly) BOOL isOpen;
 @property (nonatomic, readonly) UIView *view;
 - (instancetype)initWithPrivateMode:(BOOL)privateMode;
-- (void)open;
+- (BOOL)open;
 - (void)close;
 - (void)loadURI:(NSString *)uri;
 - (void)reload;
@@ -86,10 +86,26 @@ void BCStartupLog(NSString *message);
 NSString *BCStartupLogFilePath(void);
 void BCInstallCrashLog(void);
 void BCReinstallCrashLog(void);
-NSString *BCDiagMonitorSummary(void);
+NSString *BCMonitorSummary(void);
 void BCNoteFrame(void);
 void BCNoteChildPID(int pid, NSString *processType);
-NSString *BCDiagDlopenCheck(void);
+typedef NS_ENUM(NSInteger, BCStartupMode) {
+    BCStartupModeNormal = 0,
+    BCStartupModeGeckoDisabled = 1,
+    BCStartupModeSessionHeld = 2,
+};
+BCStartupMode BCStartupPrepare(void);
+BCStartupMode BCStartupModeCurrent(void);
+NSString *BCStartupModeReason(void);
+BOOL BCGeckoDisabled(void);
+BOOL BCStartupSessionHeld(void);
+void BCStartupAllowSessionOpen(void);
+void BCStartupMarkStage(NSString *stage);
+void BCStartupMarkReady(void);
+void BCStartupClearGuard(void);
+void BCStartupForceGeckoDisabled(NSString *reason);
+extern NSString *const BCGeckoFailureNotification;
+void BCGeckoNotifyFailure(NSString *reason);
 void *BCGeckoXPCConnectionFromNSXPC(NSXPCConnection *connection);
 void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> process);
 void BCGeckoSetDefaultPrefs(NSDictionary<NSString *, id> *prefs);

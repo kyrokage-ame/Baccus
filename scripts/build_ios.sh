@@ -43,17 +43,6 @@ trap cleanup EXIT
 PROJECT="$WORK/project"
 mkdir -p "$PROJECT/platform" "$(dirname "$OUT")"
 cp "$ROOT/meow.toml" "$PROJECT/meow.toml"
-DIAG_CFLAGS=""
-if [ "${BACCUS_DIAG:-}" = "1" ]; then
-    sed -i 's|cflags = \[|cflags = ["-DBACCUS_DIAG=1", |' "$PROJECT/meow.toml"
-    grep -q 'DBACCUS_DIAG=1' "$PROJECT/meow.toml"
-    DIAG_CFLAGS="-DBACCUS_DIAG=1"
-fi
-if [ "${BACCUS_DIAG:-}" = "2" ]; then
-    sed -i 's|cflags = \[|cflags = ["-DBACCUS_DIAG=1", "-DBACCUS_DIAG2=1", |' "$PROJECT/meow.toml"
-    grep -q 'DBACCUS_DIAG2=1' "$PROJECT/meow.toml"
-    DIAG_CFLAGS="-DBACCUS_DIAG=1 -DBACCUS_DIAG2=1"
-fi
 cp -R "$ROOT/platform/ios" "$PROJECT/platform/ios"
 mkdir -p "$PROJECT/platform/ios/tor"
 cp "$TOR_A" "$PROJECT/platform/ios/tor/tor.a"
@@ -76,7 +65,7 @@ rm -f "$APP/Frameworks/GeckoView.framework/GeckoView"
 
 CFLAGS="-target arm64-apple-ios15.0 -isysroot $SDK -fobjc-arc -Os -Wno-deprecated-declarations"
 LDFLAGS="-target arm64-apple-ios15.0 -isysroot $SDK -framework Foundation -framework UIKit -Wl,-platform_version,ios,15.0,15.6"
-"$CLANG" $CFLAGS $DIAG_CFLAGS "$GECKO/BCGecko.m" "$GECKO/Helper/BaccusHelperMain.m" \
+"$CLANG" $CFLAGS "$GECKO/BCGecko.m" "$GECKO/Helper/BaccusHelperMain.m" \
     $LDFLAGS -Wl,-rpath,@executable_path/../../Frameworks \
     -o "$APP/PlugIns/Baccus Helper.appex/Baccus Helper"
 "$CLANG" -target arm64-apple-ios15.0 -isysroot "$SDK" -Os \

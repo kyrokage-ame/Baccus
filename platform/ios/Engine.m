@@ -40,8 +40,16 @@ static NSError *BCEngineError(NSString *message) {
             @"engine session init private=%d backend=%d", isPrivate,
             runtime.backend != nil]);
         if (runtime.backend) {
-            _backendSession = [runtime.backend
-                createBackendSessionForEngineSession:self private:isPrivate];
+            @try {
+                _backendSession = [runtime.backend
+                    createBackendSessionForEngineSession:self
+                    private:isPrivate];
+            } @catch (NSException *exception) {
+                BCStartupLog([NSString stringWithFormat:
+                    @"engine session backend exception name=%@ reason=%@",
+                    exception.name, exception.reason]);
+                _backendSession = nil;
+            }
         }
         BCStartupLog([NSString stringWithFormat:
             @"engine session init done backendAttached=%d",
@@ -385,7 +393,7 @@ static NSError *BCEngineError(NSString *message) {
 - (void)backendDidCrash {
     BCStartupLog([NSString stringWithFormat:
         @"engine backendDidCrash url=%@ %@", _urlString ?: @"",
-        BCDiagMonitorSummary()]);
+        BCMonitorSummary()]);
     _loading = NO;
     if ([_delegate respondsToSelector:@selector(engineSessionDidCrash:)])
         [_delegate engineSessionDidCrash:self];
@@ -439,6 +447,8 @@ static NSError *BCEngineError(NSString *message) {
 }
 
 - (NSString *)statusText {
+    if (BCGeckoDisabled()) return @"Geckoを起動できませんでした";
+    if (BCStartupSessionHeld()) return @"ページ表示を止めています";
     if ([_backend respondsToSelector:@selector(statusText)]) {
         NSString *text = [_backend statusText];
         if (text.length) return text;
@@ -522,18 +532,36 @@ static NSError *BCEngineError(NSString *message) {
         self.profileDir ?: @""]);
     [self prepareProfileWithPrefs:prefs];
     BCStartupLog(@"engine runtime profile prepared");
+    if (BCGeckoDisabled()) {
+        _geckoStarted = NO;
+        _startErrorText = BCStartupModeReason();
+        if (completion)
+            completion(NO, BCEngineError(BCStartupModeReason()));
+        return;
+    }
     if (!_backend) {
         if (completion)
             completion(NO, BCEngineError(self.statusText));
         return;
     }
     __weak BCEngineRuntime *weak = self;
-    [_backend startWithProfileDir:self.profileDir prefs:prefs
-        completion:^(BOOL started, NSError *error) {
-            weak.geckoStarted = started;
-            weak.startErrorText = error.localizedDescription;
-            if (completion) completion(started, error);
-        }];
+    @try {
+        [_backend startWithProfileDir:self.profileDir prefs:prefs
+            completion:^(BOOL started, NSError *error) {
+                weak.geckoStarted = started;
+                weak.startErrorText = error.localizedDescription;
+                if (completion) completion(started, error);
+            }];
+    } @catch (NSException *exception) {
+        BCStartupLog([NSString stringWithFormat:
+            @"engine runtime start exception name=%@ reason=%@",
+            exception.name, exception.reason]);
+        _geckoStarted = NO;
+        _startErrorText = exception.reason;
+        if (completion)
+            completion(NO, BCEngineError(
+                @"Geckoを起動できませんでした。"));
+    }
 }
 
 - (void)applyPrefs:(NSDictionary *)prefs {

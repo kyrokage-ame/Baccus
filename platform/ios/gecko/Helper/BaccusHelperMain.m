@@ -26,7 +26,7 @@ extern int NSExtensionMain(int argc, char *argv[]);
     BCStartupLog([NSString stringWithFormat:
         @"Helper beginRequest items=%lu started=%d %@",
         (unsigned long)context.inputItems.count, self.started,
-        BCDiagMonitorSummary()]);
+        BCMonitorSummary()]);
     NSXPCListenerEndpoint *endpoint = nil;
     for (NSExtensionItem *item in context.inputItems) {
         id value = item.userInfo[@"BaccusXPCListenerEndpoint"];
