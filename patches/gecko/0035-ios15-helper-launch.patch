@@ -1,0 +1,154 @@
+--- a/ipc/glue/ExtensionKitUtils.mm
++++ b/ipc/glue/ExtensionKitUtils.mm
+@@ -34,10 +34,12 @@
+ @interface NSExtension : NSObject
+ + (instancetype)extensionWithIdentifier:(NSString*)aIdentifier
+                                   error:(NSError**)aError;
+-- (NSUUID*)beginExtensionRequestWithInputItems:(NSArray*)aItems
+-                                    completion:(void (^)(NSArray*,
+-                                                         NSError*))aCompletion;
++- (void)beginExtensionRequestWithInputItems:(NSArray*)aItems
++                                completion:(void (^)(NSUUID*))aCompletion;
+ - (void)cancelExtensionRequestWithIdentifier:(NSUUID*)aIdentifier;
++- (void)setRequestCompletionBlock:(void (^)(NSUUID*, NSArray*))aBlock;
++- (void)setRequestCancellationBlock:(void (^)(NSUUID*, NSError*))aBlock;
++- (void)setRequestInterruptionBlock:(void (^)(NSUUID*))aBlock;
+ @end
+ 
+ @interface BaccusHelperProcess : NSObject <NSXPCListenerDelegate,
+@@ -70,6 +72,11 @@
+     completion(aError ? nil : self, aError);
+     [completion release];
+   }
++  if (!aError) {
++    [self.extension setRequestCompletionBlock:nil];
++    [self.extension setRequestCancellationBlock:nil];
++    [self.extension setRequestInterruptionBlock:nil];
++  }
+ }
+ 
+ - (void)start {
+@@ -89,14 +96,48 @@
+     return;
+   }
+ 
++  BaccusHelperProcess* retained = [self retain];
++  [self.extension setRequestCompletionBlock:^(NSUUID* aRequestId,
++                                              NSArray* aItems) {
++    [retained finishWithError:[NSError errorWithDomain:@"BaccusHelper"
++                                                   code:4
++                                               userInfo:nil]];
++  }];
++  [self.extension setRequestCancellationBlock:^(NSUUID* aRequestId,
++                                                NSError* aError) {
++    [retained finishWithError:aError
++                                  ?: [NSError errorWithDomain:@"BaccusHelper"
++                                                          code:5
++                                                      userInfo:nil]];
++  }];
++  [self.extension setRequestInterruptionBlock:^(NSUUID* aRequestId) {
++    [retained finishWithError:[NSError errorWithDomain:@"BaccusHelper"
++                                                   code:6
++                                               userInfo:nil]];
++  }];
+   NSExtensionItem* item = [[NSExtensionItem alloc] init];
+   item.userInfo = @{@"BaccusXPCListenerEndpoint" : self.listener.endpoint};
+-  BaccusHelperProcess* retained = [self retain];
+-  self.requestId = [self.extension
++  [self.extension
+       beginExtensionRequestWithInputItems:@[ item ]
+-                               completion:^(NSArray* aItems, NSError* aError) {
+-                                 if (aError) {
+-                                   [retained finishWithError:aError];
++                               completion:^(NSUUID* aRequestId) {
++                                 if (!aRequestId) {
++                                   [retained
++                                       finishWithError:
++                                           [NSError
++                                               errorWithDomain:@"BaccusHelper"
++                                                          code:7
++                                                      userInfo:nil]];
++                                 } else {
++                                   BOOL invalidated = NO;
++                                   @synchronized(retained) {
++                                     retained.requestId = aRequestId;
++                                     invalidated = retained.invalidated;
++                                   }
++                                   if (invalidated) {
++                                     [retained.extension
++                                         cancelExtensionRequestWithIdentifier:
++                                             aRequestId];
++                                   }
+                                  }
+                                  [retained release];
+                                }];
+@@ -130,7 +171,7 @@
+   typedef xpc_connection_t (*BridgeFn)(NSXPCConnection*);
+   BridgeFn bridge = (BridgeFn)dlsym(RTLD_DEFAULT, "XPCConnectionFromNSXPC");
+   xpc_connection_t xpc = bridge ? bridge(aConnection) : nullptr;
+-  if (!xpc) {
++  if (!xpc || xpc_get_type(xpc) != XPC_TYPE_CONNECTION) {
+     [self finishWithError:[NSError errorWithDomain:@"BaccusHelper"
+                                                code:3
+                                            userInfo:nil]];
+@@ -160,6 +201,9 @@
+ 
+ - (void)dealloc {
+   [self invalidate];
++  if (_xpc) {
++    xpc_release(_xpc);
++  }
+   [_extension release];
+   [_requestId release];
+   [_listener release];
+@@ -294,6 +338,7 @@
+   if (!process || !process.xpc) {
+     return DarwinObjectPtr<xpc_connection_t>();
+   }
++  xpc_retain(process.xpc);
+   return DarwinObjectPtr<xpc_connection_t>(process.xpc);
+ }
+ 
+@@ -366,22 +411,30 @@
+   if (!aConnection) {
+     return nullptr;
+   }
+-  unsigned int count = 0;
+-  Ivar* ivars = class_copyIvarList([NSXPCConnection class], &count);
+   xpc_connection_t result = nullptr;
+-  for (unsigned int i = 0; i < count; i++) {
+-    const char* name = ivar_getName(ivars[i]);
+-    const char* type = ivar_getTypeEncoding(ivars[i]);
+-    if ((name && (strcmp(name, "_xpcConnection") == 0 ||
+-                  strcmp(name, "_connection") == 0)) ||
+-        (type && strstr(type, "OS_xpc_connection"))) {
+-      result = (xpc_connection_t)object_getIvar(aConnection, ivars[i]);
+-      if (result) {
+-        break;
++  for (Class cls = [aConnection class]; cls && !result;
++       cls = class_getSuperclass(cls)) {
++    unsigned int count = 0;
++    Ivar* ivars = class_copyIvarList(cls, &count);
++    for (unsigned int i = 0; i < count; i++) {
++      const char* name = ivar_getName(ivars[i]);
++      const char* type = ivar_getTypeEncoding(ivars[i]);
++      if ((name && (strcmp(name, "_xpcConnection") == 0 ||
++                    strcmp(name, "_connection") == 0)) ||
++          (type && strstr(type, "OS_xpc_connection"))) {
++        xpc_connection_t candidate =
++            (xpc_connection_t)object_getIvar(aConnection, ivars[i]);
++        if (candidate && xpc_get_type(candidate) == XPC_TYPE_CONNECTION) {
++          result = candidate;
++          break;
++        }
+       }
+     }
++    free(ivars);
++  }
++  if (result) {
++    xpc_retain(result);
+   }
+-  free(ivars);
+   return result;
+ }
+ 

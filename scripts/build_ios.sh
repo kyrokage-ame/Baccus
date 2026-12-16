@@ -103,11 +103,12 @@ for macho in "$APP/Baccus" "$APP/ts_ptrace_jit" \
 done
 sign() {
     _name="$(basename "$2")"
+    _id="${3:-$_name}"
     cp "$2" "$WORK/$_name"
     if [ -n "$1" ]; then
-        "$LDID" -I"$_name" -S"$1" "$WORK/$_name"
+        "$LDID" -I"$_id" -S"$1" "$WORK/$_name"
     else
-        "$LDID" -I"$_name" -S "$WORK/$_name"
+        "$LDID" -I"$_id" -S "$WORK/$_name"
     fi
     cp "$WORK/$_name" "$2"
     rm -f "$WORK/$_name"
@@ -118,9 +119,9 @@ for macho in "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
     sign "" "$macho"
 done
-sign "$GECKO/Helper/entitlements.plist" "$APP/PlugIns/Baccus Helper.appex/Baccus Helper"
+sign "$GECKO/Helper/entitlements.plist" "$APP/PlugIns/Baccus Helper.appex/Baccus Helper" "app.kyrokage-ame.baccus.Helper"
 sign "$GECKO/ts_ptrace_jit.entitlements.plist" "$APP/ts_ptrace_jit"
-sign "$GECKO/entitlements.plist" "$APP/Baccus"
+sign "$GECKO/entitlements.plist" "$APP/Baccus" "app.kyrokage-ame.baccus"
 find "$STAGE/unpack" -type d -exec chmod 755 {} +
 find "$STAGE/unpack" -type f -exec chmod 644 {} +
 chmod 755 "$APP/Baccus" "$APP/ts_ptrace_jit" \
