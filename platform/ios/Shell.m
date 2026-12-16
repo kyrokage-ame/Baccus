@@ -493,8 +493,7 @@ static NSData *BCReadAllFd(int fd, long limit) {
     return data;
 }
 static NSString *BCDownloadDir(void) {
-    NSString *docs = [NSSearchPathForDirectoriesInDomains(
-        NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+    NSString *docs = BCAppDocumentsDir();
     NSString *dir = [docs stringByAppendingPathComponent:@"Download"];
     [[NSFileManager defaultManager] createDirectoryAtPath:dir
         withIntermediateDirectories:YES attributes:nil error:nil];
@@ -860,9 +859,8 @@ static BOOL BCTorEnabled(void) {
         boolForKey:@"baccus.tor.enabled"];
 }
 static NSString *BCTorDataDir(void) {
-    NSString *base = [NSSearchPathForDirectoriesInDomains(
-        NSApplicationSupportDirectory, NSUserDomainMask, YES) firstObject];
-    NSString *dir = [base stringByAppendingPathComponent:@"BaccusTor"];
+    NSString *dir = [BCAppSupportDir()
+        stringByAppendingPathComponent:@"BaccusTor"];
     [[NSFileManager defaultManager] createDirectoryAtPath:dir
         withIntermediateDirectories:YES attributes:nil error:nil];
     return dir;
@@ -2182,9 +2180,18 @@ static void BCSavePinnedVisible(BOOL visible) {
         forKey:@"baccus.toolbar.pinnedVisible"];
 }
 
+static NSString *BCSessionFilePath(void) {
+    return [BCAppDocumentsDir()
+        stringByAppendingPathComponent:@"baccus-session.json"];
+}
+static NSArray *BCLoadSavedTabs(void) {
+    NSData *data = [NSData dataWithContentsOfFile:BCSessionFilePath()];
+    id obj = data ? [NSJSONSerialization JSONObjectWithData:data
+        options:0 error:nil] : nil;
+    return [obj isKindOfClass:[NSArray class]] ? obj : @[];
+}
 static NSString *BCDocumentsDir(NSString *name) {
-    NSString *docs = [NSSearchPathForDirectoriesInDomains(
-        NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+    NSString *docs = BCAppDocumentsDir();
     NSString *dir = [docs stringByAppendingPathComponent:name];
     [[NSFileManager defaultManager] createDirectoryAtPath:dir
         withIntermediateDirectories:YES attributes:nil error:nil];
@@ -2192,8 +2199,7 @@ static NSString *BCDocumentsDir(NSString *name) {
 }
 
 static NSString *BCPhotoThemePath(void) {
-    NSString *docs = [NSSearchPathForDirectoriesInDomains(
-        NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+    NSString *docs = BCAppDocumentsDir();
     return [docs stringByAppendingPathComponent:@"baccus-theme-photo.jpg"];
 }
 static BOOL BCPhotoThemeOn(void) {
@@ -5414,8 +5420,7 @@ static void BCHaptic(void) {
         || [key isEqualToString:@"file18"]) {
         [self runFeatureAction:BCFeatureForKey(@"file04") ?: @{}];
     } else if ([key isEqualToString:@"data208"]) {
-        NSString *docs = [NSSearchPathForDirectoriesInDomains(
-            NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+        NSString *docs = BCAppDocumentsDir();
         [self showAlertTitle:@"容量"
             message:[NSString stringWithFormat:@"%@: %@",
                 value, BCFormatBytes(BCDirectorySize(docs))]];
@@ -5855,8 +5860,7 @@ static void BCHaptic(void) {
     else if ([key isEqualToString:@"data201"]
         || [key isEqualToString:@"data202"]
         || [key isEqualToString:@"data218"]) {
-        NSString *docs = [NSSearchPathForDirectoriesInDomains(
-            NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+        NSString *docs = BCAppDocumentsDir();
         NSMutableArray *items = [NSMutableArray array];
         for (NSString *name in [[NSFileManager defaultManager]
                 contentsOfDirectoryAtPath:docs error:nil] ?: @[]) {
@@ -5916,8 +5920,7 @@ static void BCHaptic(void) {
         }
     }
     else if ([key isEqualToString:@"file04"]) {
-        NSString *docs = [NSSearchPathForDirectoriesInDomains(
-            NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+        NSString *docs = BCAppDocumentsDir();
         NSMutableArray *items = [NSMutableArray array];
         NSMutableArray<NSString *> *names = [[[NSFileManager defaultManager]
             contentsOfDirectoryAtPath:docs error:nil] mutableCopy]
@@ -7138,15 +7141,17 @@ static void BCHaptic(void) {
     static BOOL attempted = NO;
     if (attempted) return;
     attempted = YES;
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    if ([defaults boolForKey:@"baccus.welcome.shown.1.0"]) return;
+    NSString *marker = [BCAppDocumentsDir()
+        stringByAppendingPathComponent:@".baccus-welcome-shown"];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:marker]) return;
     __weak BCOverlay *weak = self;
     __block int tries = 0;
     __block void (^attempt)(void) = nil;
     attempt = ^{
         tries++;
         if ([weak showWelcome]) {
-            [defaults setBool:YES forKey:@"baccus.welcome.shown.1.0"];
+            [@"" writeToFile:marker atomically:YES
+                encoding:NSUTF8StringEncoding error:nil];
             attempt = nil;
             return;
         }
@@ -8989,7 +8994,8 @@ static void BCHaptic(void) {
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor whiteColor];
     BOOL loaded = NO;
-    if ([BCEngineRuntime shared].geckoAvailable && self.welcomePath.length
+    if ([BCEngineRuntime shared].geckoAvailable && !BCGeckoDisabled()
+        && !BCStartupSessionHeld() && self.welcomePath.length
         && [[NSFileManager defaultManager] fileExistsAtPath:self.welcomePath]) {
         self.session = [[BCEngineRuntime shared] createSessionPrivate:NO
             delegate:self];
@@ -11919,8 +11925,9 @@ static void BCHaptic(void) {
     });
     _tabs = [NSMutableArray array];
     _closedTabs = [NSMutableArray array];
-    NSArray *saved = [[NSUserDefaults standardUserDefaults]
-        arrayForKey:@"baccus.session"];
+    [[NSUserDefaults standardUserDefaults]
+        removeObjectForKey:@"baccus.session"];
+    NSArray *saved = BCLoadSavedTabs();
     if (saved.count) {
         for (NSDictionary *d in saved) {
             BCTab *tab = [[BCTab alloc] init];
@@ -12025,8 +12032,7 @@ static void BCHaptic(void) {
     }
     NSString *text = reason.length ? reason
         : @"ページ表示を開始できませんでした。";
-    self.engineBannerLabel.text = [NSString stringWithFormat:
-        @"%@\nログ: Documents/baccus-startup.txt", text];
+    self.engineBannerLabel.text = text;
     self.engineBanner.hidden = NO;
     [self.view bringSubviewToFront:self.engineBanner];
     [self.view setNeedsLayout];
@@ -12132,8 +12138,11 @@ static void BCHaptic(void) {
         [out addObject:@{@"url": tab.urlString ?: @"",
                          @"title": tab.title ?: @""}];
     }
-    [[NSUserDefaults standardUserDefaults] setObject:out
-        forKey:@"baccus.session"];
+    NSData *data = [NSJSONSerialization dataWithJSONObject:out
+        options:0 error:nil];
+    if (data) [data writeToFile:BCSessionFilePath() atomically:YES];
+    [[NSUserDefaults standardUserDefaults]
+        removeObjectForKey:@"baccus.session"];
     [self syncHomeWidgets];
 }
 

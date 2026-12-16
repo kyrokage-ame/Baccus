@@ -38,19 +38,43 @@ static long long BCMonotonicMs(void) {
         + (now.tv_nsec - BCProcessStart.tv_nsec) / 1000000;
 }
 
-static NSString *BCHostDocumentsDir(void) {
-    NSString *base = @"/var/mobile/Containers/Data/Application";
-    NSFileManager *fm = [NSFileManager defaultManager];
-    for (NSString *name in [fm contentsOfDirectoryAtPath:base error:nil]) {
-        NSString *dir = [base stringByAppendingPathComponent:name];
-        NSString *meta = [dir stringByAppendingPathComponent:
-            @".com.apple.mobile_container_manager.metadata.plist"];
-        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:meta];
-        if ([info[@"MCMMetadataIdentifier"]
-                isEqualToString:@"app.kyrokage-ame.baccus"])
-            return [dir stringByAppendingPathComponent:@"Documents"];
-    }
-    return nil;
+NSString *BCAppContainerDir(void) {
+    static NSString *cached;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *base = @"/var/mobile/Containers/Data/Application";
+        NSFileManager *fm = [NSFileManager defaultManager];
+        for (NSString *name in [fm contentsOfDirectoryAtPath:base error:nil]) {
+            NSString *dir = [base stringByAppendingPathComponent:name];
+            NSString *meta = [dir stringByAppendingPathComponent:
+                @".com.apple.mobile_container_manager.metadata.plist"];
+            NSDictionary *info =
+                [NSDictionary dictionaryWithContentsOfFile:meta];
+            if ([info[@"MCMMetadataIdentifier"]
+                    isEqualToString:@"app.kyrokage-ame.baccus"]) {
+                cached = dir;
+                return;
+            }
+        }
+        cached = NSHomeDirectory();
+    });
+    return cached;
+}
+
+NSString *BCAppDocumentsDir(void) {
+    NSString *dir = [BCAppContainerDir()
+        stringByAppendingPathComponent:@"Documents"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+        withIntermediateDirectories:YES attributes:nil error:nil];
+    return dir;
+}
+
+NSString *BCAppSupportDir(void) {
+    NSString *dir = [BCAppContainerDir()
+        stringByAppendingPathComponent:@"Library/Application Support"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+        withIntermediateDirectories:YES attributes:nil error:nil];
+    return dir;
 }
 
 static NSString *BCStartupLogPath(void) {
@@ -59,18 +83,8 @@ static NSString *BCStartupLogPath(void) {
     static NSString *cached;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        NSString *bundle = [[NSBundle mainBundle] bundlePath];
-        NSString *dir = nil;
-        if ([bundle.pathExtension isEqualToString:@"appex"])
-            dir = BCHostDocumentsDir();
-        if (!dir.length) {
-            NSArray<NSString *> *dirs = NSSearchPathForDirectoriesInDomains(
-                NSDocumentDirectory, NSUserDomainMask, YES);
-            dir = dirs.firstObject;
-        }
-        if (dir.length)
-            cached = [dir stringByAppendingPathComponent:
-                @"baccus-startup.txt"];
+        cached = [BCAppDocumentsDir()
+            stringByAppendingPathComponent:@"baccus-startup.txt"];
     });
     return cached;
 }
@@ -506,10 +520,32 @@ BCStartupMode BCStartupPrepare(void) {
     BCStartupPrepared = YES;
     NSDictionary *state = BCStartupReadState();
     NSString *stage = state[@"stage"];
-    BCStartupModeValue = BCStartupModeNormal;
-    BCStartupReasonValue = @"";
-    BCStartupSessionAllowed = YES;
-    BCStartupWriteState(@"gecko-init");
+    if (!stage.length) {
+        BCStartupModeValue = BCStartupModeGeckoDisabled;
+        BCStartupReasonValue =
+            @"画面だけ表示しています。再試行でGeckoを起動します。";
+        BCStartupSessionAllowed = NO;
+        BCStartupWriteState(@"gecko-disabled");
+    } else if ([stage isEqualToString:@"ready"]) {
+        BCStartupModeValue = BCStartupModeNormal;
+        BCStartupReasonValue = @"";
+        BCStartupSessionAllowed = YES;
+        BCStartupWriteState(@"gecko-init");
+    } else if ([stage isEqualToString:@"ui"]
+               || [stage isEqualToString:@"session-held"]) {
+        BCStartupModeValue = BCStartupModeSessionHeld;
+        BCStartupReasonValue =
+            @"ページ表示を止めています。再試行で表示します。";
+        BCStartupSessionAllowed = NO;
+        BCStartupWriteState(@"gecko-init");
+    } else {
+        BCStartupModeValue = BCStartupModeGeckoDisabled;
+        BCStartupReasonValue =
+            @"前回Geckoの起動で終了したため、画面だけ表示しています。"
+            @"再試行でGeckoを起動します。";
+        BCStartupSessionAllowed = NO;
+        BCStartupWriteState(@"gecko-disabled");
+    }
     BCStartupLog([NSString stringWithFormat:
         @"startup prepare previousStage=%@ mode=%ld",
         stage ?: @"", (long)BCStartupModeValue]);
@@ -622,7 +658,7 @@ static void *BCSymbol(const char *name) {
 }
 
 static NSString *BCContainerPath(void) {
-    return NSHomeDirectory();
+    return BCAppContainerDir();
 }
 
 NSString *BCGeckoProfileDirectory(void) {
@@ -632,19 +668,11 @@ NSString *BCGeckoProfileDirectory(void) {
 
 static void BCPrepareEnvironment(void) {
     NSFileManager *fm = [NSFileManager defaultManager];
-    const char *envAppData = getenv("MOZ_APP_DATA");
-    const char *envLocalData = getenv("MOZ_LOCAL_APP_DATA");
-    const char *envTmp = getenv("TMPDIR");
-    NSString *appData = envAppData && envAppData[0]
-        ? [NSString stringWithUTF8String:envAppData]
-        : BCGeckoProfileDirectory();
-    NSString *localData = envLocalData && envLocalData[0]
-        ? [NSString stringWithUTF8String:envLocalData]
-        : [BCContainerPath()
-            stringByAppendingPathComponent:@"Library/Caches/Baccus"];
-    NSString *tmp = envTmp && envTmp[0]
-        ? [NSString stringWithUTF8String:envTmp]
-        : [BCContainerPath() stringByAppendingPathComponent:@"tmp"];
+    NSString *appData = BCGeckoProfileDirectory();
+    NSString *localData = [BCContainerPath()
+        stringByAppendingPathComponent:@"Library/Caches/Baccus"];
+    NSString *tmp = [BCContainerPath()
+        stringByAppendingPathComponent:@"tmp"];
     NSString *profile = [appData stringByAppendingPathComponent:@"Profile"];
     for (NSString *dir in @[appData, localData, tmp, profile]) {
         [fm createDirectoryAtPath:dir
@@ -658,11 +686,10 @@ static void BCPrepareEnvironment(void) {
             writeToFile:profilesIni atomically:YES
             encoding:NSUTF8StringEncoding error:nil];
     }
-    setenv("MOZ_APP_DATA", appData.fileSystemRepresentation, 0);
-    setenv("MOZ_LOCAL_APP_DATA", localData.fileSystemRepresentation, 0);
-    if (!getenv("HOME") || !getenv("HOME")[0])
-        setenv("HOME", BCContainerPath().fileSystemRepresentation, 1);
-    setenv("TMPDIR", tmp.fileSystemRepresentation, 0);
+    setenv("MOZ_APP_DATA", appData.fileSystemRepresentation, 1);
+    setenv("MOZ_LOCAL_APP_DATA", localData.fileSystemRepresentation, 1);
+    setenv("HOME", BCContainerPath().fileSystemRepresentation, 1);
+    setenv("TMPDIR", tmp.fileSystemRepresentation, 1);
     setenv("MOZ_DISABLE_CRASHREPORTER", "1", 0);
     setenv("MOZ_CRASHREPORTER_DISABLE", "1", 0);
     BCStartupLog([NSString stringWithFormat:

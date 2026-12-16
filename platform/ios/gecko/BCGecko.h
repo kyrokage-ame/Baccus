@@ -111,3 +111,6 @@ void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> proc
 void BCGeckoSetDefaultPrefs(NSDictionary<NSString *, id> *prefs);
 void BCGeckoKillContentProcesses(void);
 NSString *BCGeckoProfileDirectory(void);
+NSString *BCAppContainerDir(void);
+NSString *BCAppDocumentsDir(void);
+NSString *BCAppSupportDir(void);

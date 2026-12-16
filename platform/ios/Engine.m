@@ -462,9 +462,8 @@ static NSError *BCEngineError(NSString *message) {
 }
 
 - (NSString *)profileDir {
-    NSString *base = [NSSearchPathForDirectoriesInDomains(
-        NSApplicationSupportDirectory, NSUserDomainMask, YES) firstObject];
-    return [base stringByAppendingPathComponent:@"Baccus/Profile"];
+    return [BCGeckoProfileDirectory()
+        stringByAppendingPathComponent:@"Profile"];
 }
 
 - (NSString *)extensionsDir {
