@@ -92,6 +92,15 @@ for lib in \
 done
 rm -f "$APP/Frameworks/GeckoView.framework/Info.plist" \
     "$APP/Frameworks/GeckoView.framework/GeckoView"
+STRIP="$TOOLS/theos/toolchain/linux/iphone/bin/strip"
+for macho in "$APP/Baccus" "$APP/ts_ptrace_jit" \
+    "$APP/PlugIns/Baccus Helper.appex/Baccus Helper" \
+    "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
+    "$STRIP" -x "$macho"
+done
 sign() {
     _name="$(basename "$2")"
     cp "$2" "$WORK/$_name"

@@ -136,7 +136,10 @@ static NSError *BCBackendError(NSString *message) {
 
 - (void)ensureOpen {
     if (self.closed || self.geckoSession.isOpen) return;
+    BCStartupLog(@"backend ensureOpen");
     [self.geckoSession open];
+    BCStartupLog([NSString stringWithFormat:
+        @"backend ensureOpen done open=%d", self.geckoSession.isOpen]);
     UIView *view = self.geckoSession.view;
     if (!view) return;
     view.frame = self.container.bounds;

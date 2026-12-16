@@ -1,5 +1,4 @@
 #import <Foundation/Foundation.h>
-#import <dlfcn.h>
 #import <xpc/xpc.h>
 #import "../BCGecko.h"
 
@@ -9,7 +8,7 @@ extern int NSExtensionMain(int argc, char *argv[]);
 - (void)ping;
 @end
 
-@interface BaccusHelperMain : NSObject <GeckoProcessExtension>
+@interface BaccusHelperMain : NSObject <GeckoProcessExtension, NSExtensionRequestHandling>
 @property (nonatomic, strong) NSXPCConnection *connection;
 @property (nonatomic) BOOL started;
 @end
@@ -42,13 +41,7 @@ extern int NSExtensionMain(int argc, char *argv[]);
     self.connection.remoteObjectInterface =
         [NSXPCInterface interfaceWithProtocol:@protocol(BaccusBootstrapPing)];
     [self.connection resume];
-    typedef void *(*BCBridgeFn)(NSXPCConnection *);
-    BCBridgeFn bridge = (BCBridgeFn)dlsym(RTLD_DEFAULT, "XPCConnectionFromNSXPC");
-    if (!bridge) {
-        NSLog(@"Baccus Helper XPCConnectionFromNSXPC missing");
-        return;
-    }
-    void *xpc = bridge(self.connection);
+    void *xpc = BCGeckoXPCConnectionFromNSXPC(self.connection);
     if (!xpc || xpc_get_type((__bridge xpc_object_t)xpc) != XPC_TYPE_CONNECTION) {
         BCStartupLog(@"Helper bridge failed");
         [context cancelRequestWithError:

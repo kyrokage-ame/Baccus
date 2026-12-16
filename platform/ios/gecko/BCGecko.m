@@ -494,6 +494,18 @@ void BCGeckoKillContentProcesses(void) {
 static NSDictionary *BCLightweightPrefs(void) {
     return @{
         @"dom.ipc.processCount": @1,
+        @"dom.ipc.processCount.webIsolated": @1,
+        @"dom.ipc.processCount.extension": @1,
+        @"dom.ipc.processCount.file": @1,
+        @"dom.ipc.processCount.privilegedabout": @1,
+        @"dom.ipc.processCount.privilegedmozilla": @1,
+        @"dom.ipc.processCount.inference": @1,
+        @"fission.autostart": @NO,
+        @"layers.gpu-process.enabled": @NO,
+        @"media.rdd-process.enabled": @NO,
+        @"network.process.enabled": @NO,
+        @"gfx.webrender.software": @YES,
+        @"gfx.webrender.all": @NO,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"browser.sessionhistory.max_total_viewers": @2,
         @"browser.cache.memory.capacity": @32768,
@@ -526,11 +538,26 @@ int BCGeckoMain(int argc, char *argv[]) {
     return result;
 }
 
+void *BCGeckoXPCConnectionFromNSXPC(NSXPCConnection *connection) {
+    typedef void *(*BCBridgeFn)(NSXPCConnection *);
+    BCBridgeFn bridge = (BCBridgeFn)BCSymbol("XPCConnectionFromNSXPC");
+    if (!bridge) {
+        BCStartupLog(@"XPCConnectionFromNSXPC missing");
+        return NULL;
+    }
+    return bridge(connection);
+}
+
 void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> process) {
     BCInstallCrashLog();
     BCStartupLog(@"BCGeckoChildMain enter");
     BCPrepareEnvironment();
     BCChildProcessInitFn childInit = (BCChildProcessInitFn)BCSymbol("ChildProcessInit");
-    if (!childInit) return;
+    if (!childInit) {
+        BCStartupLog(@"ChildProcessInit missing");
+        return;
+    }
+    BCStartupLog(@"ChildProcessInit enter");
     childInit((void *)connection, process, [BCGeckoRuntime sharedRuntime]);
+    BCStartupLog(@"ChildProcessInit returned");
 }
