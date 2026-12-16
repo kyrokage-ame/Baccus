@@ -76,6 +76,44 @@ chmod +x "$APP/Baccus" "$APP/ts_ptrace_jit" \
     "$APP/PlugIns/Baccus Helper.appex/Baccus Helper" "$APP/Frameworks/XUL"
 
 rm -rf "$PROJECT"
+INSTALL_NAME_TOOL="$TOOLS/theos/toolchain/linux/iphone/bin/install_name_tool"
+"$INSTALL_NAME_TOOL" -rpath \
+    "@executable_path/../Frameworks/ChannelPrefs.framework" \
+    "@loader_path" "$APP/Frameworks/XUL" \
+    || "$INSTALL_NAME_TOOL" -add_rpath "@loader_path" "$APP/Frameworks/XUL"
+for lib in "$APP/Frameworks/"*.dylib; do
+    "$INSTALL_NAME_TOOL" -add_rpath "@loader_path" "$lib"
+done
+for lib in \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
+    "$INSTALL_NAME_TOOL" -add_rpath "@loader_path/../../../.." "$lib"
+done
+cat > "$APP/Frameworks/GeckoView.framework/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ja</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.kyrokage-ame.baccus.GeckoView</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>GeckoView</string>
+	<key>CFBundlePackageType</key>
+	<string>FMWK</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1.0</string>
+	<key>MinimumOSVersion</key>
+	<string>15.0</string>
+</dict>
+</plist>
+PLIST
 sign() {
     _name="$(basename "$2")"
     cp "$2" "$WORK/$_name"

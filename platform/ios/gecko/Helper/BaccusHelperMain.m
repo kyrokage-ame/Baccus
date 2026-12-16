@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
+#import <xpc/xpc.h>
 #import "../BCGecko.h"
 
 extern int NSExtensionMain(int argc, char *argv[]);
@@ -45,10 +46,14 @@ extern int NSExtensionMain(int argc, char *argv[]);
         return;
     }
     void *xpc = bridge(self.connection);
-    if (!xpc) {
-        NSLog(@"Baccus Helper bridge failed");
+    if (!xpc || xpc_get_type((__bridge xpc_object_t)xpc) != XPC_TYPE_CONNECTION) {
+        BCStartupLog(@"Helper bridge failed");
+        [context cancelRequestWithError:
+            [NSError errorWithDomain:@"app.kyrokage-ame.baccus.helper"
+                                code:2 userInfo:nil]];
         return;
     }
+    BCStartupLog(@"Helper bridge ok");
     BCGeckoChildMain((BCXpcConnection)xpc, self);
     id proxy = [self.connection remoteObjectProxyWithErrorHandler:^(NSError *error) {
         NSLog(@"Baccus Helper ping error %@", error);

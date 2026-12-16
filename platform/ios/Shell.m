@@ -151,10 +151,6 @@ static NSDictionary *BCFeatureForKey(NSString *key);
 static id BCFeatureValue(NSDictionary *f);
 static void BCRegisterDefaults(void) {
     NSMutableDictionary *defaults = [NSMutableDictionary dictionary];
-    for (NSDictionary *f in BCFeatures()) {
-        if (f[@"default"] != nil && f[@"key"] != nil)
-            defaults[BCKey(f[@"key"])] = f[@"default"];
-    }
     defaults[@"baccus.tor.enabled"] = @NO;
     defaults[@"baccus.jit.off"] = @NO;
     defaults[@"baccus.perf.tabUnload"] = @YES;
@@ -2132,22 +2128,45 @@ static void BCSaveMyItems(NSArray<NSDictionary *> *items) {
     [[NSUserDefaults standardUserDefaults] setObject:items ?: @[]
         forKey:@"baccus.my.items"];
 }
-static NSDictionary *BCPinnedItem(void) {
+static NSMutableArray<NSDictionary *> *BCPinnedItems(void) {
     id stored = [[NSUserDefaults standardUserDefaults]
         objectForKey:@"baccus.toolbar.pinned"];
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    if ([stored isKindOfClass:[NSArray class]]) {
+        for (id item in stored)
+            if ([item isKindOfClass:[NSDictionary class]]
+                && [item[@"id"] isKindOfClass:[NSString class]]
+                && [item[@"id"] length]
+                && ![item[@"id"] isEqualToString:@"none"]
+                && out.count < 4)
+                [out addObject:item];
+        return out;
+    }
     if ([stored isKindOfClass:[NSDictionary class]]) {
         NSString *itemId = stored[@"id"];
-        if (![itemId isKindOfClass:[NSString class]] || !itemId.length
-            || [itemId isEqualToString:@"none"]) return nil;
-        return stored;
+        if ([itemId isKindOfClass:[NSString class]] && itemId.length
+            && ![itemId isEqualToString:@"none"])
+            [out addObject:stored];
+        return out;
     }
-    return @{@"id": @"rss", @"title": @"RSS",
-        @"url": @"https://www3.nhk.or.jp/rss/news/cat0.xml"};
+    [out addObject:@{@"id": @"rss", @"title": @"RSS",
+        @"url": @"https://www3.nhk.or.jp/rss/news/cat0.xml"}];
+    return out;
 }
-static void BCSavePinnedItem(NSDictionary *item) {
-    [[NSUserDefaults standardUserDefaults]
-        setObject:item ?: @{@"id": @"none"}
+static void BCSavePinnedItems(NSArray<NSDictionary *> *items) {
+    NSArray *next = items.count > 4
+        ? [items subarrayWithRange:NSMakeRange(0, 4)] : items ?: @[];
+    [[NSUserDefaults standardUserDefaults] setObject:next
         forKey:@"baccus.toolbar.pinned"];
+}
+static BOOL BCPinnedVisible(void) {
+    id stored = [[NSUserDefaults standardUserDefaults]
+        objectForKey:@"baccus.toolbar.pinnedVisible"];
+    return stored ? [stored boolValue] : YES;
+}
+static void BCSavePinnedVisible(BOOL visible) {
+    [[NSUserDefaults standardUserDefaults] setBool:visible
+        forKey:@"baccus.toolbar.pinnedVisible"];
 }
 
 static NSString *BCDocumentsDir(NSString *name) {
@@ -2305,6 +2324,7 @@ static UITableViewCell *BCBaseCell(UITableViewCellStyle style) {
 
 @interface BCMyItemsVC : UITableViewController
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *items;
+@property (nonatomic) BOOL pinnedMode;
 @end
 
 @interface BCMyCatalogVC : UITableViewController <UISearchBarDelegate>
@@ -2313,7 +2333,7 @@ static UITableViewCell *BCBaseCell(UITableViewCellStyle style) {
 @property (nonatomic) BOOL excludeMy;
 @end
 
-@interface BCPinnedVC : UITableViewController
+@interface BCPinnedVC : BCMyItemsVC
 @end
 
 @interface BCRssVC : UITableViewController <NSXMLParserDelegate>
@@ -7017,38 +7037,52 @@ static void BCHaptic(void) {
 }
 
 - (void)refreshPinnedButton {
-    UIButton *button = [self.bar viewWithTag:105];
-    if (!button) return;
-    NSDictionary *pinned = BCPinnedItem();
-    button.hidden = !pinned;
-    if (!pinned) return;
-    NSDictionary *item = BCMyResolvedItem(pinned);
-    button.accessibilityLabel = item[@"name"];
+    NSArray<NSDictionary *> *items = BCPinnedItems();
+    BOOL visible = BCPinnedVisible();
     NSString *iconStyle = BCFeatureStr(@"iconStyle");
-    if ([iconStyle isEqualToString:@"文字"]
-        || [iconStyle isEqualToString:@"両方"]) {
-        NSString *name = item[@"name"] ?: @"";
-        [button setTitle:name.length
-            ? [[name substringToIndex:1] uppercaseString] : @""
-            forState:UIControlStateNormal];
-    } else {
-        [button setTitle:@"" forState:UIControlStateNormal];
+    NSArray<NSNumber *> *tags = @[@105, @107, @108, @109];
+    for (NSUInteger i = 0; i < tags.count; i++) {
+        UIButton *button = [self.bar viewWithTag:tags[i].integerValue];
+        if (!button) continue;
+        if (!visible || i >= items.count) {
+            button.hidden = YES;
+            continue;
+        }
+        button.hidden = NO;
+        NSDictionary *item = BCMyResolvedItem(items[i]);
+        button.accessibilityLabel = item[@"name"];
+        if ([iconStyle isEqualToString:@"文字"]
+            || [iconStyle isEqualToString:@"両方"]) {
+            NSString *name = item[@"name"] ?: @"";
+            [button setTitle:name.length
+                ? [[name substringToIndex:1] uppercaseString] : @""
+                forState:UIControlStateNormal];
+        } else {
+            [button setTitle:@"" forState:UIControlStateNormal];
+        }
+        if ([iconStyle isEqualToString:@"文字"]) {
+            [button setImage:nil forState:UIControlStateNormal];
+        } else {
+            [button setImage:BCItemIcon(item[@"icon"], BCBarIconSize())
+                forState:UIControlStateNormal];
+        }
+        button.tintColor = BCTextC();
     }
-    if ([iconStyle isEqualToString:@"文字"]) {
-        [button setImage:nil forState:UIControlStateNormal];
-    } else {
-        [button setImage:BCItemIcon(item[@"icon"], BCBarIconSize())
-            forState:UIControlStateNormal];
-    }
-    button.tintColor = BCTextC();
 }
 
-- (void)pinnedTapped {
-    [self runMyItem:BCPinnedItem()];
+- (void)pinnedTapped:(UIButton *)sender {
+    NSArray<NSNumber *> *tags = @[@105, @107, @108, @109];
+    NSUInteger index = [tags indexOfObject:@(sender.tag)];
+    NSArray<NSDictionary *> *items = BCPinnedItems();
+    if (index != NSNotFound && index < items.count)
+        [self runMyItem:items[index]];
 }
 
 - (void)pinnedLongPress:(UILongPressGestureRecognizer *)gr {
-    if (gr.state == UIGestureRecognizerStateBegan) [self showSettings];
+    if (gr.state != UIGestureRecognizerStateBegan) return;
+    [self setSidebarOpen:NO animated:YES];
+    [self presentFullscreen:[[BCPinnedVC alloc]
+        initWithStyle:UITableViewStyleInsetGrouped]];
 }
 
 - (void)showListKind:(NSString *)kind {
@@ -7192,13 +7226,14 @@ static void BCHaptic(void) {
         ? (BCGet(@"borderWidth") ? MIN(4, MAX(0, borderFeature / 2)) : 0.5)
         : 0;
     double shadow = BCFeatureNum(@"shadowStrength", 5);
+    BOOL shadowOn = BCGet(@"shadowStrength") != nil && shadow > 0;
     self.bar.layer.shadowColor = BCAccentC().CGColor;
-    self.bar.layer.shadowOpacity = BCGet(@"shadowStrength")
+    self.bar.layer.shadowOpacity = shadowOn
         ? (float)MIN(0.6, shadow / 20.0) : 0;
-    self.bar.layer.shadowRadius = (CGFloat)shadow;
-    self.bar.layer.shadowOffset = CGSizeMake(0, 2);
+    self.bar.layer.shadowRadius = shadowOn ? (CGFloat)shadow : 0;
+    self.bar.layer.shadowOffset = shadowOn ? CGSizeMake(0, 2) : CGSizeZero;
     self.bar.layer.borderColor = [BCMutedC() colorWithAlphaComponent:0.35].CGColor;
-    self.bar.clipsToBounds = NO;
+    self.bar.clipsToBounds = !shadowOn;
     NSDictionary *symbols = @{@100: @"sidebar.left", @101: @"chevron.left",
         @102: @"chevron.right", @103: @"arrow.clockwise",
         @104: @"square.on.square"};
@@ -7221,7 +7256,8 @@ static void BCHaptic(void) {
     NSDictionary *iconTitles = @{@100: @"≡", @101: @"‹", @102: @"›",
         @103: @"↻", @104: @"▦"};
     for (UIView *sub in self.bar.subviews) {
-        if (![sub isKindOfClass:[UIButton class]] || sub.tag == 105) continue;
+        if (![sub isKindOfClass:[UIButton class]] || sub.tag == 105
+            || sub.tag == 107 || sub.tag == 108 || sub.tag == 109) continue;
         UIButton *button = (UIButton *)sub;
         if ([iconStyle isEqualToString:@"文字"]
             || [iconStyle isEqualToString:@"両方"])
@@ -7389,15 +7425,22 @@ static void BCHaptic(void) {
     }
     if (![leftTags containsObject:@101]) [self.bar viewWithTag:101].hidden = YES;
     if (![leftTags containsObject:@102]) [self.bar viewWithTag:102].hidden = YES;
-    UIView *pinned = [self.bar viewWithTag:105];
-    BOOL showPinned = BCPinnedItem() != nil;
-    pinned.hidden = !showPinned;
+    NSUInteger pinnedCount = BCPinnedVisible()
+        ? MIN((NSUInteger)4, BCPinnedItems().count) : 0;
+    NSArray<NSNumber *> *pinnedTags = @[@105, @107, @108, @109];
     CGFloat rightEdge = width - 4;
-    if (showPinned) {
-        BCSetFrameIfNeeded(pinned,
-            CGRectMake(width - btn - 4, btnY, btn, btn));
-        rightEdge = width - btn - 4;
+    for (NSUInteger i = 0; i < pinnedTags.count; i++) {
+        UIView *pinned = [self.bar viewWithTag:pinnedTags[i].integerValue];
+        if (!pinned) continue;
+        if (i < pinnedCount) {
+            pinned.hidden = NO;
+            BCSetFrameIfNeeded(pinned, CGRectMake(
+                width - 4 - btn * (pinnedCount - i), btnY, btn, btn));
+        } else {
+            pinned.hidden = YES;
+        }
     }
+    rightEdge = width - 4 - btn * pinnedCount;
     UIView *tabs = [self.bar viewWithTag:104];
     if (showTabs && !narrow) {
         tabs.hidden = NO;
@@ -8759,18 +8802,24 @@ static void BCHaptic(void) {
         [tabs addSubview:badge];
         [tabs addGestureRecognizer:[[UILongPressGestureRecognizer alloc]
             initWithTarget:self action:@selector(tabsLongPress:)]];
-        UIButton *pinned = [UIButton buttonWithType:UIButtonTypeSystem];
-        pinned.tag = 105;
-        pinned.tintColor = BCTextC();
-        pinned.titleLabel.font = [UIFont systemFontOfSize:16
-            weight:UIFontWeightSemibold];
-        [pinned addTarget:self action:@selector(pinnedTapped)
-            forControlEvents:UIControlEventTouchUpInside];
-        [pinned addGestureRecognizer:[[UILongPressGestureRecognizer alloc]
-            initWithTarget:self action:@selector(pinnedLongPress:)]];
+        NSMutableArray<UIButton *> *pinnedButtons = [NSMutableArray array];
+        for (NSNumber *tag in @[@105, @107, @108, @109]) {
+            UIButton *pinned = [UIButton buttonWithType:UIButtonTypeSystem];
+            pinned.tag = tag.integerValue;
+            pinned.tintColor = BCTextC();
+            pinned.titleLabel.font = [UIFont systemFontOfSize:16
+                weight:UIFontWeightSemibold];
+            [pinned addTarget:self action:@selector(pinnedTapped:)
+                forControlEvents:UIControlEventTouchUpInside];
+            [pinned addGestureRecognizer:[[UILongPressGestureRecognizer alloc]
+                initWithTarget:self action:@selector(pinnedLongPress:)]];
+            [pinnedButtons addObject:pinned];
+        }
         for (UIView *v in @[sidebar, back, forward, self.addressField,
-                             reload, tabs, pinned])
+                             reload, tabs])
             [self.bar addSubview:v];
+        for (UIButton *pinned in pinnedButtons)
+            [self.bar addSubview:pinned];
         CGFloat screenWidth = [UIScreen mainScreen].bounds.size.width;
         CGFloat barHeight = BCBarHeight();
         CGFloat barMargin = BCBarMargin();
@@ -8782,15 +8831,22 @@ static void BCHaptic(void) {
         back.frame = CGRectMake(4 + buttonSize, buttonY, buttonSize, buttonSize);
         forward.frame = CGRectMake(4 + buttonSize * 2, buttonY,
             buttonSize, buttonSize);
-        pinned.frame = CGRectMake(barWidth - buttonSize - 4, buttonY,
-            buttonSize, buttonSize);
-        pinned.hidden = !BCPinnedItem();
-        tabs.frame = CGRectMake(barWidth - buttonSize * 2 - 4, buttonY,
+        NSUInteger pinnedCount = BCPinnedVisible()
+            ? MIN((NSUInteger)4, BCPinnedItems().count) : 0;
+        for (NSUInteger i = 0; i < pinnedButtons.count; i++) {
+            UIButton *pinned = pinnedButtons[i];
+            pinned.hidden = i >= pinnedCount;
+            pinned.frame = CGRectMake(
+                barWidth - 4 - buttonSize * (pinnedCount - i),
+                buttonY, buttonSize, buttonSize);
+        }
+        tabs.frame = CGRectMake(
+            barWidth - 4 - buttonSize * (pinnedCount + 1), buttonY,
             buttonSize, buttonSize);
         tabs.hidden = !BCToolbarTabsButtonOn();
         CGFloat fieldX = 4 + buttonSize * 3 + 2;
         CGFloat fieldRight = barWidth - 4
-            - (pinned.hidden ? 0 : buttonSize)
+            - buttonSize * pinnedCount
             - (tabs.hidden ? 0 : buttonSize);
         self.addressField.frame = CGRectMake(fieldX, 6,
             MAX(0, fieldRight - fieldX - 4), MAX(28, barHeight - 12));
@@ -10187,10 +10243,11 @@ static void BCHaptic(void) {
                         (unsigned long)BCMyItems().count]
                     icon:@"my"];
             case 22: {
-                NSDictionary *pinned = BCPinnedItem();
+                NSArray<NSDictionary *> *pinned = BCPinnedItems();
                 return [self rowCell:@"固定ボタン"
-                    detail:pinned ? BCMyResolvedItem(pinned)[@"name"]
-                                  : @"非表示"
+                    detail:!BCPinnedVisible() ? @"非表示"
+                        : [NSString stringWithFormat:@"%lu件・最大4件",
+                              (unsigned long)pinned.count]
                     icon:@"pin"];
             }
             default: {
@@ -10666,7 +10723,7 @@ static void BCHaptic(void) {
 
 - (NSString *)tableView:(UITableView *)tableView
     titleForFooterInSection:(NSInteger)section {
-    return @"Myはサイドバーの一番下に固定です。固定ボタンの長押しでも設定を開けます。";
+    return @"Myはサイドバーの一番下に固定です。固定ボタンの長押しで固定ボタンの設定を開けます。";
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView
@@ -10772,7 +10829,8 @@ static void BCHaptic(void) {
         for (NSDictionary *saved in BCMyItems())
             if ([saved[@"id"] isEqualToString:item[@"id"]]) selected = YES;
     } else {
-        selected = [BCPinnedItem()[@"id"] isEqualToString:item[@"id"]];
+        for (NSDictionary *saved in BCPinnedItems())
+            if ([saved[@"id"] isEqualToString:item[@"id"]]) selected = YES;
     }
     cell.accessoryType = selected
         ? UITableViewCellAccessoryCheckmark
@@ -10794,10 +10852,10 @@ static void BCHaptic(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"My";
+    self.title = self.pinnedMode ? @"固定ボタン" : @"My";
     BCApplyThemeToVC(self);
     self.tableView.backgroundColor = BCBgC();
-    self.items = BCMyItems();
+    self.items = self.pinnedMode ? BCPinnedItems() : BCMyItems();
     self.navigationItem.rightBarButtonItem = self.editButtonItem;
     if (self.navigationController.viewControllers.firstObject == self) {
         self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
@@ -10808,35 +10866,61 @@ static void BCHaptic(void) {
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    self.items = BCMyItems();
+    self.items = self.pinnedMode ? BCPinnedItems() : BCMyItems();
     [self.tableView reloadData];
 }
 
 - (void)closeTapped { [self dismissViewControllerAnimated:YES completion:nil]; }
 
 - (void)save {
-    BCSaveMyItems(self.items);
+    if (self.pinnedMode) BCSavePinnedItems(self.items);
+    else BCSaveMyItems(self.items);
     [BCSharedOverlay() applyStyle];
     [self.tableView reloadData];
 }
 
+- (void)pinnedVisibleChanged:(UISwitch *)sender {
+    BCSavePinnedVisible(sender.on);
+    [BCSharedOverlay() applyStyle];
+    [self.tableView reloadData];
+}
+
+- (BOOL)canAddItem {
+    if (!self.pinnedMode || self.items.count < 4) return YES;
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:@"固定ボタンは4件までです" message:nil
+        preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK"
+        style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
+    return NO;
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 2;
+    return self.pinnedMode ? 3 : 2;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView
     numberOfRowsInSection:(NSInteger)section {
-    return section == 0 ? MAX(1, (NSInteger)self.items.count) : 4;
+    if (self.pinnedMode && section == 0) return 1;
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    return section == itemsSection
+        ? MAX(1, (NSInteger)self.items.count) : 4;
 }
 
 - (NSString *)tableView:(UITableView *)tableView
     titleForHeaderInSection:(NSInteger)section {
-    return section == 0 ? nil : @"追加";
+    if (self.pinnedMode && section == 0) return @"固定ボタン";
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    if (section == itemsSection)
+        return self.pinnedMode ? @"バーの固定ボタン（最大4件）" : nil;
+    return @"追加";
 }
 
 - (NSString *)tableView:(UITableView *)tableView
     titleForFooterInSection:(NSInteger)section {
-    return section == 0
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    return section == itemsSection
         ? @"タップで名前を変更できます。編集で削除と並び替えができます。"
         : nil;
 }
@@ -10844,7 +10928,21 @@ static void BCHaptic(void) {
 - (UITableViewCell *)tableView:(UITableView *)tableView
          cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = BCBaseCell(UITableViewCellStyleSubtitle);
-    if (indexPath.section == 1) {
+    if (self.pinnedMode && indexPath.section == 0) {
+        cell.textLabel.text = @"固定ボタンを表示";
+        cell.detailTextLabel.text = @"オフでバーの固定ボタンを全部隠す";
+        cell.imageView.image = BCMyIcon(22);
+        cell.imageView.tintColor = BCAccentC();
+        UISwitch *toggle = [[UISwitch alloc] init];
+        toggle.on = BCPinnedVisible();
+        [toggle addTarget:self action:@selector(pinnedVisibleChanged:)
+            forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        return cell;
+    }
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    if (indexPath.section != itemsSection) {
         NSArray *rows = @[
             @[@"機能を追加", @"bolt"],
             @[@"サイトを追加", @"globe"],
@@ -10858,7 +10956,7 @@ static void BCHaptic(void) {
         return cell;
     }
     if (!self.items.count) {
-        cell.textLabel.text = @"My";
+        cell.textLabel.text = self.pinnedMode ? @"固定ボタン" : @"My";
         cell.detailTextLabel.text = @"まだありません";
         cell.imageView.image = BCMyIcon(22);
         cell.imageView.tintColor = BCAccentC();
@@ -10878,12 +10976,14 @@ static void BCHaptic(void) {
 
 - (BOOL)tableView:(UITableView *)tableView
     canEditRowAtIndexPath:(NSIndexPath *)indexPath {
-    return indexPath.section == 0 && self.items.count > 0;
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    return indexPath.section == itemsSection && self.items.count > 0;
 }
 
 - (BOOL)tableView:(UITableView *)tableView
     canMoveRowAtIndexPath:(NSIndexPath *)indexPath {
-    return indexPath.section == 0 && self.items.count > 0;
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    return indexPath.section == itemsSection && self.items.count > 0;
 }
 
 - (void)tableView:(UITableView *)tableView
@@ -10891,7 +10991,8 @@ static void BCHaptic(void) {
     toIndexPath:(NSIndexPath *)destination {
     NSDictionary *item = self.items[source.row];
     [self.items removeObjectAtIndex:source.row];
-    [self.items insertObject:item atIndex:destination.row];
+    NSInteger to = MIN(destination.row, (NSInteger)self.items.count);
+    [self.items insertObject:item atIndex:MAX(0, to)];
     [self save];
 }
 
@@ -10901,6 +11002,14 @@ static void BCHaptic(void) {
     if (editingStyle != UITableViewCellEditingStyleDelete) return;
     [self.items removeObjectAtIndex:indexPath.row];
     [self save];
+}
+
+- (NSIndexPath *)tableView:(UITableView *)tableView
+    targetIndexPathForMoveFromRowAtIndexPath:(NSIndexPath *)source
+    toProposedIndexPath:(NSIndexPath *)proposed {
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    if (proposed.section != itemsSection) return source;
+    return proposed;
 }
 
 - (void)editItemAtIndex:(NSInteger)index {
@@ -10981,6 +11090,7 @@ static void BCHaptic(void) {
             NSString *name = [ac.textFields[0].text
                 stringByTrimmingCharactersInSet:
                     NSCharacterSet.whitespaceCharacterSet];
+            if (weak.pinnedMode && weak.items.count >= 4) return;
             [weak.items addObject:@{@"id": kind,
                 @"title": name.length ? name : (rss ? @"RSS" : @"サイト"),
                 @"url": url}];
@@ -10994,18 +11104,24 @@ static void BCHaptic(void) {
 - (void)tableView:(UITableView *)tableView
     didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section == 0) {
+    NSInteger itemsSection = self.pinnedMode ? 1 : 0;
+    if (indexPath.section == itemsSection) {
         if (self.items.count) [self editItemAtIndex:indexPath.row];
         return;
     }
+    if (self.pinnedMode && indexPath.section == 0) return;
+    if (indexPath.row < 3 && ![self canAddItem]) return;
     __weak BCMyItemsVC *weak = self;
     if (indexPath.row == 0) {
         BCMyCatalogVC *vc = [[BCMyCatalogVC alloc]
             initWithStyle:UITableViewStyleInsetGrouped];
-        vc.excludeMy = YES;
+        vc.excludeMy = !weak.pinnedMode;
         vc.onPick = ^(NSDictionary *item) {
+            if (weak.pinnedMode && weak.items.count >= 4) return;
             for (NSDictionary *saved in weak.items)
-                if ([saved[@"id"] isEqualToString:item[@"id"]]) return;
+                if ([saved[@"id"] isEqualToString:item[@"id"]]
+                    && ![item[@"id"] isEqualToString:@"site"]
+                    && ![item[@"id"] isEqualToString:@"rss"]) return;
             [weak.items addObject:item];
             [weak save];
         };
@@ -11020,9 +11136,17 @@ static void BCHaptic(void) {
             preferredStyle:UIAlertControllerStyleAlert];
         [ac addAction:[UIAlertAction actionWithTitle:@"戻す"
             style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
-                [[NSUserDefaults standardUserDefaults]
-                    removeObjectForKey:@"baccus.my.items"];
-                weak.items = BCMyItems();
+                if (weak.pinnedMode) {
+                    [[NSUserDefaults standardUserDefaults]
+                        removeObjectForKey:@"baccus.toolbar.pinned"];
+                    [[NSUserDefaults standardUserDefaults]
+                        removeObjectForKey:@"baccus.toolbar.pinnedVisible"];
+                    weak.items = BCPinnedItems();
+                } else {
+                    [[NSUserDefaults standardUserDefaults]
+                        removeObjectForKey:@"baccus.my.items"];
+                    weak.items = BCMyItems();
+                }
                 [BCSharedOverlay() applyStyle];
                 [weak.tableView reloadData];
             }]];
@@ -11036,155 +11160,10 @@ static void BCHaptic(void) {
 
 @implementation BCPinnedVC
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.title = @"固定ボタン";
-    BCApplyThemeToVC(self);
-    self.tableView.backgroundColor = BCBgC();
-    if (self.navigationController.viewControllers.firstObject == self) {
-        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-            initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-            target:self action:@selector(closeTapped)];
-    }
-}
-
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    [self.tableView reloadData];
-}
-
-- (void)closeTapped { [self dismissViewControllerAnimated:YES completion:nil]; }
-
-- (void)savePinned:(NSDictionary *)item {
-    BCSavePinnedItem(item);
-    [BCSharedOverlay() applyStyle];
-    [self.tableView reloadData];
-}
-
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 2;
-}
-
-- (NSInteger)tableView:(UITableView *)tableView
-    numberOfRowsInSection:(NSInteger)section {
-    return section == 0 ? 1 : 4;
-}
-
-- (NSString *)tableView:(UITableView *)tableView
-    titleForHeaderInSection:(NSInteger)section {
-    return section == 0 ? @"現在の固定ボタン" : @"変更";
-}
-
-- (NSString *)tableView:(UITableView *)tableView
-    titleForFooterInSection:(NSInteger)section {
-    return section == 0
-        ? @"ツールバーの右端に表示します。長押しで設定を開きます。"
-        : nil;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)tableView
-         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = BCBaseCell(UITableViewCellStyleSubtitle);
-    if (indexPath.section == 1) {
-        NSArray *rows = @[
-            @[@"非表示にする", @"eye.slash"],
-            @[@"機能を選ぶ", @"bolt"],
-            @[@"サイトを固定", @"globe"],
-            @[@"RSSを固定", @"dot.radiowaves.left.and.right"],
-        ];
-        cell.textLabel.text = rows[indexPath.row][0];
-        cell.imageView.image = BCIcon(rows[indexPath.row][1], 22);
-        cell.imageView.tintColor = BCAccentC();
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        return cell;
-    }
-    NSDictionary *pinned = BCPinnedItem();
-    if (!pinned) {
-        cell.textLabel.text = @"非表示";
-        cell.imageView.image = BCIcon(@"eye.slash", 22);
-        cell.imageView.tintColor = BCAccentC();
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        return cell;
-    }
-    NSDictionary *item = BCMyResolvedItem(pinned);
-    cell.textLabel.text = item[@"name"];
-    cell.detailTextLabel.text = item[@"detail"];
-    cell.detailTextLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    cell.imageView.image = BCItemIcon(item[@"icon"], 22);
-    cell.imageView.tintColor = BCAccentC();
-    if ([pinned[@"id"] isEqualToString:@"site"]
-        || [pinned[@"id"] isEqualToString:@"rss"])
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    else
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    return cell;
-}
-
-- (void)editUrlItem:(NSString *)kind {
-    NSDictionary *pinned = BCPinnedItem();
-    BOOL rss = [kind isEqualToString:@"rss"];
-    BOOL same = [pinned[@"id"] isEqualToString:kind];
-    UIAlertController *ac = [UIAlertController
-        alertControllerWithTitle:rss ? @"RSSを固定" : @"サイトを固定"
-        message:nil preferredStyle:UIAlertControllerStyleAlert];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"名前";
-        field.text = same ? pinned[@"title"] : nil;
-    }];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = rss ? @"RSSフィードURL" : @"サイトURL";
-        field.text = same ? pinned[@"url"] : nil;
-        field.keyboardType = UIKeyboardTypeURL;
-        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
-        field.autocorrectionType = UITextAutocorrectionTypeNo;
-    }];
-    __weak BCPinnedVC *weak = self;
-    [ac addAction:[UIAlertAction actionWithTitle:@"保存"
-        style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-            NSString *url = [ac.textFields[1].text
-                stringByTrimmingCharactersInSet:
-                    NSCharacterSet.whitespaceCharacterSet] ?: @"";
-            if (!url.length) return;
-            if (![url containsString:@"://"])
-                url = [@"https://" stringByAppendingString:url];
-            NSString *name = [ac.textFields[0].text
-                stringByTrimmingCharactersInSet:
-                    NSCharacterSet.whitespaceCharacterSet];
-            [weak savePinned:@{@"id": kind,
-                @"title": name.length ? name : (rss ? @"RSS" : @"サイト"),
-                @"url": url}];
-        }]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"キャンセル"
-        style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:ac animated:YES completion:nil];
-}
-
-- (void)tableView:(UITableView *)tableView
-    didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section == 0) {
-        NSDictionary *pinned = BCPinnedItem();
-        if ([pinned[@"id"] isEqualToString:@"site"]
-            || [pinned[@"id"] isEqualToString:@"rss"])
-            [self editUrlItem:pinned[@"id"]];
-        return;
-    }
-    __weak BCPinnedVC *weak = self;
-    if (indexPath.row == 0) {
-        [self savePinned:nil];
-    } else if (indexPath.row == 1) {
-        BCMyCatalogVC *vc = [[BCMyCatalogVC alloc]
-            initWithStyle:UITableViewStyleInsetGrouped];
-        vc.excludeMy = NO;
-        vc.onPick = ^(NSDictionary *item) {
-            [weak savePinned:item];
-        };
-        [self.navigationController pushViewController:vc animated:YES];
-    } else if (indexPath.row == 2) {
-        [self editUrlItem:@"site"];
-    } else {
-        [self editUrlItem:@"rss"];
-    }
+- (instancetype)initWithStyle:(UITableViewStyle)style {
+    self = [super initWithStyle:style];
+    if (self) self.pinnedMode = YES;
+    return self;
 }
 
 @end
@@ -13182,11 +13161,34 @@ static void BCHaptic(void) {
 @property (nonatomic, strong) BCBrowserVC *browser;
 @end
 
+static BOOL BCSceneConnected = NO;
+
+@interface BCAppDelegate : UIResponder <UIApplicationDelegate>
+@end
+
+@implementation BCAppDelegate
+
+- (BOOL)application:(UIApplication *)application
+    didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    return YES;
+}
+
+- (UISceneConfiguration *)application:(UIApplication *)application
+    configurationForConnectingSceneSession:(UISceneSession *)session
+    options:(UISceneConnectionOptions *)options {
+    return [[UISceneConfiguration alloc]
+        initWithName:@"Default Configuration" sessionRole:session.role];
+}
+
+@end
+
 @implementation BCSceneDelegate
 
 - (void)scene:(UIScene *)scene
     willConnectToSession:(UISceneSession *)session
     options:(UISceneConnectionOptions *)connectionOptions {
+    BCSceneConnected = YES;
+    BCStartupLog(@"scene willConnect");
     BCRegisterDefaults();
     BCPrepareGeckoProfile();
     UIWindowScene *windowScene = (UIWindowScene *)scene;
@@ -13246,6 +13248,16 @@ static void BCHaptic(void) {
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
-        return BCGeckoMain(argc, argv);
+        BCStartupLog(@"main enter");
+        BCRegisterDefaults();
+        BCPrepareGeckoProfile();
+        int result = BCGeckoMain(argc, argv);
+        if (!BCSceneConnected) {
+            BCStartupLog([NSString stringWithFormat:
+                @"Gecko main returned %d before scene, shell fallback",
+                result]);
+            return UIApplicationMain(argc, argv, nil, @"BCAppDelegate");
+        }
+        return result;
     }
 }

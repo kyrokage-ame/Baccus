@@ -13,21 +13,55 @@ typedef id (*BCOpenWindowFn)(NSString *, id, NSDictionary *, BOOL);
 typedef void (*BCVoidFn)(void);
 typedef void (*BCReportJITFn)(int, BOOL, uint64_t, uint64_t);
 
+void BCStartupLog(NSString *message) {
+    NSString *line = [NSString stringWithFormat:@"%@ pid=%d %@\n",
+        [NSDate date], (int)getpid(), message ?: @""];
+    NSLog(@"Baccus %@", message);
+    NSArray<NSString *> *dirs = NSSearchPathForDirectoriesInDomains(
+        NSDocumentDirectory, NSUserDomainMask, YES);
+    NSString *dir = dirs.firstObject;
+    if (!dir.length) return;
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+        withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *path = [dir stringByAppendingPathComponent:
+        @"baccus-startup.log"];
+    NSFileHandle *file = [NSFileHandle fileHandleForWritingAtPath:path];
+    if (!file) {
+        [line writeToFile:path atomically:YES
+            encoding:NSUTF8StringEncoding error:nil];
+        return;
+    }
+    @try {
+        [file seekToEndOfFile];
+        [file writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+        [file closeFile];
+    } @catch (NSException *e) {}
+}
+
+static NSString *BCAppBundlePath(void) {
+    NSString *bundle = [[NSBundle mainBundle] bundlePath];
+    if ([bundle.pathExtension isEqualToString:@"appex"]) {
+        return [[bundle stringByDeletingLastPathComponent]
+            stringByDeletingLastPathComponent];
+    }
+    return bundle;
+}
+
 static void *BCXULHandle(void) {
     static void *handle;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        NSString *path = [[[NSBundle mainBundle] bundlePath]
+        NSString *path = [BCAppBundlePath()
             stringByAppendingPathComponent:@"Frameworks/XUL"];
+        BCStartupLog([NSString stringWithFormat:@"dlopen %@", path]);
         handle = dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
         if (!handle) {
-            NSString *alt = [[[[NSBundle mainBundle] bundlePath]
-                stringByDeletingLastPathComponent]
-                stringByDeletingLastPathComponent];
-            alt = [alt stringByAppendingPathComponent:@"Frameworks/XUL"];
-            handle = dlopen(alt.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
+            const char *error = dlerror();
+            BCStartupLog([NSString stringWithFormat:
+                @"dlopen failed: %s", error ?: "unknown"]);
+        } else {
+            BCStartupLog(@"dlopen ok");
         }
-        if (!handle) NSLog(@"Baccus Gecko dlopen failed: %s", dlerror());
     });
     return handle;
 }
@@ -40,11 +74,6 @@ static void *BCSymbol(const char *name) {
 }
 
 static NSString *BCContainerPath(void) {
-    NSString *bundle = [[NSBundle mainBundle] bundlePath];
-    if ([bundle.pathExtension isEqualToString:@"appex"]) {
-        return [[[bundle stringByDeletingLastPathComponent]
-            stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
-    }
     return NSHomeDirectory();
 }
 
@@ -55,10 +84,19 @@ NSString *BCGeckoProfileDirectory(void) {
 
 static void BCPrepareEnvironment(void) {
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSString *appData = BCGeckoProfileDirectory();
-    NSString *localData = [BCContainerPath()
-        stringByAppendingPathComponent:@"Library/Caches/Baccus"];
-    NSString *tmp = [BCContainerPath() stringByAppendingPathComponent:@"tmp"];
+    const char *envAppData = getenv("MOZ_APP_DATA");
+    const char *envLocalData = getenv("MOZ_LOCAL_APP_DATA");
+    const char *envTmp = getenv("TMPDIR");
+    NSString *appData = envAppData && envAppData[0]
+        ? [NSString stringWithUTF8String:envAppData]
+        : BCGeckoProfileDirectory();
+    NSString *localData = envLocalData && envLocalData[0]
+        ? [NSString stringWithUTF8String:envLocalData]
+        : [BCContainerPath()
+            stringByAppendingPathComponent:@"Library/Caches/Baccus"];
+    NSString *tmp = envTmp && envTmp[0]
+        ? [NSString stringWithUTF8String:envTmp]
+        : [BCContainerPath() stringByAppendingPathComponent:@"tmp"];
     NSString *profile = [appData stringByAppendingPathComponent:@"Profile"];
     for (NSString *dir in @[appData, localData, tmp, profile]) {
         [fm createDirectoryAtPath:dir
@@ -72,11 +110,13 @@ static void BCPrepareEnvironment(void) {
             writeToFile:profilesIni atomically:YES
             encoding:NSUTF8StringEncoding error:nil];
     }
-    setenv("MOZ_APP_DATA", appData.fileSystemRepresentation, 1);
-    setenv("MOZ_LOCAL_APP_DATA", localData.fileSystemRepresentation, 1);
-    setenv("HOME", BCContainerPath().fileSystemRepresentation, 1);
-    setenv("TMPDIR", tmp.fileSystemRepresentation, 1);
+    setenv("MOZ_APP_DATA", appData.fileSystemRepresentation, 0);
+    setenv("MOZ_LOCAL_APP_DATA", localData.fileSystemRepresentation, 0);
+    if (!getenv("HOME") || !getenv("HOME")[0])
+        setenv("HOME", BCContainerPath().fileSystemRepresentation, 1);
+    setenv("TMPDIR", tmp.fileSystemRepresentation, 0);
     setenv("MOZ_DISABLE_CRASHREPORTER", "1", 0);
+    setenv("MOZ_CRASHREPORTER_DISABLE", "1", 0);
 }
 
 @interface BCGeckoDispatcher ()
@@ -408,14 +448,23 @@ static NSDictionary *BCLightweightPrefs(void) {
 }
 
 int BCGeckoMain(int argc, char *argv[]) {
+    BCStartupLog(@"BCGeckoMain enter");
     BCPrepareEnvironment();
     BCGeckoSetDefaultPrefs(BCLightweightPrefs());
     BCMainProcessInitFn mainInit = (BCMainProcessInitFn)BCSymbol("MainProcessInit");
-    if (!mainInit) return 255;
-    return mainInit(argc, argv, [BCGeckoRuntime sharedRuntime]);
+    if (!mainInit) {
+        BCStartupLog(@"MainProcessInit missing");
+        return 255;
+    }
+    BCStartupLog(@"MainProcessInit enter");
+    int result = mainInit(argc, argv, [BCGeckoRuntime sharedRuntime]);
+    BCStartupLog([NSString stringWithFormat:
+        @"MainProcessInit returned %d", result]);
+    return result;
 }
 
 void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> process) {
+    BCStartupLog(@"BCGeckoChildMain enter");
     BCPrepareEnvironment();
     BCChildProcessInitFn childInit = (BCChildProcessInitFn)BCSymbol("ChildProcessInit");
     if (!childInit) return;
