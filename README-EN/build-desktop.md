@@ -6,7 +6,7 @@
 
 - Engine: self-built Gecko 162.0 (official Mozilla 162.0 source + 25 Baccus patches + sm-nojit). The lightweight profile is applied through defaults/pref and profile/user.js. Per-target application status and measured values go into the table in [gecko.md](gecko.md) at integration time.
 - Official Firefox builds are not used in the release. Every target includes the self-built Gecko 162.0 payload ([gecko.md](gecko.md)).
-- Baccus extension: `profile/extensions/baccus@kyrokage-ame.xpi`. It provides settings, the 444 features, themes, styles, icons, user scripts, the sidebar, My (100 initial items), and pinned buttons.
+- Baccus extension: `profile/extensions/baccus@kyrokage-ame.xpi`. It provides settings, custom features, themes, styles, icons, user scripts, the sidebar, My (100 initial items), and pinned buttons.
 - Unsigned extensions are not installed permanently, so the Baccus extension is reinstalled on every launch through autoconfig (baccus.cfg). With Gecko 162.0 included (with Gecko 162.0) this.
 - Extension popups and settings pages use Gecko's standard display. Adding an extension from a file goes through about:addons. The store entry in settings is labeled only "Firefox".
 - Tor: the official Tor Project expert bundle 16.0.4 (Tor 0.4.9.18) is bundled per target. Pluggable transports are bundled, with bridge and direct connections supported. "JIT off" sits directly under Tor (off by default, applies on restart).
@@ -37,7 +37,7 @@ cmake --build build --config Release
 sh scripts/build_binaries.sh package
 ```
 
-`package` generates MANIFEST.txt from the staging `binaries/` tree and stops if another project's app parts remain (names containing reynard, .tipa files, or an IPA containing another project's app binary, OpenIn, the GeckoView binary, or libswift libraries). The iOS engine payload (XUL, lib*.dylib, Gecko resources) is included. It then creates `Baccus-v1.0-source.tar.xz` and `Baccus-v1.0-binaries.tar.xz` and verifies them with `xz -t`. The source archive excludes `build/`, `.build/`, `.git/`, `__pycache__`, and similar. The MANIFEST records each target's engine payload, provenance, patch status, and sm-nojit status; every entry is recorded.
+`package` generates MANIFEST.txt from the staging `binaries/` tree and stops if another project's app parts remain (.tipa files or an IPA containing another project's app binary). The iOS engine payload (XUL, lib*.dylib, Gecko resources) is included. It then creates `Baccus-v1.0-source.tar.xz` and `Baccus-v1.0-binaries.tar.xz` and verifies them with `xz -t`. The source archive excludes `build/`, `.build/`, `.git/`, `__pycache__`, and similar. The MANIFEST records each target's engine payload, provenance, patch status, and sm-nojit status; every entry is recorded.
 
 Rebuilding the shell binaries themselves (needs zig, the NDK, Theos clang, etc.):
 

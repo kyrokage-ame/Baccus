@@ -1,10 +1,9 @@
-# 444 features
+# Custom features
 
 [Top](../README-EN.md)
 
 ## Numbers
 
-- Features: 444 (actual count after merging similar items)
 - Genres: 44
 - Packs: 44
 - Single source: `core/features.csv`
@@ -26,7 +25,7 @@ Each feature has id, key, genre, title, origin, type, default, options, min, max
 
 - Full-screen. Section order: Privacy, DNS, PDF, Performance, Basic, Extensions, Custom, Appearance, Home page, Scripts, Engine, About.
 - Basic settings and custom features are separate. The Tor toggle (default OFF), "JIT off" directly under it (default OFF, applies on restart), and performance options such as tab unloading live in basic settings, outside Custom. The Engine section has no custom-feature-count entry.
-- Custom features open from "カスタム機能" in settings: 444 features in 44 genre accordions, with no origin names or numbers shown, searchable by title, key, and genre.
+- Custom features open from "カスタム機能" in settings, shown in 44 genre accordions, with no origin names or numbers shown, searchable by title, key, and genre.
 - The About section holds "About Baccus" and "GitHub" side by side.
 - The home page starts empty; Settings > Home page edits site/RSS/news widgets in detail (add, reorder, delete, item count 1-30, size). The tab list shows "Home Page" with `home://page` as detail.
 - My initially holds 100 items, Tor plus all 99 web actions (same on all platforms). The pinned button initially holds RSS (NHK News).

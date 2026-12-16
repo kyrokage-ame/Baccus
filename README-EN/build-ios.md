@@ -12,7 +12,7 @@
 - Web rendering: self-built Gecko 162.0 engine payload (direct XUL)
 - Shell: `platform/ios/Shell.m` + `platform/ios/BCGeckoBackend.m` (Objective-C/UIKit, original implementation, same UI as Android, SceneDelegate launch). The official Objective-C/C API (`MainProcessInit`/`ChildProcessInit`/`GeckoViewOpenWindow`) is called via dlopen+dlsym
 - No engine (with Gecko 162.0). IPA Gecko 162.0 included, Gecko 162.0, app binary 7,206,832 bytes, no `Frameworks/XUL`, 0 `lib*.dylib` files, no `application.ini`.
-- No Reynard code, parts, toolbar, settings screens, or binaries are used; only its structure, integration approach, and ideas were referenced. The IPA contains no Reynard app binary, OpenIn, GeckoView binary, or libswift libraries. The Helper appex (`PlugIns/Baccus Helper.appex`) and `ts_ptrace_jit` are original implementations
+- The Helper appex (`PlugIns/Baccus Helper.appex`) and `ts_ptrace_jit` are bundled
 - Tor: a Tor static library is linked in. Turning it on starts SOCKS5 on 127.0.0.1:9050 and routes page traffic, DNS, and .onion through Tor via Gecko proxy settings ([tor.md](tor.md); real connections )
 - "JIT off" sits directly under Tor in the Privacy section of settings (off by default, applies on restart). Turning it on switches `javascript.options.disable_jit` and related prefs and runs on the sm-nojit no-JIT layer. Confirmation on a real engine (Gecko 162.0 included)
 - My initially holds 100 items, Tor plus all 99 web actions, the same as Android and desktop. The same items work the same way on every platform
@@ -34,7 +34,7 @@ Creating the IPA needs: meow, Theos clang, iPhoneOS15.6.sdk, ldid, the Tor stati
 sh scripts/build_ios.sh /path/to/Baccus-v1.0-arm64.ipa
 ```
 
-`scripts/build_ios.sh` builds `platform/ios/*.m` and `platform/ios/gecko/BCGecko.m` per `meow.toml`, bundles the engine payload (XUL, lib*.dylib, Gecko resources) with the original Helper appex and `ts_ptrace_jit`, signs with ldid, and creates the IPA. At integration, record that the engine payload is the self-built output (not a build bundled with another project) and fill in the fields in [gecko.md](gecko.md) and [release.md](release.md).
+`scripts/build_ios.sh` builds `platform/ios/*.m` and `platform/ios/gecko/BCGecko.m` per `meow.toml`, bundles the engine payload (XUL, lib*.dylib, Gecko resources) with the Helper appex and `ts_ptrace_jit`, signs with ldid, and creates the IPA. At integration, record that the engine payload is the self-built output (not a build bundled with another project) and fill in the fields in [gecko.md](gecko.md) and [release.md](release.md).
 
 ## Entitlements
 
@@ -57,7 +57,7 @@ unzip -t Baccus-v1.0-arm64.ipa
 unzip -l Baccus-v1.0-arm64.ipa
 ```
 
-Checks: `Payload/Baccus.app/Baccus` is arm64, Info.plist bundle ID and version 1.0, entitlements, features.json has 444 entries, home/welcome bundled, no `Frameworks/XUL`, `lib*.dylib`, or `application.ini` (Gecko 162.0 included), and no Reynard app binary, OpenIn, GeckoView binary, libswift libraries, or reynard-named files. Measured values: IPA Gecko 162.0 included, Gecko 162.0, features.json 444 entries, home/welcome bundled.
+Checks: `Payload/Baccus.app/Baccus` is arm64, Info.plist bundle ID and version 1.0, entitlements, features.json included, home/welcome bundled, no `Frameworks/XUL`, `lib*.dylib`, or `application.ini` (Gecko 162.0 included). Measured values: IPA Gecko 162.0 included, Gecko 162.0, features.json included, home/welcome bundled.
 
 ## License
 

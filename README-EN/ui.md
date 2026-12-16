@@ -13,7 +13,7 @@
 - Compute rectangles for content, address bar, tab bar, toolbar, sidebar, bookmark bar, and status bar
 - Support bottom tab bar, bottom address bar, floating pill, fullscreen, auto-hiding bars, one-hand mode, and sidebar
 - Generate draw commands for rounded rectangles, borders, text, and icons
-- Filter the 444 features by search text and genre for settings
+- Filter custom features by search text and genre for settings
 
 ## Appearance
 

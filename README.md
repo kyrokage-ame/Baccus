@@ -17,13 +17,12 @@ built with meow by sqmrak, https://github.com/sqmrak/meow
 
 | 対象 | エンジン | シェル | Baccusパッチ25件 | sm-nojit | 内容 |
 |---|---|---|---|---|---|
-| iOS arm64（IPA） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | XUL、`lib*.dylib`、`application.ini`を同梱、features.json 444件、home/welcome同梱、Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
-| Android arm64（APK） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | `libxul.so`、`omni.ja`、`libtor.so`、`libbaccus.so`を同梱、features.json 444件、home/welcome同梱、署名v2/v3検証OK、badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
+| iOS arm64（IPA） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | XUL、`lib*.dylib`、`application.ini`を同梱、features.json、home/welcome同梱、Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
+| Android arm64（APK） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | `libxul.so`、`omni.ja`、`libtor.so`、`libbaccus.so`を同梱、features.json、home/welcome同梱、署名v2/v3検証OK、badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
 | デスクトップ | Gecko 162.0＋PC版UI（Baccus拡張・プロファイル）、Gecko 162.0自前ビルド実体を同梱 |
 | Windows / macOS / Linux / Phosh / PocketMarketOS | Gecko 162.0 | 自前シェル＋PC版UI | 適用済み | 適用済み | Gecko 162.0自前ビルド実体を同梱する |
 
 - iOS arm64 IPA: Gecko 162.0自前ビルド実体（XUL、`lib*.dylib`、`application.ini`）を同梱する。
-- Reynardのコード・パーツ・ツールバー・設定画面・バイナリは使用していない。参考にしたのは構成・組み込み方・考え方のみで、流用はない。Helper appexとts_ptrace_jitは自前実装。IPA内にReynard本体・OpenIn・GeckoViewバイナリ・libswift系は無い。
 - Gecko/FirefoxのライセンスはMPL-2.0。対応ソースはMozilla公式Firefox 162.0ソースと本リポジトリの`patches/gecko/`である。Firefox名・ロゴの商標は付与されない。
 - パッチは25件（`patches/gecko/0001`〜`0018`、`0020`〜`0026`。`0019`は欠番）。内訳は[README/components.md](README/components.md)。
 - sm-nojitはBaccus作者が以前に作り、未公開だった独自開発物である。原版はFirefox ESR 153.9向け（`patches/gecko/sm-nojit/original/`、改変なし）、移植版はGecko 162.0向け（`patches/gecko/0022`〜`0026`）で、区別して同梱する。詳細は[README/gecko.md](README/gecko.md)。
@@ -38,7 +37,7 @@ built with meow by sqmrak, https://github.com/sqmrak/meow
 - サイト表示中のアドレス欄は、タップするまでドメインのみ表示する。タップで全URL表示・全選択になる。
 - テーマは24種に加え、好きな写真を選ぶテーマ写真（オーバーレイ・ぼかし・明るさ調整）がある。アプリアイコンの既定はホワイトで、テーマとは別に選択できる。
 - PC版UIは白ベースで、枠・選択タブ・アドレスバー・ボタン・サイドバー・設定のアクセントはスマホ版ホワイト／システムと同じ青`#0060df`。テーマやスタイルを選んだ場合はそのアクセント色が優先される。PC版の上バーはスマホ版バーを横長にした自前バー（サイドバー・戻る・進む・再読み込み・アドレス欄・固定ボタン・新しいタブ、進捗はバー内）で、サイドバーはスマホ版と同じ左レール（項目＋最下部My）＋コンテンツ、タブ一覧は横長棒リストである。
-- カスタム機能は444件・44ジャンル。
+- カスタム機能は44ジャンルに分かれる。
 - 検索エンジンは19種＋カスタムURL。カスタムはURLテンプレート（`%s`対応）。
 - 設定のAboutセクションに「About Baccus」と「GitHub」を並べて置く。「About Baccus」はWelcome pageの再表示、「GitHub」は https://github.com/kyrokage-ame/Baccus をアプリ内で開く。
 - 拡張機能はダウンロード・ファイル選択の後に自動でインストールし、有効化を確認して一覧に表示する。一覧のタップで設定ページを開く。設定画面のストア導線の表示は「Firefox」のみ。詳細は[README/extensions.md](README/extensions.md)。
@@ -74,7 +73,7 @@ sm-nojitはBaccus作者の私が以前に作り、未公開だった独自開発
 - [sm-nojit](README/sm-nojit.md)
 - [ライセンス](NOTICE)（[LICENSE](LICENSE)）
 - [Tor](README/tor.md)
-- [444機能](README/features.md)
+- [カスタム機能](README/features.md)
 - [成果物](README/release.md)
 - [PDF・特殊スキーム・DNS](README/pdf-schemes-dns.md)
 - [内部部品と高速化](README/components.md)
@@ -92,13 +91,6 @@ sm-nojitはBaccus作者の私が以前に作り、未公開だった独自開発
 - `patches/gecko/` Gecko 162.0向けパッチ25件とsm-nojit（原版・移植版の区別は`patches/gecko/sm-nojit/README.md`）。
 - `scripts/` 生成、取得、ビルドスクリプト。
 - `meow.toml` iOSビルド定義。
-
-## 基本ビルド
-
-```sh
-python3 scripts/generate_features.py
-sh scripts/verify-gecko-patches.sh <gecko-162.0-source-dir>
-```
 
 ## 成果物
 

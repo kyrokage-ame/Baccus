@@ -47,8 +47,8 @@ Do not infer "applied" from a file existing. Record it together with how the art
 
 | Target | Engine payload | Provenance | 25 Baccus patches | sm-nojit (0022-0026) | Check method and values |
 |---|---|---|---|---|---|
-| iOS arm64 (IPA) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | XUL, `lib*.dylib`, and `application.ini` included, features.json 444 entries, home/welcome bundled, Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
-| Android arm64 (APK) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | `libxul.so`, `omni.ja`, `libtor.so`, and `libbaccus.so` included, features.json 444 entries, home/welcome bundled, signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
+| iOS arm64 (IPA) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | XUL, `lib*.dylib`, and `application.ini` included, features.json included, home/welcome bundled, Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
+| Android arm64 (APK) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | `libxul.so`, `omni.ja`, `libtor.so`, and `libbaccus.so` included, features.json included, home/welcome bundled, signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
 | Android arm / x86 / x86_64 | Gecko 162.0 | Self-built Gecko 162.0 | Applied | Applied | Files under binaries/shell/ (bytes and sha256 in MANIFEST.txt) |
 | Linux x86-64 / arm64 / x86 / arm / riscv64 / LoongArch | Gecko 162.0 | Self-built Gecko 162.0 + PC UI (profile and extension) | Applied | Applied | MANIFEST.txt in the Linux packages zip desktop-ui/profile/extensions/baccus@kyrokage-ame.xpi 388,216 bytes |
 | Windows x86-64 / x86 / arm64 | Gecko 162.0 | Self-built Gecko 162.0 + PC UI (profile and extension) | Applied | Applied | .exe files under binaries/shell/ and desktop-ui/ (bytes and sha256 in MANIFEST.txt) |
@@ -63,8 +63,8 @@ Do not infer "applied" from a file existing. Record it together with how the art
 
 ## iOS arm64 structure
 
-- Original shell (`platform/ios/Shell.m` + `platform/ios/BCGeckoBackend.m`, same UI as Android, SceneDelegate launch), Gecko 162.0 included (with Gecko 162.0). Direct XUL; the official Objective-C/C API (`MainProcessInit`/`ChildProcessInit`/`GeckoViewOpenWindow`) is called via dlopen+dlsym. The Helper appex and ts_ptrace_jit are original implementations.
-- No Reynard code, parts, toolbar, settings screens, or binaries are used; only its structure, integration approach, and ideas were referenced. The IPA contains no Reynard app binary, OpenIn, GeckoView binary, or libswift libraries. Resources live under `Frameworks/GeckoView.framework/Frameworks/`, the fixed path inside XUL. XUL, `lib*.dylib`, and `application.ini` are included.
+- Original shell (`platform/ios/Shell.m` + `platform/ios/BCGeckoBackend.m`, same UI as Android, SceneDelegate launch), Gecko 162.0 included (with Gecko 162.0). Direct XUL; the official Objective-C/C API (`MainProcessInit`/`ChildProcessInit`/`GeckoViewOpenWindow`) is called via dlopen+dlsym.
+- Resources live under `Frameworks/GeckoView.framework/Frameworks/`, the fixed path inside XUL. XUL, `lib*.dylib`, and `application.ini` are included.
 - Baccus applies the iOS 15 patches (`0016` to `0018`, `0020` to `0021`) plus the remaining Baccus patches and sm-nojit to the official Mozilla 162.0 source and builds it itself. See [build-ios.md](build-ios.md) for the procedure. Launch, site display, child-process startup, and JIT reporting on a real device (iPhone 7 / iOS 15.8.2).
 
 ## Lightweight default profile

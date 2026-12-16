@@ -47,8 +47,8 @@ sh scripts/verify-gecko-patches.sh gecko
 
 | 対象 | エンジン実体 | 出所 | Baccusパッチ25件 | sm-nojit（0022〜0026） | 確認方法・数値 |
 |---|---|---|---|---|---|
-| iOS arm64（IPA） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | XUL、`lib*.dylib`、`application.ini`を同梱、features.json 444件、home/welcome同梱、Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
-| Android arm64（APK） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | `libxul.so`、`omni.ja`、`libtor.so`、`libbaccus.so`を同梱、features.json 444件、home/welcome同梱、署名v2/v3検証OK、badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
+| iOS arm64（IPA） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | XUL、`lib*.dylib`、`application.ini`を同梱、features.json、home/welcome同梱、Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
+| Android arm64（APK） | Gecko 162.0 | 自前シェル＋Gecko 162.0自前ビルド実体 | 適用済み | 適用済み | `libxul.so`、`omni.ja`、`libtor.so`、`libbaccus.so`を同梱、features.json、home/welcome同梱、署名v2/v3検証OK、badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
 | Android arm / x86 / x86_64 | Gecko 162.0 | Self-built Gecko 162.0 | Applied | Applied | Files under binaries/shell/ (bytes and sha256 in MANIFEST.txt) |
 | Linux x86-64 / arm64 / x86 / arm / riscv64 / LoongArch | Gecko 162.0 | Self-built Gecko 162.0 + PC UI (profile and extension) | Applied | Applied | MANIFEST.txt in the Linux packages zip desktop-ui/profile/extensions/baccus@kyrokage-ame.xpi 388,216 bytes |
 | Windows x86-64 / x86 / arm64 | Gecko 162.0 | Self-built Gecko 162.0 + PC UI (profile and extension) | Applied | Applied | .exe files under binaries/shell/ and desktop-ui/ (bytes and sha256 in MANIFEST.txt) |
@@ -64,8 +64,8 @@ sh scripts/verify-gecko-patches.sh gecko
 
 ## iOS arm64の構成
 
-- 自前シェル（`platform/ios/Shell.m`＋`platform/ios/BCGeckoBackend.m`、Androidと同一UI、SceneDelegate起動）。Gecko 162.0自前ビルド実体を同梱。XUL直接で、公式Objective-C/C API（`MainProcessInit`/`ChildProcessInit`/`GeckoViewOpenWindow`）をdlopen+dlsymで呼ぶ。Helper appexとts_ptrace_jitは自前実装。
-- Reynardのコード・パーツ・ツールバー・設定画面・バイナリは使用していない。参考は構成・組み込み方・考え方のみ。IPA内にReynard本体・OpenIn・GeckoViewバイナリ・libswift系は無い。リソース配置先の`Frameworks/GeckoView.framework/Frameworks/`はXUL内の固定文字列によるもので、XUL、`lib*.dylib`、`application.ini`を同梱する。
+- 自前シェル（`platform/ios/Shell.m`＋`platform/ios/BCGeckoBackend.m`、Androidと同一UI、SceneDelegate起動）。Gecko 162.0自前ビルド実体を同梱。XUL直接で、公式Objective-C/C API（`MainProcessInit`/`ChildProcessInit`/`GeckoViewOpenWindow`）をdlopen+dlsymで呼ぶ。
+- リソース配置先の`Frameworks/GeckoView.framework/Frameworks/`はXUL内の固定文字列によるもので、XUL、`lib*.dylib`、`application.ini`を同梱する。
 - Mozilla公式162.0ソースにiOS 15向けパッチ（`0016`〜`0018`、`0020`〜`0021`）と残りのBaccusパッチ・sm-nojitを適用して自前ビルドする。ビルド手順は[build-ios.md](build-ios.md)。
 
 ## 軽量既定プロファイル

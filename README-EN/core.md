@@ -15,7 +15,7 @@
 
 ## Functions
 
-- Registry of 444 features
+- Registry of custom features
 - Enumeration of 44 genres
 - Settings defaults, access, serialization, and parsing
 - URL detection and search URL generation

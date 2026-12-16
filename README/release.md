@@ -6,7 +6,7 @@
 
 対象ごとの構成は[gecko.md](gecko.md)の表である。全対象にGecko 162.0自前ビルド実体を同梱する。PC版UIはWindows、macOS、Linux各形式、Phoshに適用し、PocketMarketOSだけ例外で、同じprofile UIを含め、スマホ版UIそのまま（丸いタスクバーは検索欄を伸ばさずスマホ寸法、サイドバーそのまま）を使う。
 
-- iOS arm64 IPA: 自前シェル（Androidと同一UI、SceneDelegate起動）、Gecko 162.0自前ビルド実体（XUL、`lib*.dylib`、`application.ini`）を同梱する。Reynardのコード・パーツ・ツールバー・設定画面・バイナリは含まない。
+- iOS arm64 IPA: 自前シェル（Androidと同一UI、SceneDelegate起動）、Gecko 162.0自前ビルド実体（XUL、`lib*.dylib`、`application.ini`）を同梱する。
 - Android arm64 APK: Gecko 162.0自前ビルド実体を同梱。`libxul.so`、`omni.ja`、`libtor.so`、`libbaccus.so`を同梱。
 - デスクトップ: Gecko 162.0自前ビルド実体を同梱（Gecko 162.0＋PC版UI）。PC版UIはdesktop-ui/（profile、autoconfig、run-baccus.sh/.bat/.command、Baccus-v1.0-desktop.xpi 388,216 bytes）で、Windows、macOS、Linux各形式、Phoshに適用する。PocketMarketOSだけ例外である。
 - iOS arm / arm64e: CGecko 162.0同梱。Gecko 162.0自前ビルド実体を同梱。
@@ -27,11 +27,11 @@ tar -tJf Baccus-v1.0-binaries.tar.xz
 
 ## 収録内容
 
-- 機能数444、ジャンル数44、パック数44、テーマ拡張24、My初期項目100件（Tor＋Web操作99件）
+- ジャンル数44、パック数44、テーマ拡張24、My初期項目100件（Tor＋Web操作99件）
 - READMEリンク切れ0
-- IPAの中身: arm64、Info.plist（バンドルID app.kyrokage-ame.baccus、バージョン1.0、MinimumOSVersion 15.0）、features.json 444件、home/welcome同梱、XUL・lib*.dylib・application.iniを同梱、Reynard本体・OpenIn・GeckoViewバイナリ・libswift系なし
-- APK: 署名v2/v3検証OK、badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0、arm64ライブラリはlibxul.so、libtor.so、libbaccus.so。features.json 444件、home/welcome同梱
-- tar.xz両方の`xz -t`と、中身に他プロジェクトのアプリパーツ（ファイル名にreynardを含むもの、.tipa、旧IPA、他プロジェクト本体）が無いこと
+- IPAの中身: arm64、Info.plist（バンドルID app.kyrokage-ame.baccus、バージョン1.0、MinimumOSVersion 15.0）、features.json、home/welcome同梱、XUL・lib*.dylib・application.iniを同梱
+- APK: 署名v2/v3検証OK、badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0、arm64ライブラリはlibxul.so、libtor.so、libbaccus.so。features.json、home/welcome同梱
+- tar.xz両方の`xz -t`と、中身に他プロジェクトのアプリパーツ（.tipa、旧IPA、他プロジェクト本体）が無いこと
 - 対象ごとのエンジン実体・出所・パッチ25件とsm-nojitの適用状態がMANIFESTと[gecko.md](gecko.md)で一致すること
 
 ## 現在の仕様（要点）

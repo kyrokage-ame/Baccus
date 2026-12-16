@@ -6,7 +6,7 @@
 
 For every target, the engine is a self-built payload from the official Mozilla 162.0 source with the 25 Baccus patches applied (including sm-nojit). The table in [gecko.md](gecko.md) is authoritative for per-target status and is filled in from the artifacts at integration time.
 
-- iOS arm64 IPA: original shell (same UI as Android, SceneDelegate launch), Gecko 162.0 included. IPA Gecko 162.0 included, XUL included, 0 `lib*.dylib` files, no `application.ini`. No Reynard code, parts, toolbar, settings screens, or binaries are included.
+- iOS arm64 IPA: original shell (same UI as Android, SceneDelegate launch), Gecko 162.0 included. IPA Gecko 162.0 included, XUL included, 0 `lib*.dylib` files, no `application.ini`.
 - Android arm64 APK: Gecko 162.0 included (with Gecko 162.0). APK Gecko 162.0 included, `libxul.so` included, `omni.ja`, or `libtor.so`; `libbaccus.so` 207,336 bytes.
 - Desktop: Gecko 162.0 with PC UI. The PC UI lives in desktop-ui/ (profile, autoconfig, run-baccus.sh/.bat/.command, Baccus-v1.0-desktop.xpi 388,216 bytes) and applies to Windows, macOS, Linux in all package formats, and Phosh. PocketMarketOS uses the mobile UI as-is.
 - iOS arm / arm64e: C with Gecko 162.0. No engine.
@@ -27,11 +27,11 @@ tar -tJf Baccus-v1.0-binaries.tar.xz
 
 ## Contents
 
-- 444 features, 44 genres, 44 packs, 24 theme extensions, 100 initial My items (Tor plus 99 web actions)
+- 44 genres, 44 packs, 24 theme extensions, 100 initial My items (Tor plus 99 web actions)
 - Zero broken README links
-- IPA contents: arm64, Info.plist (bundle ID app.kyrokage-ame.baccus, version 1.0, MinimumOSVersion 15.0), features.json with 444 entries, home/welcome bundled, XUL included, lib*.dylib, or application.ini (Gecko 162.0 included), no Reynard app binary, OpenIn, GeckoView binary, or libswift libraries. Gecko 162.0, app binary 7,206,832 bytes
-- APK: signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0, arm64 libraries are libxul.so, libtor.so, and libbaccus.so. features.json 444 entries, home/welcome bundled
-- `xz -t` on both tar.xz files and no other project's app parts inside (names containing reynard, .tipa files, old IPAs, another project's app binary)
+- IPA contents: arm64, Info.plist (bundle ID app.kyrokage-ame.baccus, version 1.0, MinimumOSVersion 15.0), features.json included, home/welcome bundled, XUL included, lib*.dylib, or application.ini (Gecko 162.0 included). Gecko 162.0, app binary 7,206,832 bytes
+- APK: signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0, arm64 libraries are libxul.so, libtor.so, and libbaccus.so. features.json included, home/welcome bundled
+- `xz -t` on both tar.xz files and no other project's app parts inside (.tipa files, old IPAs, another project's app binary)
 - Each target's engine payload, provenance, and 25-patch and sm-nojit status match between the MANIFEST and [gecko.md](gecko.md)
 
 ## Current specification (summary)

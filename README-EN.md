@@ -17,13 +17,12 @@ For every target, the engine is a self-built payload from the official Mozilla G
 
 | Target | Engine | Shell | 25 Baccus patches | sm-nojit | Contents |
 |---|---|---|---|---|---|
-| iOS arm64 (IPA) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | XUL, `lib*.dylib`, and `application.ini` included, features.json 444 entries, home/welcome bundled, Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
-| Android arm64 (APK) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | `libxul.so`, `omni.ja`, `libtor.so`, and `libbaccus.so` included, features.json 444 entries, home/welcome bundled, signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
+| iOS arm64 (IPA) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | XUL, `lib*.dylib`, and `application.ini` included, features.json included, home/welcome bundled, Info.plist app.kyrokage-ame.baccus / 1.0 / MinimumOSVersion 15.0 |
+| Android arm64 (APK) | Gecko 162.0 | Original shell + self-built Gecko 162.0 | Applied | Applied | `libxul.so`, `omni.ja`, `libtor.so`, and `libbaccus.so` included, features.json included, home/welcome bundled, signature v2/v3 verified, badging app.kyrokageame.baccus / versionCode 1 / versionName 1.0 |
 | Desktop | Gecko 162.0 | Original shell + PC UI (Baccus extension and profile) | Applied | Applied | Self-built Gecko 162.0 payload included |
 | Windows / macOS / Linux / Phosh / PocketMarketOS | Gecko 162.0 | Original shell + PC UI | Applied | Applied | Self-built Gecko 162.0 payload included |
 
 - iOS arm64 IPA: the self-built Gecko 162.0 payload (XUL, `lib*.dylib`, `application.ini`) is included.
-- No Reynard code, parts, toolbar, settings screens, or binaries are used. Only its structure, integration approach, and ideas were referenced. The Helper appex and ts_ptrace_jit are original implementations. The IPA contains no Reynard app binary, OpenIn, GeckoView binary, or libswift libraries.
 - Gecko/Firefox is MPL-2.0. Corresponding source is the official Mozilla Firefox 162.0 source plus `patches/gecko/` in this repository. No Firefox trademark rights are granted.
 - There are 25 patches (`patches/gecko/0001` to `0018` and `0020` to `0026`; `0019` does not exist). See [README-EN/components.md](README-EN/components.md) for the breakdown.
 - sm-nojit is an original work by the Baccus author, made earlier and previously unpublished. The original targets Firefox ESR 153.9 (`patches/gecko/sm-nojit/original/`, unmodified); the port targets Gecko 162.0 (`patches/gecko/0022` to `0026`). They are bundled separately. See [README-EN/gecko.md](README-EN/gecko.md).
@@ -38,7 +37,7 @@ For every target, the engine is a self-built payload from the official Mozilla G
 - On a site, the address field shows only the domain until tapped; tapping shows the full URL, fully selected.
 - Besides the 24 themes, a photo theme uses a chosen photo (overlay, blur, and brightness adjustments). The default app icon is white, selectable independently of the theme.
 - The PC UI is white-based, with the same blue accent `#0060df` as the mobile white/system themes on frames, the selected tab, the address bar, buttons, the sidebar, and settings. A chosen theme or style accent takes precedence. The PC top bar is the mobile bar stretched wide (sidebar, back, forward, reload, address field, pinned buttons, new tab, progress inside the bar), and the sidebar uses the mobile left rail (items plus My at the bottom) with a content pane and a horizontal-bar tab list.
-- Custom features: 444 across 44 genres.
+- Custom features are grouped into 44 genres.
 - Search engines: 19 built in plus a custom URL. The custom entry is a URL template (`%s` supported).
 - The About section in settings holds "About Baccus" and "GitHub" side by side. "About Baccus" reopens the Welcome page; "GitHub" opens https://github.com/kyrokage-ame/Baccus inside the app.
 - Extensions install automatically after download or file selection, enablement is verified, and they appear in the list. Tapping a list row opens its settings page. The store entry in settings is labeled only "Firefox". See [README-EN/extensions.md](README-EN/extensions.md) for details.
@@ -74,7 +73,7 @@ Porting and reuse (patch application, mozconfigs, bench scripts, porting to othe
 - [sm-nojit](README-EN/sm-nojit.md)
 - [License](NOTICE) ([LICENSE](LICENSE))
 - [Tor](README-EN/tor.md)
-- [444 features](README-EN/features.md)
+- [Custom features](README-EN/features.md)
 - [Release files](README-EN/release.md)
 - [PDF, special schemes, DNS](README-EN/pdf-schemes-dns.md)
 - [Internal components and performance](README-EN/components.md)
@@ -92,13 +91,6 @@ Porting and reuse (patch application, mozconfigs, bench scripts, porting to othe
 - `patches/gecko/` 25 patches for Gecko 162.0 plus sm-nojit (original and port are distinguished in `patches/gecko/sm-nojit/README.md`).
 - `scripts/` Generation, fetch, and build scripts.
 - `meow.toml` iOS build definition.
-
-## Basic build
-
-```sh
-python3 scripts/generate_features.py
-sh scripts/verify-gecko-patches.sh <gecko-162.0-source-dir>
-```
 
 ## Release files
 
