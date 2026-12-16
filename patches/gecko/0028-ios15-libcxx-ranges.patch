@@ -299,3 +299,35 @@
                  if (childSpan.fContentSpan.empty()) {
                      // Let empty child spans remain empty
                      continue;
+--- a/ipc/glue/ExtensionKitUtils.mm
++++ b/ipc/glue/ExtensionKitUtils.mm
+@@ -13,6 +13,7 @@
+ #include <signal.h>
+ #include <stdlib.h>
+ #include <unistd.h>
++#include <vector>
+ 
+ #import "mozilla/widget/GeckoViewSupport.h"
+ #include "mozilla/Types.h"
+--- a/js/src/irregexp/imported/regexp-bytecodes-inl.h
++++ b/js/src/irregexp/imported/regexp-bytecodes-inl.h
+@@ -76,7 +76,7 @@
+ 
+ template <size_t N>
+ consteval std::array<std::string_view, N> SplitNames(const char* raw_names) {
+-  std::array<std::string_view, N> result;
++  std::array<std::string_view, N> result{};
+   std::string_view names(raw_names);
+ 
+   // Remove '(' and ')'.
+--- a/layout/painting/nsDisplayList.cpp
++++ b/layout/painting/nsDisplayList.cpp
+@@ -8587,7 +8587,7 @@
+     mMin.y = std::min(mMin.y, aPoint.y);
+     mMax.x = std::max(mMax.x, aPoint.x);
+     mMax.y = std::max(mMax.y, aPoint.y);
+-    mAllFinite &= std::isfinite(aPoint.x) && std::isfinite(aPoint.y);
++    mAllFinite &= std::isfinite(float(aPoint.x)) && std::isfinite(float(aPoint.y));
+   }
+ 
+   void ResetBounds() {

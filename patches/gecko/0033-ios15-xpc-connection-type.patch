@@ -1,0 +1,34 @@
+--- a/ipc/glue/ExtensionKitUtils.h
++++ b/ipc/glue/ExtensionKitUtils.h
+@@ -76,7 +76,7 @@
+   pid_t mPid = 0;
+ };
+ 
+-void BaccusRegisterChild(pid_t aPid, xpc_connection_t aConnection);
++void BaccusRegisterChild(pid_t aPid, void* aConnection);
+ void BaccusUnregisterChild(pid_t aPid);
+ void BaccusNotifyChildStarted(pid_t aPid, const char* aProcessType);
+ void BaccusWaitForJITReport(pid_t aPid,
+--- a/ipc/glue/ExtensionKitUtils.mm
++++ b/ipc/glue/ExtensionKitUtils.mm
+@@ -207,7 +207,8 @@
+ 
+ }  // namespace
+ 
+-void BaccusRegisterChild(pid_t aPid, xpc_connection_t aConnection) {
++void BaccusRegisterChild(pid_t aPid, void* aConnectionRaw) {
++  xpc_connection_t aConnection = static_cast<xpc_connection_t>(aConnectionRaw);
+   std::lock_guard<std::mutex> lock(gBaccusChildMutex);
+   auto& entry = gBaccusChildren[aPid];
+   if (entry.mConnection) {
+--- a/ipc/glue/GeckoChildProcessHost.cpp
++++ b/ipc/glue/GeckoChildProcessHost.cpp
+@@ -1662,7 +1662,7 @@
+           if (self->mResults.mExtensionKitProcess) {
+             self->mResults.mExtensionKitProcess->SetPid(pid);
+           }
+-          BaccusRegisterChild(pid, self->mResults.mXPCConnection.get());
++          BaccusRegisterChild(pid, static_cast<void*>(self->mResults.mXPCConnection.get()));
+           BaccusNotifyChildStarted(
+               pid, XRE_GeckoProcessTypeToString(self->mProcessType));
+           BaccusWaitForJITReport(pid, [self, promise](bool) {

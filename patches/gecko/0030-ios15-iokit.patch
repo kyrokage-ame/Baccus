@@ -1,0 +1,46 @@
+--- a/ipc/chromium/src/base/message_pump_mac.h
++++ b/ipc/chromium/src/base/message_pump_mac.h
+@@ -35,7 +35,14 @@
+ #include "base/basictypes.h"
+ 
+ #include <CoreFoundation/CoreFoundation.h>
++#if defined(XP_IOS)
++typedef unsigned int io_connect_t;
++typedef unsigned int io_object_t;
++struct IONotificationPort;
++typedef IONotificationPort* IONotificationPortRef;
++#else
+ #include <IOKit/IOKitLib.h>
++#endif
+ 
+ #if defined(__OBJC__)
+ @class NSAutoreleasePool;
+--- a/ipc/chromium/src/base/message_pump_mac.mm
++++ b/ipc/chromium/src/base/message_pump_mac.mm
+@@ -9,7 +9,9 @@
+ #  include <IOKit/pwr_mgt/IOPMLib.h>
+ #endif
+ #import <Foundation/Foundation.h>
++#if !defined(XP_IOS)
+ #include <IOKit/IOMessage.h>
++#endif
+ 
+ #include <limits>
+ 
+--- a/ipc/chromium/src/chrome/common/ipc_channel_mach.cc
++++ b/ipc/chromium/src/chrome/common/ipc_channel_mach.cc
+@@ -5,7 +5,14 @@
+ #include "ipc_channel_mach.h"
+ 
+ #include <mach/mach.h>
++#if defined(XP_IOS)
++extern "C" {
++int fileport_makefd(mach_port_t);
++int fileport_makeport(int, mach_port_t*);
++}
++#else
+ #include <sys/fileport.h>
++#endif
+ 
+ #ifdef XP_MACOSX
+ #  include <bsm/libbsm.h>

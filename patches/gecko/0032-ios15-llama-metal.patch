@@ -1,0 +1,125 @@
+--- a/third_party/llama.cpp/ggml/src/ggml-metal/ggml-metal-device-m.m
++++ b/third_party/llama.cpp/ggml/src/ggml-metal/ggml-metal-device-m.m
+@@ -8,6 +8,19 @@
+ #include <Metal/Metal.h>
+ 
+ #include <stdatomic.h>
++
++#include <TargetConditionals.h>
++
++static uint64_t ggml_metal_recommended_max_working_set_size(id<MTLDevice> device) {
++#if TARGET_OS_IOS && defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED < 160000
++    return device.maxBufferLength;
++#else
++    if (@available(macOS 10.12, iOS 16.0, *)) {
++        return device.recommendedMaxWorkingSetSize;
++    }
++    return device.maxBufferLength;
++#endif
++}
+ 
+ #ifndef TARGET_OS_VISION
+ #define TARGET_OS_VISION 0
+@@ -854,7 +867,7 @@
+             dev->props.max_buffer_size            = dev->mtl_device.maxBufferLength;
+             dev->props.max_theadgroup_memory_size = dev->mtl_device.maxThreadgroupMemoryLength;
+             if (@available(macOS 10.12, iOS 16.0, *)) {
+-                dev->props.max_working_set_size   = dev->mtl_device.recommendedMaxWorkingSetSize;
++                dev->props.max_working_set_size   = ggml_metal_recommended_max_working_set_size(dev->mtl_device);
+             } else {
+                 dev->props.max_working_set_size   = dev->mtl_device.maxBufferLength;
+             }
+@@ -1056,7 +1069,7 @@
+ 
+ void ggml_metal_device_get_memory(ggml_metal_device_t dev, size_t * free, size_t * total) {
+     if (@available(macOS 10.12, iOS 16.0, *)) {
+-        *total = dev->mtl_device.recommendedMaxWorkingSetSize;
++        *total = ggml_metal_recommended_max_working_set_size(dev->mtl_device);
+         *free  = *total - dev->mtl_device.currentAllocatedSize;
+     } else {
+         *free = 0;
+@@ -1410,9 +1423,9 @@
+                 __func__,
+                 size_aligned / 1024.0 / 1024.0,
+                 device.currentAllocatedSize / 1024.0 / 1024.0,
+-                device.recommendedMaxWorkingSetSize / 1024.0 / 1024.0);
+-
+-        if (device.currentAllocatedSize > device.recommendedMaxWorkingSetSize) {
++                ggml_metal_recommended_max_working_set_size(device) / 1024.0 / 1024.0);
++
++        if (device.currentAllocatedSize > ggml_metal_recommended_max_working_set_size(device)) {
+             GGML_LOG_WARN("%s: warning: current allocated size is greater than the recommended max working set size\n", __func__);
+         }
+     } else {
+--- a/third_party/llama.cpp/ggml/src/ggml-metal/ggml-metal-device-m.m
++++ b/third_party/llama.cpp/ggml/src/ggml-metal/ggml-metal-device-m.m
+@@ -10,12 +10,23 @@
+ #include <stdatomic.h>
+ 
+ #include <TargetConditionals.h>
++
++#if TARGET_OS_IOS && defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED < 160000
++static bool ggml_metal_ios_at_least(NSInteger major) {
++    return [[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= major;
++}
++#define GGML_METAL_AVAILABLE_IOS16 ggml_metal_ios_at_least(16)
++#define GGML_METAL_AVAILABLE_IOS15 ggml_metal_ios_at_least(15)
++#else
++#define GGML_METAL_AVAILABLE_IOS16 (@available(macOS 10.12, iOS 16.0, *))
++#define GGML_METAL_AVAILABLE_IOS15 (@available(macOS 12.0, iOS 15.0, tvOS 15.0, visionOS 1.0, *))
++#endif
+ 
+ static uint64_t ggml_metal_recommended_max_working_set_size(id<MTLDevice> device) {
+ #if TARGET_OS_IOS && defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED < 160000
+     return device.maxBufferLength;
+ #else
+-    if (@available(macOS 10.12, iOS 16.0, *)) {
++    if (GGML_METAL_AVAILABLE_IOS16) {
+         return device.recommendedMaxWorkingSetSize;
+     }
+     return device.maxBufferLength;
+@@ -866,7 +877,7 @@
+ 
+             dev->props.max_buffer_size            = dev->mtl_device.maxBufferLength;
+             dev->props.max_theadgroup_memory_size = dev->mtl_device.maxThreadgroupMemoryLength;
+-            if (@available(macOS 10.12, iOS 16.0, *)) {
++            if (GGML_METAL_AVAILABLE_IOS16) {
+                 dev->props.max_working_set_size   = ggml_metal_recommended_max_working_set_size(dev->mtl_device);
+             } else {
+                 dev->props.max_working_set_size   = dev->mtl_device.maxBufferLength;
+@@ -924,7 +935,7 @@
+             GGML_LOG_INFO("%s: use shared buffers    = %s\n", __func__, dev->props.use_shared_buffers      ? "true" : "false");
+ 
+ #if TARGET_OS_OSX || (TARGET_OS_IOS && __clang_major__ >= 15)
+-            if (@available(macOS 10.12, iOS 16.0, *)) {
++            if (GGML_METAL_AVAILABLE_IOS16) {
+                 GGML_LOG_INFO("%s: recommendedMaxWorkingSetSize  = %8.2f MB\n", __func__, dev->props.max_working_set_size / 1e6);
+             }
+ #endif
+@@ -1049,7 +1060,7 @@
+     id<MTLSharedEvent> event = ev->obj;
+     const uint64_t value = atomic_load_explicit(&ev->value, memory_order_relaxed);
+ 
+-    if (@available(macOS 12.0, iOS 15.0, tvOS 15.0, visionOS 1.0, *)) {
++    if (GGML_METAL_AVAILABLE_IOS15) {
+         if (![event waitUntilSignaledValue:value timeoutMS:60000]) {
+             GGML_ABORT("%s: failed to wait for event\n", __func__);
+         }
+@@ -1068,7 +1079,7 @@
+ }
+ 
+ void ggml_metal_device_get_memory(ggml_metal_device_t dev, size_t * free, size_t * total) {
+-    if (@available(macOS 10.12, iOS 16.0, *)) {
++    if (GGML_METAL_AVAILABLE_IOS16) {
+         *total = ggml_metal_recommended_max_working_set_size(dev->mtl_device);
+         *free  = *total - dev->mtl_device.currentAllocatedSize;
+     } else {
+@@ -1418,7 +1429,7 @@
+ static void ggml_metal_log_allocated_size(id<MTLDevice> device, size_t size_aligned) {
+ #ifndef GGML_METAL_NDEBUG
+ #if TARGET_OS_OSX || (TARGET_OS_IOS && __clang_major__ >= 15)
+-    if (@available(macOS 10.12, iOS 16.0, *)) {
++    if (GGML_METAL_AVAILABLE_IOS16) {
+         GGML_LOG_DEBUG("%s: allocated buffer, size = %8.2f MiB, (%8.2f / %8.2f)\n",
+                 __func__,
+                 size_aligned / 1024.0 / 1024.0,

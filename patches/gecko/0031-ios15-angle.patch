@@ -1,0 +1,13 @@
+--- a/third_party/angle/src/common/platform.h
++++ b/third_party/angle/src/common/platform.h
+@@ -127,8 +127,8 @@
+ #        if TARGET_OS_VISION  // Must be checked before iOS
+ #            define ANGLE_PLATFORM_VISIONOS 1
+ #        elif TARGET_OS_IOS
+-#            if __IPHONE_OS_VERSION_MAX_ALLOWED < 170000
+-#                error iOS 17 SDK or newer is required.
++#            if __IPHONE_OS_VERSION_MAX_ALLOWED < 150000
++#                error iOS 15 SDK or newer is required.
+ #            endif
+ #            define ANGLE_PLATFORM_IOS 1
+ #            if TARGET_OS_MACCATALYST

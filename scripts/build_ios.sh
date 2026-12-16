@@ -34,9 +34,10 @@ if [ -z "$TOR_A" ] || [ ! -f "$TOR_A" ]; then
     echo "tor.a not found; set BACCUS_TOR_A to Tor.framework ios-arm64 tor.a" >&2
     exit 1
 fi
-WORK="$(mktemp -d "$ROOT/.ios-gecko-build.XXXXXX")"
+WORK="$(mktemp -d)"
+STAGE="$(mktemp -d "$ROOT/.ios-stage.XXXXXX")"
 cleanup() {
-    rm -rf "$WORK"
+    rm -rf "$WORK" "$STAGE"
 }
 trap cleanup EXIT
 PROJECT="$WORK/project"
@@ -45,17 +46,16 @@ cp "$ROOT/meow.toml" "$PROJECT/meow.toml"
 cp -R "$ROOT/platform/ios" "$PROJECT/platform/ios"
 mkdir -p "$PROJECT/platform/ios/tor"
 cp "$TOR_A" "$PROJECT/platform/ios/tor/tor.a"
-"$MEOW" -C "$PROJECT" doctor
-"$MEOW" -C "$PROJECT" build Baccus-ipa
-
-mkdir -p "$WORK/unpack"
-unzip -q "$PROJECT/build/Baccus_1.0.ipa" -d "$WORK/unpack"
-APP="$WORK/unpack/Payload/Baccus.app"
+"$MEOW" -C "$PROJECT" build Baccus
+APP="$STAGE/unpack/Payload/Baccus.app"
+mkdir -p "$APP"
+cp "$PROJECT/build/arm64/Baccus" "$APP/Baccus"
+cp -R "$PROJECT/platform/ios/Resources/." "$APP/"
 test -x "$APP/Baccus"
 mkdir -p "$APP/Frameworks/GeckoView.framework/Frameworks" \
     "$APP/PlugIns/Baccus Helper.appex"
 tar -chf - -C "$ENGINE_BIN" \
-    --exclude='./Test*' --exclude='./test_*' --exclude='./*_unittest' . \
+    --exclude='./Test*' --exclude='./test_*' --exclude='./*_unittest' --exclude='./xpcshell' --exclude='./pk12util' --exclude='./pingsender' --exclude='./plugin-container' --exclude='./dependentlibs.list.gtest' --exclude='./*.idsig' . \
     | tar -xf - -C "$APP/Frameworks/GeckoView.framework/Frameworks"
 cp "$ENGINE_BIN/XUL" "$APP/Frameworks/XUL"
 for lib in "$ENGINE_BIN"/lib*.dylib; do
@@ -75,17 +75,27 @@ cp "$GECKO/Helper/Info.plist" "$APP/PlugIns/Baccus Helper.appex/Info.plist"
 chmod +x "$APP/Baccus" "$APP/ts_ptrace_jit" \
     "$APP/PlugIns/Baccus Helper.appex/Baccus Helper" "$APP/Frameworks/XUL"
 
-"$LDID" -S"$GECKO/entitlements.plist" "$APP/Baccus"
-"$LDID" -S"$GECKO/Helper/entitlements.plist" \
-    "$APP/PlugIns/Baccus Helper.appex/Baccus Helper"
-"$LDID" -S"$GECKO/ts_ptrace_jit.entitlements.plist" "$APP/ts_ptrace_jit"
+rm -rf "$PROJECT"
+sign() {
+    cp "$2" "$WORK/sign.bin"
+    if [ -n "$1" ]; then
+        "$LDID" -S"$1" "$WORK/sign.bin"
+    else
+        "$LDID" -S "$WORK/sign.bin"
+    fi
+    cp "$WORK/sign.bin" "$2"
+    rm -f "$WORK/sign.bin"
+}
+sign "$GECKO/entitlements.plist" "$APP/Baccus"
+sign "$GECKO/Helper/entitlements.plist" "$APP/PlugIns/Baccus Helper.appex/Baccus Helper"
+sign "$GECKO/ts_ptrace_jit.entitlements.plist" "$APP/ts_ptrace_jit"
 for macho in "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
     "$APP/Frameworks/GeckoView.framework/Frameworks/XUL" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/"*.dylib; do
-    "$LDID" -S "$macho"
+    sign "" "$macho"
 done
 
 rm -f "$OUT"
-(cd "$WORK/unpack" && zip -qr "$OUT" Payload)
+(cd "$STAGE/unpack" && zip -qr "$OUT" Payload)
 echo "$OUT"
 ls -l "$OUT"

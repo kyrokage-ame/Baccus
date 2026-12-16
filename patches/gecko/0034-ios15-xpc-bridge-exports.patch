@@ -1,0 +1,53 @@
+--- a/toolkit/library/libxul.symbols
++++ b/toolkit/library/libxul.symbols
+@@ -4,6 +4,9 @@
+ MainProcessInit
+ ChildProcessInit
+ GeckoViewOpenWindow
++ReportJITStatusForChild
++KillContentProcesses
++XPCConnectionFromNSXPC
+ #endif
+ #ifdef ANDROID
+ *ffi*
+--- a/ipc/glue/ExtensionKitUtils.mm
++++ b/ipc/glue/ExtensionKitUtils.mm
+@@ -6,6 +6,7 @@
+ #include "LaunchError.h"
+ 
+ #import <Foundation/Foundation.h>
++#import <objc/runtime.h>
+ 
+ #include <dlfcn.h>
+ #include <map>
+@@ -360,6 +361,30 @@
+   }
+ }
+ 
++extern "C" MOZ_EXPORT xpc_connection_t
++XPCConnectionFromNSXPC(NSXPCConnection* aConnection) {
++  if (!aConnection) {
++    return nullptr;
++  }
++  unsigned int count = 0;
++  Ivar* ivars = class_copyIvarList([NSXPCConnection class], &count);
++  xpc_connection_t result = nullptr;
++  for (unsigned int i = 0; i < count; i++) {
++    const char* name = ivar_getName(ivars[i]);
++    const char* type = ivar_getTypeEncoding(ivars[i]);
++    if ((name && (strcmp(name, "_xpcConnection") == 0 ||
++                  strcmp(name, "_connection") == 0)) ||
++        (type && strstr(type, "OS_xpc_connection"))) {
++      result = (xpc_connection_t)object_getIvar(aConnection, ivars[i]);
++      if (result) {
++        break;
++      }
++    }
++  }
++  free(ivars);
++  return result;
++}
++
+ extern "C" MOZ_EXPORT void KillContentProcesses() {
+   std::vector<pid_t> pids;
+   {
