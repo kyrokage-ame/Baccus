@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(Baccus C)
 set(CMAKE_C_STANDARD 11)
-add_library(baccus_core core/src/baccus_core.c core/src/features_table.c core/src/baccus_ext.c core/src/baccus_light.c)
+add_library(baccus_core core/src/baccus_core.c core/src/features_table.c core/src/baccus_ext.c core/src/baccus_light.c core/src/baccus_log.c)
 target_include_directories(baccus_core PUBLIC core/include)
 add_library(baccus_ui ui/src/baccus_ui.c)
 target_include_directories(baccus_ui PUBLIC ui/include core/include)

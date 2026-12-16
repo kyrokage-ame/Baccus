@@ -1,7 +1,7 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra
 CPPFLAGS += -Icore/include -Iui/include
-SRC = core/src/baccus_core.c core/src/features_table.c core/src/baccus_ext.c core/src/baccus_light.c ui/src/baccus_ui.c platform/desktop/main.c
+SRC = core/src/baccus_core.c core/src/features_table.c core/src/baccus_ext.c core/src/baccus_light.c core/src/baccus_log.c ui/src/baccus_ui.c platform/desktop/main.c
 
 all: build/baccus
 

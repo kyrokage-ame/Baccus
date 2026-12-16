@@ -1,0 +1,49 @@
+--- a/toolkit/xre/IOSBootstrap.mm
++++ b/toolkit/xre/IOSBootstrap.mm
+@@ -111,7 +111,7 @@
+   bool jitOk = false;
+   if (!getenv("BACCUS_DISABLE_JIT_WAIT")) {
+     std::unique_lock<std::mutex> lock(gJitStatusMutex);
+-    gJitStatusCond.wait_for(lock, std::chrono::seconds(6),
++    gJitStatusCond.wait_for(lock, std::chrono::seconds(3),
+                             [] { return gJitStatusReceived; });
+     jitOk = gJitStatusReceived && gJitStatusOk;
+   }
+@@ -237,35 +237,6 @@
+   }
+   argv[argc] = nullptr;
+ 
+-  struct BootstrapArgs {
+-    int argc;
+-    char** argv;
+-  };
+-  auto* bootstrapArgs = new BootstrapArgs{argc, argv};
+-  pthread_attr_t attr;
+-  pthread_attr_init(&attr);
+-  pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+-  size_t stackSize = nsIThreadManager::LargeStackSize();
+-  if (stackSize < PTHREAD_STACK_MIN) {
+-    stackSize = PTHREAD_STACK_MIN;
+-  }
+-  pthread_attr_setstacksize(&attr, stackSize);
+-  pthread_t thread;
+-  int rv = pthread_create(
+-      &thread, &attr,
+-      [](void* aClosure) -> void* {
+-        auto* bootstrapArgs = static_cast<BootstrapArgs*>(aClosure);
+-        int bootstrapArgc = bootstrapArgs->argc;
+-        char** bootstrapArgv = bootstrapArgs->argv;
+-        delete bootstrapArgs;
+-        pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
+-        _exit(ChildProcessInitImpl(bootstrapArgc, bootstrapArgv));
+-        return nullptr;
+-      },
+-      bootstrapArgs);
+-  pthread_attr_destroy(&attr);
+-  if (rv != 0) {
+-    delete bootstrapArgs;
+-    MOZ_CRASH("Failed to create Gecko child bootstrap thread");
+-  }
++  dispatch_async(dispatch_get_main_queue(),
++                 [argc, argv] { _exit(ChildProcessInitImpl(argc, argv)); });
+ }

@@ -75,6 +75,7 @@ static NSError *BCBackendError(NSString *message) {
 @property (nonatomic) BOOL inWindow;
 @property (nonatomic) BOOL bridgeInjected;
 @property (nonatomic, strong) UILabel *errorLabel;
+@property (nonatomic, strong) UIButton *logCopyButton;
 @property (nonatomic) BOOL openFailed;
 @property (nonatomic, copy) NSString *openFailureText;
 @property (nonatomic, strong) NSMutableDictionary *evalCompletions;
@@ -130,6 +131,20 @@ static NSError *BCBackendError(NSString *message) {
         _errorLabel.text = BCGeckoDisabled() || BCStartupSessionHeld()
             ? BCStartupModeReason() : @"";
         [_container addSubview:_errorLabel];
+        _logCopyButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_logCopyButton setTitle:@"ログをコピー"
+            forState:UIControlStateNormal];
+        _logCopyButton.titleLabel.font =
+            [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        [_logCopyButton setTitleColor:[UIColor whiteColor]
+            forState:UIControlStateNormal];
+        _logCopyButton.backgroundColor =
+            [UIColor colorWithRed:0 green:0.38 blue:0.87 alpha:1];
+        _logCopyButton.layer.cornerRadius = 10;
+        _logCopyButton.hidden = YES;
+        [_logCopyButton addTarget:self action:@selector(logCopyTapped:)
+            forControlEvents:UIControlEventTouchUpInside];
+        [_container addSubview:_logCopyButton];
         __weak BCGeckoBackendSession *weak = self;
         _container.windowChanged = ^(BOOL inWindow) {
             weak.inWindow = inWindow;
@@ -145,8 +160,23 @@ static NSError *BCBackendError(NSString *message) {
     return self;
 }
 
+- (void)logCopyTapped:(UIButton *)sender {
+    [UIPasteboard generalPasteboard].string = BCLogReport();
+    [sender setTitle:@"コピーしました" forState:UIControlStateNormal];
+    BCStartupLog(@"log copied from crash screen");
+}
+
+- (void)layoutError {
+    CGRect bounds = self.container.bounds;
+    self.errorLabel.frame = CGRectMake(24, bounds.size.height / 2 - 130,
+        MAX(0, bounds.size.width - 48), 110);
+    self.logCopyButton.frame = CGRectMake(
+        (bounds.size.width - 180) / 2, bounds.size.height / 2 - 8,
+        180, 46);
+}
+
 - (UIView *)contentView {
-    self.errorLabel.frame = self.container.bounds;
+    [self layoutError];
     return self.container;
 }
 
@@ -156,9 +186,13 @@ static NSError *BCBackendError(NSString *message) {
         : @"ページ表示を開始できませんでした。";
     self.errorLabel.text = [NSString stringWithFormat:@"%@\n%@",
         self.openFailureText, self.currentURL ?: @""];
-    self.errorLabel.frame = self.container.bounds;
+    [self layoutError];
     self.errorLabel.hidden = NO;
+    [self.logCopyButton setTitle:@"ログをコピー"
+        forState:UIControlStateNormal];
+    self.logCopyButton.hidden = NO;
     [self.container bringSubviewToFront:self.errorLabel];
+    [self.container bringSubviewToFront:self.logCopyButton];
 }
 
 - (void)ensureOpen {
@@ -189,6 +223,7 @@ static NSError *BCBackendError(NSString *message) {
     }
     self.openFailed = NO;
     self.errorLabel.hidden = YES;
+    self.logCopyButton.hidden = YES;
     view.frame = self.container.bounds;
     view.autoresizingMask = UIViewAutoresizingFlexibleWidth
         | UIViewAutoresizingFlexibleHeight;
@@ -501,6 +536,8 @@ static NSError *BCBackendError(NSString *message) {
     }
     if ([type isEqualToString:@"GeckoView:PageStop"]) {
         self.loading = NO;
+        BCNoteFrame();
+        BCStartupMarkReady();
         [engine backendDidFinishLoad];
         [self notifyNavigation];
         [self injectBridge];
@@ -551,6 +588,10 @@ static NSError *BCBackendError(NSString *message) {
     if ([type isEqualToString:@"GeckoView:ContentCrash"]
         || [type isEqualToString:@"GeckoView:ContentKill"]) {
         self.loading = NO;
+        BCStartupLog([NSString stringWithFormat:
+            @"content crash type=%@ url=%@", type, self.currentURL ?: @""]);
+        [self showOpenFailure:@"タブがクラッシュしました。"];
+        BCGeckoNotifyFailure(@"タブがクラッシュしました。");
         [engine backendDidCrash];
         return YES;
     }

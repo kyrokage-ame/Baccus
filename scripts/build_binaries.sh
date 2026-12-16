@@ -8,7 +8,7 @@ VERSION="1.0"
 STAGING="${BACCUS_STAGING_DIR:-$PARENT/staging/binaries}"
 SRC_STAGE="${BACCUS_SRC_STAGE_DIR:-$PARENT/staging-src}"
 RELEASE="${BACCUS_RELEASE_DIR:-$PARENT/release}"
-SRC="core/src/baccus_core.c core/src/features_table.c core/src/baccus_ext.c core/src/baccus_light.c ui/src/baccus_ui.c platform/desktop/main.c"
+SRC="core/src/baccus_core.c core/src/features_table.c core/src/baccus_ext.c core/src/baccus_light.c core/src/baccus_log.c ui/src/baccus_ui.c platform/desktop/main.c"
 MODE="${1:-shell}"
 case "$MODE" in
     shell|manifest|package|all|verify) ;;

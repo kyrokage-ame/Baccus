@@ -34,7 +34,11 @@ if [ -z "$TOR_A" ] || [ ! -f "$TOR_A" ]; then
     echo "tor.a not found; set BACCUS_TOR_A to Tor.framework ios-arm64 tor.a" >&2
     exit 1
 fi
-WORK="$(mktemp -d)"
+if [ -d /dev/shm ] && [ -w /dev/shm ]; then
+    WORK="$(mktemp -d /dev/shm/baccus-ios.XXXXXX)"
+else
+    WORK="$(mktemp -d)"
+fi
 STAGE="$(mktemp -d "$ROOT/.ios-stage.XXXXXX")"
 cleanup() {
     rm -rf "$WORK" "$STAGE"

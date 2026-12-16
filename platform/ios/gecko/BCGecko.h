@@ -84,6 +84,7 @@ typedef BOOL (^BCGeckoEventHandler)(NSString *type, id message,
 int BCGeckoMain(int argc, char *argv[]);
 void BCStartupLog(NSString *message);
 NSString *BCStartupLogFilePath(void);
+NSString *BCLogReport(void);
 void BCInstallCrashLog(void);
 void BCReinstallCrashLog(void);
 NSString *BCMonitorSummary(void);

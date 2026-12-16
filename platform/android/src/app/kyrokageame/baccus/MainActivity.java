@@ -946,12 +946,20 @@ public class MainActivity extends Activity {
 
             @Override
             public void onCrash(GeckoSession session) {
-                toast("タブがクラッシュしました");
+                CrashLog.log(MainActivity.this, "content crash url="
+                        + tab.url);
+                runOnUiThread(() -> CrashLog.show(MainActivity.this,
+                        "タブがクラッシュしました", tab.url,
+                        () -> switchTab(tabs.indexOf(tab))));
             }
 
             @Override
             public void onKill(GeckoSession session) {
-                toast("タブが終了しました");
+                CrashLog.log(MainActivity.this, "content kill url="
+                        + tab.url);
+                runOnUiThread(() -> CrashLog.show(MainActivity.this,
+                        "タブが終了しました", tab.url,
+                        () -> switchTab(tabs.indexOf(tab))));
             }
         });
         tab.session.setPromptDelegate(new GeckoSession.PromptDelegate() {
@@ -1376,6 +1384,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        CrashLog.install(this);
         currentActivity = new WeakReference<>(this);
         Ext.noteForeground(this);
         try {
@@ -1421,6 +1430,7 @@ public class MainActivity extends Activity {
         startShakeWatcher();
         FeatureActions.autoBackup(this);
         applyAppLock(false);
+        CrashLog.consumePending(this);
     }
 
     private void buildChrome() {
@@ -1754,12 +1764,15 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN
-                && ((address != null && address.hasFocus())
-                    || (findInput != null && findInput.hasFocus()))
+                && getCurrentFocus() != null
                 && !insideView(barView, event.getRawX(), event.getRawY())
-                && !insideView(findBar, event.getRawX(), event.getRawY())) {
-            if (address != null) address.clearFocus();
-            if (findInput != null) findInput.clearFocus();
+                && !insideView(findBar, event.getRawX(), event.getRawY())
+                && !insideView(sidebarScrim, event.getRawX(),
+                        event.getRawY())) {
+            if (address != null && address.hasFocus()) address.clearFocus();
+            if (findInput != null && findInput.hasFocus()) {
+                findInput.clearFocus();
+            }
             hideKeyboard();
         }
         return super.dispatchTouchEvent(event);

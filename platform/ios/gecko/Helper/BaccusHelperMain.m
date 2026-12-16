@@ -86,8 +86,6 @@ int NSExtensionMain(int argc, char *argv[]) {
         return;
     }
     BCStartupLog(@"Helper bridge ok");
-    BCGeckoChildMain((BCXpcConnection)xpc, self);
-    BCStartupLog(@"Helper ChildProcessInit returned");
     id proxy = [self.connection remoteObjectProxyWithErrorHandler:
         ^(NSError *error) {
             BCStartupLog([NSString stringWithFormat:
@@ -95,6 +93,8 @@ int NSExtensionMain(int argc, char *argv[]) {
         }];
     [proxy ping];
     BCStartupLog(@"Helper ping sent");
+    BCGeckoChildMain((BCXpcConnection)xpc, self);
+    BCStartupLog(@"Helper ChildProcessInit returned");
 }
 
 - (void)cancelRequestWithError:(NSError *)error {

@@ -2,6 +2,7 @@
 #include "baccus_ui.h"
 #include "baccus_ext.h"
 #include "baccus_light.h"
+#include "baccus_log.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -140,6 +141,24 @@ static void print_layout(double w, double h) {
     printf("toolbar %.0f %.0f %.0f %.0f\n", l.toolbar.x, l.toolbar.y, l.toolbar.w, l.toolbar.h);
 }
 int main(int argc, char **argv) {
+    const char *log_dir = getenv("BACCUS_LOG_DIR");
+    int crash_pending = baccus_log_install(log_dir ? log_dir : ".");
+    atexit(baccus_log_mark_ready);
+    if (argc >= 2 && strcmp(argv[1], "--log-report") == 0) {
+        static char report[262144];
+        int n = baccus_log_report(report, sizeof(report));
+        if (n > 0) fwrite(report, 1, (size_t)n, stdout);
+        baccus_log_mark_ready();
+        return 0;
+    }
+    if (crash_pending) {
+        printf("Baccus: previous run crashed.\n");
+        printf("Log: baccus-log.txt (run with --log-report to copy)\n");
+        printf("Press Enter (OK) to continue.\n");
+        fflush(stdout);
+        if (getchar() == EOF) return 0;
+        baccus_log_write("crash screen OK, proceed to UI");
+    }
     if (argc >= 2 && strcmp(argv[1], "--version") == 0) {
         printf("Baccus %s\n", baccus_version());
         return 0;
@@ -166,6 +185,7 @@ int main(int argc, char **argv) {
     printf("Baccus %s\n", baccus_version());
     printf("features: %d\n", baccus_feature_count);
     printf("genres: %d\n", baccus_genre_count());
-    printf("usage: baccus [--version|--selftest|--features [genre]|--genres|--layout W H|--normalize INPUT]\n");
+    printf("usage: baccus [--version|--selftest|--features [genre]|--genres|--layout W H|--normalize INPUT|--log-report]\n");
+    baccus_log_mark_ready();
     return 0;
 }

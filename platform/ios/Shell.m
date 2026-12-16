@@ -1150,7 +1150,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"dom.ipc.processCount.extension": @1,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"dom.ipc.processPrelaunch.fission.number": @0,
-        @"fission.autostart": @YES,
+        @"fission.autostart": @NO,
         @"browser.cache.disk.enable": @YES,
         @"browser.cache.disk.capacity": cacheLight ? @65536 : @262144,
         @"browser.cache.disk.smart_size.enabled": @NO,
@@ -1190,7 +1190,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"javascript.options.compact_on_user_inactive": @YES,
         @"gfx.webrender.all": @(hw),
         @"gfx.webrender.software": @(!hw),
-        @"gfx.webrender.precache-shaders": @YES,
+        @"gfx.webrender.precache-shaders": @NO,
         @"layers.async-pan-zoom.enabled": @YES,
         @"apz.allow_zooming": @YES,
         @"apz.overscroll.enabled": @YES,
@@ -6960,7 +6960,7 @@ static void BCHaptic(void) {
         preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.placeholder = @"URL";
-        field.keyboardType = UIKeyboardTypeURL;
+        field.keyboardType = UIKeyboardTypeDefault;
         field.autocapitalizationType = UITextAutocapitalizationTypeNone;
         field.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
@@ -7516,7 +7516,8 @@ static void BCHaptic(void) {
         : (sidebarRight ? bounds.size.width + 24 : -panelW - 24);
     CGFloat sidebarHeight = self.keyboardHeight > 0
         ? MAX(0, bounds.size.height - host.safeAreaInsets.bottom
-            - self.keyboardHeight)
+            - self.keyboardHeight
+            - (BCBarOnTop() ? 0 : height + margin))
         : bounds.size.height;
     CGRect sidebarFrame = CGRectMake(panelX, 0, panelW, sidebarHeight);
     if (!CGRectEqualToRect(self.sidebar.frame, sidebarFrame))
@@ -7668,14 +7669,17 @@ static void BCHaptic(void) {
 - (void)outsideTapped {
     [self.addressField resignFirstResponder];
     [self.findField resignFirstResponder];
+    [self.browser.view endEditing:YES];
 }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gr
     shouldReceiveTouch:(UITouch *)touch {
     if (gr != self.outsideTap) return YES;
     if (!self.addressField.isFirstResponder
-        && !self.findField.isFirstResponder) return NO;
+        && !self.findField.isFirstResponder
+        && self.keyboardHeight <= 0) return NO;
     for (UIView *view = touch.view; view; view = view.superview) {
-        if (view == self.bar || view == self.findBar) return NO;
+        if (view == self.bar || view == self.findBar
+            || view == self.sidebar) return NO;
     }
     return YES;
 }
@@ -8828,6 +8832,7 @@ static void BCHaptic(void) {
         self.addressField.keyboardType = UIKeyboardTypeDefault;
         self.addressField.autocapitalizationType = UITextAutocapitalizationTypeNone;
         self.addressField.autocorrectionType = UITextAutocorrectionTypeNo;
+        self.addressField.spellCheckingType = UITextSpellCheckingTypeNo;
         self.addressField.returnKeyType = UIReturnKeyGo;
         self.addressField.clearButtonMode = UITextFieldViewModeWhileEditing;
         self.addressField.clipsToBounds = YES;
@@ -8975,12 +8980,18 @@ static void BCHaptic(void) {
     CGFloat height = MAX(0, self.browser.view.bounds.size.height - frame.origin.y
         - self.browser.view.safeAreaInsets.bottom);
     self.keyboardHeight = height;
-    [UIView animateWithDuration:0.25 animations:^{ [self layoutOverlay]; }];
+    [UIView animateWithDuration:0.25 animations:^{ [self layoutOverlay]; }
+        completion:^(BOOL finished) {
+            if (self.sidebarOpen) [self scrollSidebarToAnchor];
+        }];
 }
 
 - (void)keyboardWillHide:(NSNotification *)note {
     self.keyboardHeight = 0;
-    [UIView animateWithDuration:0.25 animations:^{ [self layoutOverlay]; }];
+    [UIView animateWithDuration:0.25 animations:^{ [self layoutOverlay]; }
+        completion:^(BOOL finished) {
+            if (self.sidebarOpen) [self scrollSidebarToAnchor];
+        }];
 }
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gr {
@@ -9906,7 +9917,7 @@ static void BCHaptic(void) {
         case 8: return 1;
         case 9: return 1;
         case 10: return 6;
-        default: return 2;
+        default: return 3;
     }
 }
 
@@ -10364,7 +10375,9 @@ static void BCHaptic(void) {
     if (row == 0)
         return [self rowCell:@"About Baccus" detail:@"Welcomeページを表示"
             icon:@"globe"];
-    return [self rowCell:@"GitHub" detail:nil icon:@"globe"];
+    if (row == 1)
+        return [self rowCell:@"GitHub" detail:nil icon:@"globe"];
+    return [self rowCell:@"ログをコピー" detail:nil icon:@"doc.on.doc"];
 }
 
 - (void)pushChoice:(NSString *)title options:(NSArray<NSDictionary *> *)options
@@ -10469,7 +10482,7 @@ static void BCHaptic(void) {
             preferredStyle:UIAlertControllerStyleAlert];
         [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
             field.text = BCStr(@"baccus.search.customTemplate", @"");
-            field.keyboardType = UIKeyboardTypeURL;
+            field.keyboardType = UIKeyboardTypeDefault;
         }];
         [ac addAction:[UIAlertAction actionWithTitle:@"保存"
             style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
@@ -10584,6 +10597,9 @@ static void BCHaptic(void) {
         BCUserscriptsVC *vc = [[BCUserscriptsVC alloc]
             initWithStyle:UITableViewStyleInsetGrouped];
         [self.navigationController pushViewController:vc animated:YES];
+    } else if (section == 11 && row == 2) {
+        [UIPasteboard generalPasteboard].string = BCLogReport();
+        BCStartupLog(@"log copied from settings");
     } else if (section == 11 && row == 1) {
         [self githubTapped];
     } else if (section == 11 && row == 0) {
@@ -10713,7 +10729,7 @@ static void BCHaptic(void) {
         [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
             field.placeholder = @"https://example.com/dns-query";
             field.text = [defaults stringForKey:@"baccus.dns.customUrl"];
-            field.keyboardType = UIKeyboardTypeURL;
+            field.keyboardType = UIKeyboardTypeDefault;
             field.autocapitalizationType = UITextAutocapitalizationTypeNone;
             field.autocorrectionType = UITextAutocorrectionTypeNo;
         }];
@@ -11094,7 +11110,7 @@ static void BCHaptic(void) {
         [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
             field.placeholder = @"URL";
             field.text = raw[@"url"];
-            field.keyboardType = UIKeyboardTypeURL;
+            field.keyboardType = UIKeyboardTypeDefault;
             field.autocapitalizationType = UITextAutocapitalizationTypeNone;
             field.autocorrectionType = UITextAutocorrectionTypeNo;
         }];
@@ -11140,7 +11156,7 @@ static void BCHaptic(void) {
     }];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.placeholder = rss ? @"RSSフィードURL" : @"サイトURL";
-        field.keyboardType = UIKeyboardTypeURL;
+        field.keyboardType = UIKeyboardTypeDefault;
         field.autocapitalizationType = UITextAutocapitalizationTypeNone;
         field.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
@@ -11407,8 +11423,8 @@ static void BCHaptic(void) {
         ? [self convertRect:self.bounds toView:table].origin.x
         : self.frame.origin.x;
     self.label.frame = CGRectMake(32 - originX, 8,
-        MAX(0, tableWidth - 120), 22);
-    self.chevron.frame = CGRectMake(tableWidth - 44 - originX, 11, 16, 16);
+        MAX(0, tableWidth - 112), 22);
+    self.chevron.frame = CGRectMake(tableWidth - 36 - originX, 11, 16, 16);
     self.button.frame = self.bounds;
 }
 @end
@@ -11914,6 +11930,8 @@ static void BCHaptic(void) {
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *closedTabs;
 @property (nonatomic, strong) UIView *engineBanner;
 @property (nonatomic, strong) UILabel *engineBannerLabel;
+@property (nonatomic, strong) UIView *crashView;
+@property (nonatomic) BOOL crashViewShown;
 @property (nonatomic) BOOL firstTabShown;
 - (void)showCurrentTab;
 - (void)showEngineBanner:(NSString *)reason;
@@ -12078,6 +12096,17 @@ static void BCHaptic(void) {
         [retry addTarget:self action:@selector(engineRetryTapped)
             forControlEvents:UIControlEventTouchUpInside];
         [self.engineBanner addSubview:retry];
+        UIButton *copy = [UIButton buttonWithType:UIButtonTypeSystem];
+        copy.tag = 9912;
+        [copy setTitle:@"ログをコピー" forState:UIControlStateNormal];
+        copy.titleLabel.font =
+            [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+        copy.layer.cornerRadius = 8;
+        copy.layer.borderWidth = 1;
+        copy.layer.borderColor = BCHex(@"#0060df").CGColor;
+        [copy addTarget:self action:@selector(engineLogCopyTapped:)
+            forControlEvents:UIControlEventTouchUpInside];
+        [self.engineBanner addSubview:copy];
         [self.view addSubview:self.engineBanner];
     }
     NSString *text = reason.length ? reason
@@ -12099,6 +12128,86 @@ static void BCHaptic(void) {
     [self showEngineBanner:reason];
 }
 
+- (void)engineLogCopyTapped:(UIButton *)sender {
+    [UIPasteboard generalPasteboard].string = BCLogReport();
+    [sender setTitle:@"コピーしました" forState:UIControlStateNormal];
+    BCStartupLog(@"log copied from crash screen");
+}
+
+- (void)crashOKTapped {
+    BCStartupLog(@"crash screen OK, proceed to UI");
+    self.crashView.hidden = YES;
+    [self hideEngineBanner];
+    [BCSharedOverlay() refresh];
+}
+
+- (void)showCrashScreen:(NSString *)reason {
+    if (self.crashViewShown) return;
+    self.crashViewShown = YES;
+    if (!self.crashView) {
+        self.crashView = [[UIView alloc] initWithFrame:self.view.bounds];
+        self.crashView.autoresizingMask =
+            UIViewAutoresizingFlexibleWidth
+            | UIViewAutoresizingFlexibleHeight;
+        self.crashView.backgroundColor = [UIColor whiteColor];
+        UILabel *title = [[UILabel alloc] init];
+        title.tag = 9920;
+        title.text = @"前回クラッシュしました";
+        title.font = [UIFont systemFontOfSize:22
+            weight:UIFontWeightBold];
+        title.textAlignment = NSTextAlignmentCenter;
+        [self.crashView addSubview:title];
+        UILabel *body = [[UILabel alloc] init];
+        body.tag = 9921;
+        body.numberOfLines = 0;
+        body.font = [UIFont systemFontOfSize:15];
+        body.textAlignment = NSTextAlignmentCenter;
+        body.textColor = [UIColor darkGrayColor];
+        [self.crashView addSubview:body];
+        NSArray *titles = @[@"OK", @"ログをコピー", @"再試行"];
+        NSArray *actions = @[@"crashOKTapped", @"engineLogCopyTapped:",
+            @"engineRetryTapped"];
+        for (NSInteger i = 0; i < 3; i++) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+            b.tag = 9930 + i;
+            [b setTitle:titles[i] forState:UIControlStateNormal];
+            b.titleLabel.font = [UIFont systemFontOfSize:16
+                weight:UIFontWeightSemibold];
+            b.layer.cornerRadius = 10;
+            if (i == 0) {
+                b.backgroundColor = BCHex(@"#0060df");
+                [b setTitleColor:[UIColor whiteColor]
+                    forState:UIControlStateNormal];
+            } else {
+                b.layer.borderWidth = 1;
+                b.layer.borderColor = BCHex(@"#0060df").CGColor;
+            }
+            [b addTarget:self
+                action:NSSelectorFromString(actions[i])
+                forControlEvents:UIControlEventTouchUpInside];
+            [self.crashView addSubview:b];
+        }
+        [self.view addSubview:self.crashView];
+    }
+    UILabel *body = [self.crashView viewWithTag:9921];
+    body.text = reason.length ? reason : BCStartupModeReason();
+    CGRect bounds = self.view.bounds;
+    self.crashView.frame = bounds;
+    CGFloat w = MIN(320, bounds.size.width - 48);
+    CGFloat x = (bounds.size.width - w) / 2;
+    CGFloat y = bounds.size.height / 2 - 170;
+    [self.crashView viewWithTag:9920].frame =
+        CGRectMake(x, y, w, 32);
+    body.frame = CGRectMake(x, y + 44, w, 84);
+    for (NSInteger i = 0; i < 3; i++)
+        [self.crashView viewWithTag:9930 + i].frame =
+            CGRectMake(x, y + 144 + i * 58, w, 48);
+    self.crashView.hidden = NO;
+    [self.view bringSubviewToFront:self.crashView];
+    BCStartupLog([NSString stringWithFormat:
+        @"crash screen shown reason=%@", body.text]);
+}
+
 - (void)engineRetryTapped {
     BCStartupLog([NSString stringWithFormat:
         @"engine retry tapped mode=%ld",
@@ -12109,6 +12218,7 @@ static void BCHaptic(void) {
         exit(0);
     }
     BCStartupAllowSessionOpen();
+    self.crashView.hidden = YES;
     [self hideEngineBanner];
     BCTab *tab = [self currentTab];
     if (tab) [self releaseSessionOfTab:tab];
@@ -12130,6 +12240,8 @@ static void BCHaptic(void) {
         @"browser viewDidAppear window=%d bounds=%@ %@",
         self.view.window != nil, NSStringFromCGRect(self.view.bounds),
         BCMonitorSummary()]);
+    if (BCGeckoDisabled() || BCStartupSessionHeld())
+        [self showCrashScreen:BCStartupModeReason()];
     if (self.firstTabShown) return;
     self.firstTabShown = YES;
     BCStartupMarkStage(BCStartupSessionHeld()
@@ -12173,9 +12285,11 @@ static void BCHaptic(void) {
         self.engineBanner.frame =
             CGRectMake(12, top, width, 76);
         self.engineBannerLabel.frame =
-            CGRectMake(12, 8, width - 108, 60);
+            CGRectMake(12, 8, width - 212, 60);
         UIView *retry = [self.engineBanner viewWithTag:9911];
         retry.frame = CGRectMake(width - 88, 18, 76, 40);
+        UIView *copy = [self.engineBanner viewWithTag:9912];
+        copy.frame = CGRectMake(width - 200, 18, 104, 40);
         [self.view bringSubviewToFront:self.engineBanner];
     }
     [BCSharedOverlay() refresh];
@@ -13312,7 +13426,7 @@ static void BCHaptic(void) {
             : [type isEqualToString:@"news"] ? @"ニュースのRSSフィードURL"
                                              : @"RSSフィードURL";
         field.text = site ? w[@"url"] : w[@"feed"];
-        field.keyboardType = UIKeyboardTypeURL;
+        field.keyboardType = UIKeyboardTypeDefault;
         field.autocapitalizationType = UITextAutocapitalizationTypeNone;
         field.autocorrectionType = UITextAutocorrectionTypeNo;
     }];

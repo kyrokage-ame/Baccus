@@ -13,6 +13,8 @@
 #import <execinfo.h>
 #import <mach/mach.h>
 #import <os/proc.h>
+#import <sys/utsname.h>
+#import <sys/statvfs.h>
 
 extern char **environ;
 
@@ -73,6 +75,52 @@ static NSString *BCStartupLogPath(void) {
 
 NSString *BCStartupLogFilePath(void) {
     return BCStartupLogPath();
+}
+
+static NSString *BCLogTail(NSString *path, NSUInteger limit) {
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    if (!data.length) return @"";
+    if (data.length > limit)
+        data = [data subdataWithRange:
+            NSMakeRange(data.length - limit, limit)];
+    NSString *text = [[NSString alloc] initWithData:data
+        encoding:NSUTF8StringEncoding];
+    if (!text) {
+        text = [[NSString alloc] initWithData:data
+            encoding:NSISOLatin1StringEncoding] ?: @"";
+    }
+    NSRange nl = [text rangeOfString:@"\n"];
+    if (data.length >= limit && nl.location != NSNotFound)
+        text = [text substringFromIndex:nl.location + 1];
+    return text;
+}
+
+NSString *BCLogReport(void) {
+    struct utsname uts;
+    uname(&uts);
+    NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
+    NSMutableString *out = [NSMutableString string];
+    [out appendFormat:@"Baccus %@ (%@)\n",
+        info[@"CFBundleShortVersionString"] ?: @"1.0",
+        info[@"CFBundleVersion"] ?: @"1.0"];
+    [out appendFormat:@"device=%s os=%@ %@\n", uts.machine,
+        [UIDevice currentDevice].systemName ?: @"",
+        [UIDevice currentDevice].systemVersion ?: @""];
+    [out appendFormat:@"mode=%ld reason=%@\n",
+        (long)BCStartupModeCurrent(), BCStartupModeReason()];
+    [out appendFormat:@"%@\n", BCMonitorSummary()];
+    NSString *statePath = [BCStartupLogPath().stringByDeletingLastPathComponent
+        stringByAppendingPathComponent:@"baccus-startup-state.txt"];
+    NSString *state = [NSString stringWithContentsOfFile:statePath
+        encoding:NSUTF8StringEncoding error:nil];
+    if (state.length) [out appendFormat:@"state:\n%@\n", state];
+    [out appendString:@"--- log ---\n"];
+    [out appendString:BCLogTail(BCStartupLogPath(), 196608)];
+    NSString *old = BCLogTail(
+        [BCStartupLogPath() stringByAppendingString:@".old"], 65536);
+    if (old.length)
+        [out appendFormat:@"\n--- previous log ---\n%@", old];
+    return out;
 }
 
 static void BCMemoryInfo(uint64_t *footprint, uint64_t *resident,
@@ -416,9 +464,21 @@ void BCInstallCrashLog(void) {
                 setvbuf(stderr, NULL, _IOLBF, 0);
             }
         }
+        struct utsname uts;
+        uname(&uts);
+        struct statvfs vfs;
+        unsigned long long freeMB = 0;
+        if (statvfs(BCAppContainerDir().fileSystemRepresentation, &vfs) == 0)
+            freeMB = (unsigned long long)vfs.f_bavail * vfs.f_frsize
+                / 1048576;
         BCStartupLog([NSString stringWithFormat:
-            @"=== launch pid=%d bundle=%@ date=%@ ===",
-            (int)getpid(), bundle ?: @"", [NSDate date]]);
+            @"=== launch pid=%d bundle=%@ date=%@ device=%s os=%@ "
+            @"physMem=%lluMB free=%lluMB ===",
+            (int)getpid(), bundle ?: @"", [NSDate date], uts.machine,
+            [UIDevice currentDevice].systemVersion ?: @"",
+            (unsigned long long)
+                ([NSProcessInfo processInfo].physicalMemory / 1048576),
+            freeMB]);
         dispatch_source_t pressure = dispatch_source_create(
             DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
             DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL,
@@ -1096,7 +1156,7 @@ static void BCTrafficLog(NSString *message) {
         BCFirstSessionOpenDone = YES;
         BCStartupMarkStage(@"first-load");
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-            (int64_t)(8.0 * NSEC_PER_SEC)),
+            (int64_t)(20.0 * NSEC_PER_SEC)),
             dispatch_get_main_queue(), ^{
                 BCStartupMarkReady();
             });

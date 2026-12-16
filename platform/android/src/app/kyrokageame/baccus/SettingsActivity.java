@@ -1846,7 +1846,7 @@ public class SettingsActivity extends Activity {
             LinearLayout header = new LinearLayout(this);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
-            header.setPadding(dp(4), dp(18), dp(13), dp(6));
+            header.setPadding(dp(4), dp(18), dp(12), dp(6));
             header.addView(Ui.text(this, name, 13, palette().muted, false),
                     new LinearLayout.LayoutParams(0,
                             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1856,7 +1856,7 @@ public class SettingsActivity extends Activity {
             Ui.IconView chevron = new Ui.IconView(this,
                     open ? "chevronDown" : "chevron", palette().muted);
             LinearLayout.LayoutParams chevronParams =
-                    new LinearLayout.LayoutParams(dp(16), dp(16));
+                    new LinearLayout.LayoutParams(dp(18), dp(18));
             chevronParams.leftMargin = dp(4);
             header.addView(chevron, chevronParams);
             header.setOnClickListener(v -> {
