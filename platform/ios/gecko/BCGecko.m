@@ -25,6 +25,7 @@ typedef void (*BCReportJITFn)(int, BOOL, uint64_t, uint64_t);
 static struct timespec BCProcessStart;
 static pthread_mutex_t BCLogMutex = PTHREAD_MUTEX_INITIALIZER;
 static int BCLogFd = -1;
+static NSString *BCLogFdPath = nil;
 static unsigned long long BCLogSeq = 0;
 static volatile unsigned long long BCFrameCount = 0;
 static volatile long long BCMainProbeSentMs = 0;
@@ -39,26 +40,7 @@ static long long BCMonotonicMs(void) {
 }
 
 NSString *BCAppContainerDir(void) {
-    static NSString *cached;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSString *base = @"/var/mobile/Containers/Data/Application";
-        NSFileManager *fm = [NSFileManager defaultManager];
-        for (NSString *name in [fm contentsOfDirectoryAtPath:base error:nil]) {
-            NSString *dir = [base stringByAppendingPathComponent:name];
-            NSString *meta = [dir stringByAppendingPathComponent:
-                @".com.apple.mobile_container_manager.metadata.plist"];
-            NSDictionary *info =
-                [NSDictionary dictionaryWithContentsOfFile:meta];
-            if ([info[@"MCMMetadataIdentifier"]
-                    isEqualToString:@"app.kyrokage-ame.baccus"]) {
-                cached = dir;
-                return;
-            }
-        }
-        cached = NSHomeDirectory();
-    });
-    return cached;
+    return NSHomeDirectory();
 }
 
 NSString *BCAppDocumentsDir(void) {
@@ -143,15 +125,16 @@ void BCStartupLog(NSString *message) {
         [NSThread isMainThread] ? 1 : 0,
         (unsigned long long)(footprint / 1048576),
         (unsigned long long)(available / 1048576), message ?: @""];
-    if (BCLogFd < 0) {
-        NSString *path = BCStartupLogPath();
-        if (path.length) {
-            [[NSFileManager defaultManager]
-                createDirectoryAtPath:path.stringByDeletingLastPathComponent
-                withIntermediateDirectories:YES attributes:nil error:nil];
-            BCLogFd = open(path.fileSystemRepresentation,
-                O_WRONLY | O_CREAT | O_APPEND, 0644);
-        }
+    NSString *logPath = BCStartupLogPath();
+    if (logPath.length && ![logPath isEqualToString:BCLogFdPath]) {
+        if (BCLogFd >= 0) close(BCLogFd);
+        BCLogFd = -1;
+        [[NSFileManager defaultManager]
+            createDirectoryAtPath:logPath.stringByDeletingLastPathComponent
+            withIntermediateDirectories:YES attributes:nil error:nil];
+        BCLogFd = open(logPath.fileSystemRepresentation,
+            O_WRONLY | O_CREAT | O_APPEND, 0644);
+        BCLogFdPath = BCLogFd >= 0 ? [logPath copy] : nil;
     }
     if (BCLogFd >= 0) {
         NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
@@ -168,7 +151,7 @@ void BCStartupLog(NSString *message) {
 }
 
 static const int BCSignals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV,
-    SIGSYS, SIGTRAP, SIGTERM, SIGQUIT};
+    SIGSYS, SIGTRAP};
 static struct sigaction BCPreviousActions[16];
 static NSUncaughtExceptionHandler *BCPreviousExceptionHandler = NULL;
 
@@ -235,6 +218,9 @@ static void BCExceptionHandler(NSException *exception) {
 }
 
 static void BCInstallSignalHandlers(BOOL logReplacement) {
+    static BOOL installed = NO;
+    if (installed) return;
+    installed = YES;
     for (NSUInteger i = 0; i < sizeof(BCSignals) / sizeof(BCSignals[0]);
          i++) {
         struct sigaction current;
@@ -361,7 +347,6 @@ static void *BCMonitorMain(void *unused) {
                 BCMainProbePending = 0;
             });
         }
-        BCInstallSignalHandlers(YES);
         pthread_mutex_lock(&BCChildrenMutex);
         for (int i = 0; i < 16; i++) {
             if (!BCChildren[i].pid || !BCChildren[i].alive) continue;
@@ -520,13 +505,7 @@ BCStartupMode BCStartupPrepare(void) {
     BCStartupPrepared = YES;
     NSDictionary *state = BCStartupReadState();
     NSString *stage = state[@"stage"];
-    if (!stage.length) {
-        BCStartupModeValue = BCStartupModeGeckoDisabled;
-        BCStartupReasonValue =
-            @"画面だけ表示しています。再試行でGeckoを起動します。";
-        BCStartupSessionAllowed = NO;
-        BCStartupWriteState(@"gecko-disabled");
-    } else if ([stage isEqualToString:@"ready"]) {
+    if (!stage.length || [stage isEqualToString:@"ready"]) {
         BCStartupModeValue = BCStartupModeNormal;
         BCStartupReasonValue = @"";
         BCStartupSessionAllowed = YES;
@@ -668,11 +647,19 @@ NSString *BCGeckoProfileDirectory(void) {
 
 static void BCPrepareEnvironment(void) {
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSString *appData = BCGeckoProfileDirectory();
-    NSString *localData = [BCContainerPath()
-        stringByAppendingPathComponent:@"Library/Caches/Baccus"];
-    NSString *tmp = [BCContainerPath()
-        stringByAppendingPathComponent:@"tmp"];
+    const char *envAppData = getenv("MOZ_APP_DATA");
+    const char *envLocalData = getenv("MOZ_LOCAL_APP_DATA");
+    const char *envTmp = getenv("TMPDIR");
+    NSString *appData = envAppData && envAppData[0]
+        ? [NSString stringWithUTF8String:envAppData]
+        : BCGeckoProfileDirectory();
+    NSString *localData = envLocalData && envLocalData[0]
+        ? [NSString stringWithUTF8String:envLocalData]
+        : [BCContainerPath()
+            stringByAppendingPathComponent:@"Library/Caches/Baccus"];
+    NSString *tmp = envTmp && envTmp[0]
+        ? [NSString stringWithUTF8String:envTmp]
+        : [BCContainerPath() stringByAppendingPathComponent:@"tmp"];
     NSString *profile = [appData stringByAppendingPathComponent:@"Profile"];
     for (NSString *dir in @[appData, localData, tmp, profile]) {
         [fm createDirectoryAtPath:dir
@@ -688,7 +675,8 @@ static void BCPrepareEnvironment(void) {
     }
     setenv("MOZ_APP_DATA", appData.fileSystemRepresentation, 1);
     setenv("MOZ_LOCAL_APP_DATA", localData.fileSystemRepresentation, 1);
-    setenv("HOME", BCContainerPath().fileSystemRepresentation, 1);
+    if (!getenv("HOME") || !getenv("HOME")[0])
+        setenv("HOME", BCContainerPath().fileSystemRepresentation, 1);
     setenv("TMPDIR", tmp.fileSystemRepresentation, 1);
     setenv("MOZ_DISABLE_CRASHREPORTER", "1", 0);
     setenv("MOZ_CRASHREPORTER_DISABLE", "1", 0);

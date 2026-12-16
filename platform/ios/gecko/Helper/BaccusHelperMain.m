@@ -64,6 +64,8 @@ extern int NSExtensionMain(int argc, char *argv[]);
     BCStartupLog(@"Helper bridge ok");
     BCGeckoChildMain((BCXpcConnection)xpc, self);
     BCStartupLog(@"Helper ChildProcessInit returned");
+    [[self.connection remoteObjectProxy] ping];
+    BCStartupLog(@"Helper ping sent");
 }
 
 - (void)cancelRequestWithError:(NSError *)error {

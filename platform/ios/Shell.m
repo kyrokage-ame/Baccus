@@ -2453,6 +2453,7 @@ static UITableViewCell *BCBaseCell(UITableViewCellStyle style) {
 @property (nonatomic) NSTimeInterval lastRefreshTime;
 @property (nonatomic) CGRect lastHostBounds;
 @property (nonatomic) CGFloat keyboardHeight;
+@property (nonatomic, strong) UITapGestureRecognizer *outsideTap;
 @property (nonatomic, copy) NSString *sidebarSection;
 @property (nonatomic, strong) UIView *findBar;
 @property (nonatomic, strong) UITextField *findField;
@@ -7513,13 +7514,17 @@ static void BCHaptic(void) {
     CGFloat panelX = self.sidebarOpen
         ? (sidebarRight ? bounds.size.width - panelW : 0)
         : (sidebarRight ? bounds.size.width + 24 : -panelW - 24);
-    CGRect sidebarFrame = CGRectMake(panelX, 0, panelW, bounds.size.height);
+    CGFloat sidebarHeight = self.keyboardHeight > 0
+        ? MAX(0, bounds.size.height - host.safeAreaInsets.bottom
+            - self.keyboardHeight)
+        : bounds.size.height;
+    CGRect sidebarFrame = CGRectMake(panelX, 0, panelW, sidebarHeight);
     if (!CGRectEqualToRect(self.sidebar.frame, sidebarFrame))
         self.sidebar.frame = sidebarFrame;
     UIScrollView *scroll = [self.sidebar viewWithTag:200];
     CGRect scrollFrame = CGRectMake(0, host.safeAreaInsets.top + 8, panelW,
-        MAX(0, bounds.size.height - host.safeAreaInsets.top
-            - host.safeAreaInsets.bottom - 16));
+        MAX(0, sidebarHeight - host.safeAreaInsets.top - 16
+            - (self.keyboardHeight > 0 ? 0 : host.safeAreaInsets.bottom)));
     if (!CGRectEqualToRect(scroll.frame, scrollFrame))
         scroll.frame = scrollFrame;
     if (self.sidebarOpen && self.sidebar.superview == host
@@ -7656,7 +7661,23 @@ static void BCHaptic(void) {
 - (void)addressTapped { [self focusAddress]; }
 - (void)tabsTapped { [self openSidebarSection:@"tabs"]; }
 - (void)dimTapped {
+    [self.addressField resignFirstResponder];
+    [self.findField resignFirstResponder];
     [self setSidebarOpen:NO animated:YES];
+}
+- (void)outsideTapped {
+    [self.addressField resignFirstResponder];
+    [self.findField resignFirstResponder];
+}
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gr
+    shouldReceiveTouch:(UITouch *)touch {
+    if (gr != self.outsideTap) return YES;
+    if (!self.addressField.isFirstResponder
+        && !self.findField.isFirstResponder) return NO;
+    for (UIView *view = touch.view; view; view = view.superview) {
+        if (view == self.bar || view == self.findBar) return NO;
+    }
+    return YES;
 }
 - (void)reloadTapped { [self.browser reloadPage]; }
 - (void)tabsLongPress:(UILongPressGestureRecognizer *)gr {
@@ -8804,7 +8825,7 @@ static void BCHaptic(void) {
         self.addressField.font = [UIFont systemFontOfSize:15];
         self.addressField.textAlignment = NSTextAlignmentCenter;
         self.addressField.delegate = self;
-        self.addressField.keyboardType = UIKeyboardTypeURL;
+        self.addressField.keyboardType = UIKeyboardTypeDefault;
         self.addressField.autocapitalizationType = UITextAutocapitalizationTypeNone;
         self.addressField.autocorrectionType = UITextAutocorrectionTypeNo;
         self.addressField.returnKeyType = UIReturnKeyGo;
@@ -8901,6 +8922,13 @@ static void BCHaptic(void) {
     }
     [host addSubview:self.sidebar];
     [host addSubview:self.bar];
+    if (!self.outsideTap) {
+        self.outsideTap = [[UITapGestureRecognizer alloc]
+            initWithTarget:self action:@selector(outsideTapped)];
+        self.outsideTap.delegate = self;
+        self.outsideTap.cancelsTouchesInView = NO;
+        [host addGestureRecognizer:self.outsideTap];
+    }
     BOOL hasEdge = NO;
     for (UIGestureRecognizer *gr in host.gestureRecognizers) {
         if ([gr isKindOfClass:[UIScreenEdgePanGestureRecognizer class]]
@@ -8946,7 +8974,7 @@ static void BCHaptic(void) {
     CGRect frame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
     CGFloat height = MAX(0, self.browser.view.bounds.size.height - frame.origin.y
         - self.browser.view.safeAreaInsets.bottom);
-    self.keyboardHeight = BCBarOnTop() ? 0 : height;
+    self.keyboardHeight = height;
     [UIView animateWithDuration:0.25 animations:^{ [self layoutOverlay]; }];
 }
 
@@ -11361,6 +11389,30 @@ static void BCHaptic(void) {
 
 @end
 
+@interface BCCustomHeaderView : UIView
+@property (nonatomic, strong) UILabel *label;
+@property (nonatomic, strong) UIImageView *chevron;
+@property (nonatomic, strong) UIButton *button;
+@end
+
+@implementation BCCustomHeaderView
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UIView *table = self.superview;
+    while (table && ![table isKindOfClass:[UITableView class]])
+        table = table.superview;
+    CGFloat tableWidth = table
+        ? table.bounds.size.width : self.bounds.size.width;
+    CGFloat originX = table
+        ? [self convertRect:self.bounds toView:table].origin.x
+        : self.frame.origin.x;
+    self.label.frame = CGRectMake(32 - originX, 8,
+        MAX(0, tableWidth - 120), 22);
+    self.chevron.frame = CGRectMake(tableWidth - 44 - originX, 11, 16, 16);
+    self.button.frame = self.bounds;
+}
+@end
+
 @implementation BCCustomVC
 
 - (void)viewDidLoad {
@@ -11465,33 +11517,31 @@ static void BCHaptic(void) {
     if (![self visibleCategories].count) return [[UIView alloc] init];
     NSString *cat = [self visibleCategories][section];
     BOOL open = self.query.length > 0 || [self.openCategories containsObject:cat];
-    UIView *header = [[UIView alloc] initWithFrame:
+    BCCustomHeaderView *header = [[BCCustomHeaderView alloc] initWithFrame:
         CGRectMake(0, 0, tableView.bounds.size.width, 36)];
     header.backgroundColor = [UIColor clearColor];
-    UILabel *label = [[UILabel alloc] initWithFrame:
-        CGRectMake(20, 8, tableView.bounds.size.width - 120, 22)];
+    UILabel *label = [[UILabel alloc] init];
     label.text = [NSString stringWithFormat:@"%@  %lu", cat,
         (unsigned long)[self visibleFeaturesIn:cat].count];
     label.textColor = BCMutedC();
     label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     label.lineBreakMode = NSLineBreakByTruncatingTail;
+    header.label = label;
     [header addSubview:label];
-    UIImageView *chevron = [[UIImageView alloc] initWithFrame:
-        CGRectMake(tableView.bounds.size.width - 44, 11, 16, 16)];
+    UIImageView *chevron = [[UIImageView alloc] init];
     chevron.image = BCIcon(open ? @"chevron.down" : @"chevron.right", 14);
     chevron.tintColor = BCMutedC();
     chevron.contentMode = UIViewContentModeScaleAspectFit;
-    chevron.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    header.chevron = chevron;
     [header addSubview:chevron];
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    b.frame = header.bounds;
-    b.autoresizingMask = UIViewAutoresizingFlexibleWidth
-        | UIViewAutoresizingFlexibleHeight;
     b.accessibilityIdentifier = cat;
     b.accessibilityLabel = cat;
     [b addTarget:self action:@selector(headerTapped:)
         forControlEvents:UIControlEventTouchUpInside];
+    header.button = b;
     [header addSubview:b];
+    [header setNeedsLayout];
     return header;
 }
 

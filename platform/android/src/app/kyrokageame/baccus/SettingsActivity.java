@@ -16,6 +16,8 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.inputmethod.InputMethodManager;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -54,6 +56,28 @@ public class SettingsActivity extends Activity {
 
     private int dp(float v) {
         return Ui.dp(this, v);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                && getCurrentFocus() instanceof EditText) {
+            View focus = getCurrentFocus();
+            int[] location = new int[2];
+            focus.getLocationOnScreen(location);
+            float x = event.getRawX();
+            float y = event.getRawY();
+            if (x < location[0] || x >= location[0] + focus.getWidth()
+                    || y < location[1]
+                    || y >= location[1] + focus.getHeight()) {
+                focus.clearFocus();
+                InputMethodManager imm = (InputMethodManager)
+                        getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null)
+                    imm.hideSoftInputFromWindow(focus.getWindowToken(), 0);
+            }
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     private Ui.Palette palette() {
@@ -1822,7 +1846,7 @@ public class SettingsActivity extends Activity {
             LinearLayout header = new LinearLayout(this);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
-            header.setPadding(dp(4), dp(18), dp(2), dp(6));
+            header.setPadding(dp(4), dp(18), dp(13), dp(6));
             header.addView(Ui.text(this, name, 13, palette().muted, false),
                     new LinearLayout.LayoutParams(0,
                             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

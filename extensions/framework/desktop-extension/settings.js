@@ -839,3 +839,24 @@ function markSideNav() {
 }
 document.addEventListener("scroll", markSideNav, { passive: true });
 markSideNav();
+
+document.addEventListener("pointerdown", (event) => {
+  const active = document.activeElement;
+  if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)
+      && !event.target.closest("header, input, textarea, select, label")) {
+    active.blur();
+  }
+}, true);
+if (window.visualViewport) {
+  const raise = () => {
+    const covered = Math.max(0,
+      window.innerHeight - window.visualViewport.height
+        - window.visualViewport.offsetTop);
+    document.body.style.paddingBottom = covered ? covered + "px" : "";
+    document.body.style.height = covered
+      ? window.visualViewport.height + "px" : "";
+  };
+  window.visualViewport.addEventListener("resize", raise);
+  window.visualViewport.addEventListener("scroll", raise);
+  raise();
+}

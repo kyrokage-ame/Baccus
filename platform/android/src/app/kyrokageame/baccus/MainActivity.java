@@ -1520,7 +1520,6 @@ public class MainActivity extends Activity {
         address.setPadding(dp(6), 0, dp(30), 0);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_URI
                 | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         address.setOnEditorActionListener((v, actionId, event) -> {
             openInput(address.getText().toString());
@@ -1741,6 +1740,40 @@ public class MainActivity extends Activity {
             switchTab(currentTab - 1);
         }
         updateNavButtons();
+    }
+
+    private boolean insideView(View view, float rawX, float rawY) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return false;
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        return rawX >= location[0] && rawX < location[0] + view.getWidth()
+                && rawY >= location[1]
+                && rawY < location[1] + view.getHeight();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                && ((address != null && address.hasFocus())
+                    || (findInput != null && findInput.hasFocus()))
+                && !insideView(barView, event.getRawX(), event.getRawY())
+                && !insideView(findBar, event.getRawX(), event.getRawY())) {
+            if (address != null) address.clearFocus();
+            if (findInput != null) findInput.clearFocus();
+            hideKeyboard();
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void raiseSidebarAboveKeyboard() {
+        if (sidebarScrim == null || rootView == null) return;
+        android.graphics.Rect visible = new android.graphics.Rect();
+        rootView.getWindowVisibleDisplayFrame(visible);
+        int[] location = new int[2];
+        rootView.getLocationOnScreen(location);
+        int overlap = Math.max(0,
+                location[1] + rootView.getHeight() - visible.bottom);
+        sidebarScrim.setPadding(0, 0, 0, overlap);
     }
 
     private void hideKeyboard() {
@@ -1964,6 +1997,10 @@ public class MainActivity extends Activity {
         root.addView(sidebarScrim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (sidebarScrim.getVisibility() == View.VISIBLE)
+                raiseSidebarAboveKeyboard();
+        });
     }
 
     private LinearLayout sidebarRailItem(String icon, String label,
@@ -2060,6 +2097,7 @@ public class MainActivity extends Activity {
         if ("my".equals(section) || "widgets".equals(section)) {
             sidebarSection = "my";
             renderSidebar();
+            raiseSidebarAboveKeyboard();
             rootView.bringChildToFront(sidebarScrim);
             sidebarScrim.setVisibility(View.VISIBLE);
             sidebarPanel.setTranslationX(-dp(340));
@@ -2076,6 +2114,7 @@ public class MainActivity extends Activity {
             }
         }
         renderSidebar();
+        raiseSidebarAboveKeyboard();
         rootView.bringChildToFront(sidebarScrim);
         sidebarScrim.setVisibility(View.VISIBLE);
         sidebarPanel.setTranslationX(-dp(340));
