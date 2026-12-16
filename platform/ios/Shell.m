@@ -7489,13 +7489,13 @@ static void BCHaptic(void) {
             ? y + height + 6 : y - 42;
         self.bookmarkBar.frame = CGRectMake(margin, bookmarkY,
             bounds.size.width - margin * 2, 36);
-        [host bringSubviewToFront:self.bookmarkBar];
+        if (!self.sidebarOpen) [host bringSubviewToFront:self.bookmarkBar];
     }
     if (self.statusLabel && !self.statusLabel.hidden) {
         self.statusLabel.frame = CGRectMake(
             (bounds.size.width - 150) / 2,
             host.safeAreaInsets.top + 4, 150, 20);
-        [host bringSubviewToFront:self.statusLabel];
+        if (!self.sidebarOpen) [host bringSubviewToFront:self.statusLabel];
     }
     double storedWidth = BCNum(@"baccus.sidebar.width", 0);
     CGFloat panelW = storedWidth > 0
@@ -7517,17 +7517,21 @@ static void BCHaptic(void) {
             - host.safeAreaInsets.bottom - 16));
     if (!CGRectEqualToRect(scroll.frame, scrollFrame))
         scroll.frame = scrollFrame;
-    if (self.dim.superview == host
-        && host.subviews.lastObject != self.dim
-        && host.subviews.lastObject != self.bar
-        && host.subviews.lastObject != self.sidebar)
-        [host bringSubviewToFront:self.dim];
-    if (self.sidebar.superview == host && !self.sidebar.hidden
-        && host.subviews.lastObject != self.sidebar
-        && host.subviews.lastObject != self.bar)
+    if (self.sidebarOpen && self.sidebar.superview == host
+        && !self.sidebar.hidden) {
+        if (self.dim.superview == host)
+            [host bringSubviewToFront:self.dim];
         [host bringSubviewToFront:self.sidebar];
-    if (self.bar.superview == host && host.subviews.lastObject != self.bar)
-        [host bringSubviewToFront:self.bar];
+    } else {
+        if (self.dim.superview == host
+            && host.subviews.lastObject != self.dim
+            && host.subviews.lastObject != self.bar
+            && host.subviews.lastObject != self.sidebar)
+            [host bringSubviewToFront:self.dim];
+        if (self.bar.superview == host
+            && host.subviews.lastObject != self.bar)
+            [host bringSubviewToFront:self.bar];
+    }
 }
 
 - (void)refresh {
@@ -8398,7 +8402,7 @@ static void BCHaptic(void) {
     UIScrollView *rail = [[UIScrollView alloc]
         initWithFrame:CGRectMake(0, 0, 64, railHeight)];
     rail.backgroundColor = BCPhotoThemeOn()
-        ? [BCPanelC() colorWithAlphaComponent:0.72] : BCPanelC();
+        ? [BCBgC() colorWithAlphaComponent:0.72] : BCBgC();
     rail.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     rail.showsVerticalScrollIndicator = NO;
     [self.sidebar addSubview:rail];
@@ -8484,7 +8488,7 @@ static void BCHaptic(void) {
     UIView *myBase = [[UIView alloc] initWithFrame:
         CGRectMake(0, railHeight, 64, MAX(0, height - railHeight))];
     myBase.backgroundColor = BCPhotoThemeOn()
-        ? [BCPanelC() colorWithAlphaComponent:0.72] : BCPanelC();
+        ? [BCBgC() colorWithAlphaComponent:0.72] : BCBgC();
     [self.sidebar addSubview:myBase];
     BOOL myActive = [self.sidebarSection isEqualToString:@"my"];
     UIButton *myButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -8525,10 +8529,10 @@ static void BCHaptic(void) {
             initWithTarget:self action:@selector(sidebarResizePan:)];
         [divider addGestureRecognizer:pan];
     }
-    divider.backgroundColor = [BCMutedC() colorWithAlphaComponent:0.25];
+    divider.backgroundColor = [UIColor clearColor];
     divider.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     [self.sidebar addSubview:divider];
-    CGFloat contentX = 64.5;
+    CGFloat contentX = 64;
     CGFloat contentW = MAX(120, width - contentX - 24);
     NSArray<UIView *> *blocks = [self sidebarBlocksWithWidth:contentW];
     CGFloat spacing = 14;
@@ -8975,6 +8979,7 @@ static void BCHaptic(void) {
 @interface BCWelcomeVC () <UIGestureRecognizerDelegate,
     BCEngineSessionDelegate>
 @property (nonatomic) BOOL fallbackShown;
+@property (nonatomic) BOOL pageFinished;
 @property (nonatomic, strong) BCEngineSession *session;
 @end
 
@@ -8997,6 +9002,15 @@ static void BCHaptic(void) {
         [self.session loadURLString:
             [NSURL fileURLWithPath:self.welcomePath].absoluteString];
         loaded = YES;
+        __weak BCWelcomeVC *weak = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+            (int64_t)(8.0 * NSEC_PER_SEC)),
+            dispatch_get_main_queue(), ^{
+                if (!weak.pageFinished) {
+                    [weak.session.contentView removeFromSuperview];
+                    [weak showFallbackOnce];
+                }
+            });
     }
     if (!loaded) [self showFallbackOnce];
 }
@@ -9005,6 +9019,10 @@ static void BCHaptic(void) {
     if (self.fallbackShown) return;
     self.fallbackShown = YES;
     [self showFallback];
+}
+
+- (void)engineSessionDidFinishLoad:(BCEngineSession *)session {
+    self.pageFinished = YES;
 }
 
 - (void)engineSession:(BCEngineSession *)session

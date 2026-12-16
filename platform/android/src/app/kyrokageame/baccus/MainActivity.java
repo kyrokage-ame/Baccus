@@ -1925,25 +1925,20 @@ public class MainActivity extends Activity {
         sidebarSections = new LinearLayout(this);
         sidebarSections.setOrientation(LinearLayout.VERTICAL);
         sidebarSections.setGravity(top ? Gravity.TOP : Gravity.BOTTOM);
-        sidebarSections.setBackgroundColor(palette.surface);
+        sidebarSections.setBackgroundColor(Color.TRANSPARENT);
         sidebarSections.setPadding(dp(6), dp(top ? 10 : 18), dp(6),
                 dp(top ? 18 : 10));
         ScrollView railScroll = new ScrollView(this);
         railScroll.setFillViewport(true);
-        railScroll.setBackgroundColor(palette.surface);
+        railScroll.setBackgroundColor(Color.TRANSPARENT);
         railScroll.addView(sidebarSections, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout railColumn = new LinearLayout(this);
         railColumn.setOrientation(LinearLayout.VERTICAL);
-        railColumn.setBackgroundColor(palette.surface);
+        railColumn.setBackgroundColor(Color.TRANSPARENT);
         railColumn.addView(railScroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        View myDivider = new View(this);
-        myDivider.setBackgroundColor(palette.line);
-        railColumn.addView(myDivider, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                Math.max(1, dp(1) / 2)));
         myRailHolder = new LinearLayout(this);
         myRailHolder.setOrientation(LinearLayout.VERTICAL);
         myRailHolder.setPadding(dp(6), dp(4), dp(6), dp(10));
@@ -1952,10 +1947,6 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         sidebarPanel.addView(railColumn, new LinearLayout.LayoutParams(
                 dp(64), ViewGroup.LayoutParams.MATCH_PARENT));
-        View railDivider = new View(this);
-        railDivider.setBackgroundColor(palette.line);
-        sidebarPanel.addView(railDivider, new LinearLayout.LayoutParams(
-                Math.max(1, dp(1) / 2), ViewGroup.LayoutParams.MATCH_PARENT));
         sidebarScroll = new ScrollView(this);
         sidebarScroll.setFillViewport(true);
         sidebarContent = new LinearLayout(this);
@@ -2069,6 +2060,7 @@ public class MainActivity extends Activity {
         if ("my".equals(section) || "widgets".equals(section)) {
             sidebarSection = "my";
             renderSidebar();
+            rootView.bringChildToFront(sidebarScrim);
             sidebarScrim.setVisibility(View.VISIBLE);
             sidebarPanel.setTranslationX(-dp(340));
             sidebarPanel.animate().translationX(0).setDuration(180).start();
@@ -2084,6 +2076,7 @@ public class MainActivity extends Activity {
             }
         }
         renderSidebar();
+        rootView.bringChildToFront(sidebarScrim);
         sidebarScrim.setVisibility(View.VISIBLE);
         sidebarPanel.setTranslationX(-dp(340));
         sidebarPanel.animate().translationX(0).setDuration(180).start();

@@ -16,7 +16,7 @@ body {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: #f2f2f7;
 }
 #items {
   order: 0;
@@ -27,7 +27,7 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 10px 6px 18px;
-  background: #ffffff;
+  background: #f2f2f7;
   scrollbar-width: none;
 }
 body.pos-bottom #items { padding: 18px 6px 10px; }
@@ -35,8 +35,7 @@ body.pos-bottom #items { padding: 18px 6px 10px; }
   order: 1;
   flex: none;
   padding: 4px 6px 10px;
-  border-top: 0.5px solid rgba(0, 0, 0, 0.094);
-  background: #ffffff;
+  background: #f2f2f7;
 }
 .rail-item {
   display: flex;

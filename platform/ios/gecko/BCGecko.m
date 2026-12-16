@@ -506,25 +506,10 @@ BCStartupMode BCStartupPrepare(void) {
     BCStartupPrepared = YES;
     NSDictionary *state = BCStartupReadState();
     NSString *stage = state[@"stage"];
-    if ([stage isEqualToString:@"gecko-init"]
-        || [stage isEqualToString:@"gecko-disabled"]) {
-        BCStartupModeValue = BCStartupModeGeckoDisabled;
-        BCStartupReasonValue =
-            @"前回、Geckoの起動中に終了しました。画面だけ表示しています。";
-        BCStartupWriteState(@"gecko-disabled");
-    } else if ([stage isEqualToString:@"ui"]
-        || [stage isEqualToString:@"session-open"]
-        || [stage isEqualToString:@"first-load"]
-        || [stage isEqualToString:@"session-held"]) {
-        BCStartupModeValue = BCStartupModeSessionHeld;
-        BCStartupReasonValue =
-            @"前回、ページ表示の開始中に終了しました。表示を止めています。";
-        BCStartupWriteState(@"session-held");
-    } else {
-        BCStartupModeValue = BCStartupModeNormal;
-        BCStartupReasonValue = @"";
-        BCStartupWriteState(@"gecko-init");
-    }
+    BCStartupModeValue = BCStartupModeNormal;
+    BCStartupReasonValue = @"";
+    BCStartupSessionAllowed = YES;
+    BCStartupWriteState(@"gecko-init");
     BCStartupLog([NSString stringWithFormat:
         @"startup prepare previousStage=%@ mode=%ld",
         stage ?: @"", (long)BCStartupModeValue]);
@@ -555,17 +540,12 @@ void BCStartupAllowSessionOpen(void) {
 
 void BCStartupMarkStage(NSString *stage) {
     if (BCGeckoDisabled()) return;
-    if (BCStartupModeValue == BCStartupModeSessionHeld
-        && !BCStartupSessionAllowed
-        && ![stage isEqualToString:@"session-held"]) return;
     BCStartupWriteState(stage);
     BCStartupLog([NSString stringWithFormat:@"startup stage=%@", stage]);
 }
 
 void BCStartupMarkReady(void) {
     if (BCGeckoDisabled()) return;
-    if (BCStartupModeValue == BCStartupModeSessionHeld
-        && !BCStartupSessionAllowed) return;
     BCStartupWriteState(@"ready");
     BCStartupLog(@"startup stage=ready");
 }
