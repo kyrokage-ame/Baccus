@@ -45,6 +45,7 @@ static NSError *BCBackendError(NSString *message) {
 
 @interface BCBackendContainerView : UIView
 @property (nonatomic, copy) void (^windowChanged)(BOOL);
+@property (nonatomic, copy) void (^layoutChanged)(void);
 @end
 
 @implementation BCBackendContainerView
@@ -54,6 +55,10 @@ static NSError *BCBackendError(NSString *message) {
         @"backend container didMoveToWindow inWindow=%d frame=%@",
         self.window != nil, NSStringFromCGRect(self.frame)]);
     if (self.windowChanged) self.windowChanged(self.window != nil);
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (self.layoutChanged) self.layoutChanged();
 }
 @end
 
@@ -77,12 +82,15 @@ static NSError *BCBackendError(NSString *message) {
 @property (nonatomic, strong) UILabel *errorLabel;
 @property (nonatomic, strong) UIButton *logCopyButton;
 @property (nonatomic) BOOL openFailed;
+@property (nonatomic) BOOL opening;
+@property (nonatomic) BOOL deferredLogged;
 @property (nonatomic, copy) NSString *openFailureText;
 @property (nonatomic, strong) NSMutableDictionary *evalCompletions;
 - (instancetype)initWithEngineSession:(BCEngineSession *)session
     backend:(BCGeckoBackend *)backend private:(BOOL)isPrivate;
 - (void)applySettings;
 - (void)updateActive;
+- (void)ensureOpen;
 @end
 
 @interface BCGeckoBackend : NSObject <BCGeckoBackend>
@@ -148,7 +156,11 @@ static NSError *BCBackendError(NSString *message) {
         __weak BCGeckoBackendSession *weak = self;
         _container.windowChanged = ^(BOOL inWindow) {
             weak.inWindow = inWindow;
+            if (inWindow) [weak ensureOpen];
             [weak updateActive];
+        };
+        _container.layoutChanged = ^{
+            [weak ensureOpen];
         };
         _geckoSession = [[BCGeckoSession alloc]
             initWithPrivateMode:isPrivate];
@@ -195,15 +207,50 @@ static NSError *BCBackendError(NSString *message) {
     [self.container bringSubviewToFront:self.logCopyButton];
 }
 
+- (BOOL)containerReady {
+    CGRect bounds = self.container.bounds;
+    return self.container.window != nil
+        && bounds.size.width >= 1 && bounds.size.height >= 1;
+}
+
+- (void)flushPendingURL {
+    if (!self.geckoSession.isOpen || !self.pendingURL.length) return;
+    if (![self containerReady]) return;
+    NSString *url = self.pendingURL;
+    self.pendingURL = nil;
+    [self.geckoSession loadURI:url];
+    BCStartupLog(@"backend pendingURL dispatched");
+}
+
 - (void)ensureOpen {
-    if (self.closed || self.geckoSession.isOpen) return;
+    if (self.closed || self.opening) return;
+    if (self.geckoSession.isOpen) {
+        [self flushPendingURL];
+        return;
+    }
     if (BCGeckoDisabled() || BCStartupSessionHeld()) {
         BCStartupLog(@"backend ensureOpen blocked");
         [self showOpenFailure:BCStartupModeReason()];
         BCGeckoNotifyFailure(BCStartupModeReason());
         return;
     }
-    BCStartupLog(@"backend ensureOpen");
+    if (![self containerReady]) {
+        if (!self.deferredLogged) {
+            self.deferredLogged = YES;
+            BCStartupLog([NSString stringWithFormat:
+                @"backend ensureOpen deferred inWindow=%d frame=%@ "
+                @"pending=%@",
+                self.container.window != nil,
+                NSStringFromCGRect(self.container.frame),
+                self.pendingURL ?: @""]);
+        }
+        return;
+    }
+    self.deferredLogged = NO;
+    self.opening = YES;
+    BCStartupLog([NSString stringWithFormat:
+        @"backend ensureOpen frame=%@",
+        NSStringFromCGRect(self.container.frame)]);
     BOOL opened = NO;
     @try {
         opened = [self.geckoSession open];
@@ -218,6 +265,7 @@ static NSError *BCBackendError(NSString *message) {
         self.geckoSession.isOpen]);
     UIView *view = opened ? self.geckoSession.view : nil;
     if (!view) {
+        self.opening = NO;
         [self showOpenFailure:@"ページ表示を開始できませんでした。"];
         return;
     }
@@ -229,21 +277,20 @@ static NSError *BCBackendError(NSString *message) {
         | UIViewAutoresizingFlexibleHeight;
     view.backgroundColor = [UIColor whiteColor];
     [self.container addSubview:view];
+    [self.container layoutIfNeeded];
+    [view layoutIfNeeded];
     BCStartupLog([NSString stringWithFormat:
-        @"backend view added class=%@ frame=%@",
-        NSStringFromClass(view.class), NSStringFromCGRect(view.frame)]);
+        @"backend view added class=%@ frame=%@ window=%d",
+        NSStringFromClass(view.class), NSStringFromCGRect(view.frame),
+        view.window != nil]);
     [self applySettings];
     BCStartupLog(@"backend settings applied");
+    self.opening = NO;
     [self updateActive];
     BCStartupLog([NSString stringWithFormat:
         @"backend active updated inWindow=%d suspended=%d pending=%@",
         self.inWindow, self.suspended, self.pendingURL ?: @""]);
-    if (self.pendingURL.length) {
-        NSString *url = self.pendingURL;
-        self.pendingURL = nil;
-        [self.geckoSession loadURI:url];
-        BCStartupLog(@"backend pendingURL dispatched");
-    }
+    [self flushPendingURL];
 }
 
 - (void)updateActive {
@@ -265,10 +312,11 @@ static NSError *BCBackendError(NSString *message) {
     NSString *url = urlString.length ? urlString : @"about:blank";
     self.currentURL = url;
     self.bridgeInjected = NO;
+    self.pendingURL = url;
+    self.deferredLogged = NO;
+    self.openFailed = NO;
     [self ensureOpen];
-    if (self.geckoSession.isOpen) [self.geckoSession loadURI:url];
-    else {
-        self.pendingURL = url;
+    if (!self.geckoSession.isOpen && self.openFailed) {
         [self.engineSession backendDidFailWithError:
             BCBackendError(self.openFailureText.length
                 ? self.openFailureText : BCStartupModeReason())];

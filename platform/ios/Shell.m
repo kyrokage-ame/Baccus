@@ -12489,12 +12489,23 @@ static void BCHaptic(void) {
             [other.session.contentView removeFromSuperview];
     tab.lastUsed = [NSDate date];
     tab.suspended = NO;
-    if (!tab.session) {
+    BOOL isNewSession = tab.session == nil;
+    if (isNewSession) {
         BCStartupLog(@"showCurrentTab makeSession enter");
         tab.session = [self makeSessionForTab:tab];
         BCStartupLog([NSString stringWithFormat:
             @"showCurrentTab makeSession done backendAttached=%d",
             tab.session.backendAttached]);
+    }
+    tab.session.contentView.frame = self.view.bounds;
+    if (tab.session.contentView.superview != self.view)
+        [self.view insertSubview:tab.session.contentView atIndex:0];
+    [self.view layoutIfNeeded];
+    BCStartupLog([NSString stringWithFormat:
+        @"showCurrentTab inserted frame=%@ window=%d",
+        NSStringFromCGRect(tab.session.contentView.frame),
+        tab.session.contentView.window != nil]);
+    if (isNewSession) {
         [self loadURLString:tab.urlString inTab:tab];
         BCStartupLog(@"showCurrentTab load dispatched");
     } else {
@@ -12502,12 +12513,6 @@ static void BCHaptic(void) {
         [tab.session resume];
         BCStartupLog(@"showCurrentTab resume done");
     }
-    tab.session.contentView.frame = self.view.bounds;
-    [self.view insertSubview:tab.session.contentView atIndex:0];
-    BCStartupLog([NSString stringWithFormat:
-        @"showCurrentTab inserted frame=%@ window=%d",
-        NSStringFromCGRect(tab.session.contentView.frame),
-        tab.session.contentView.window != nil]);
     [self trimLiveTabs];
     [self.view setNeedsLayout];
     [BCSharedOverlay() refresh];
