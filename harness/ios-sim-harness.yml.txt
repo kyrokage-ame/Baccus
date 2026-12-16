@@ -1,0 +1,75 @@
+name: ios-sim-harness
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/ios-sim-harness.yml"
+      - "harness/ios-sim/**"
+      - "platform/ios/**"
+      - "patches/gecko/**"
+concurrency:
+  group: ios-sim-harness
+  cancel-in-progress: true
+jobs:
+  ios-sim:
+    runs-on: macos-15
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: info
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes available
+          xcrun simctl list devices available
+          df -h .
+          sysctl -n hw.ncpu hw.memsize
+      - name: cache gecko tarball
+        uses: actions/cache@v4
+        with:
+          path: firefox-162.0.source.tar.xz
+          key: firefox-162.0-source
+      - name: fetch gecko
+        run: sh scripts/fetch-gecko.sh 162.0 gecko
+      - name: apply patches
+        run: sh scripts/apply-gecko-patches.sh gecko
+      - name: toolchain
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" target add aarch64-apple-ios-sim
+          "$HOME/.cargo/bin/cargo" install cbindgen --locked
+          brew install nasm yasm sccache
+          rustc --version || "$HOME/.cargo/bin/rustc" --version
+          cbindgen --version || "$HOME/.cargo/bin/cbindgen" --version
+          node --version
+          python3 --version
+      - name: cache sccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sccache
+          key: ios-sim-sccache-${{ hashFiles('patches/gecko/**', 'harness/ios-sim/mozconfig') }}
+          restore-keys: |
+            ios-sim-sccache-
+      - name: build gecko ios-sim
+        env:
+          MOZCONFIG: ${{ github.workspace }}/harness/ios-sim/mozconfig
+          SCCACHE_DIR: ~/.cache/sccache
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd gecko
+          ./mach build -j3
+          ls -lh obj-baccus-ios-sim/dist/bin/XUL
+          sccache --show-stats || true
+      - name: build app
+        run: sh harness/ios-sim/build-app.sh gecko gecko/obj-baccus-ios-sim/dist/bin harness/ios-sim/build/Baccus.app
+      - name: run simulator
+        run: sh harness/ios-sim/run.sh harness/ios-sim/build/Baccus.app harness/ios-sim/build/run
+      - name: upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-run
+          path: |
+            harness/ios-sim/build/run/
+          if-no-files-found: ignore
