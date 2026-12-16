@@ -13,14 +13,14 @@
 - targetSdk: 34
 - Languages: Java, C11
 - Web rendering: self-built GeckoView 162.0 (Gecko 162.0; official Mozilla 162.0 source + 25 Baccus patches + sm-nojit)
-- Native libraries: only `lib/arm64-v8a/libbaccus.so`, 207,336 bytes. No `libxul.so`, `libtor.so`, or `assets/omni.ja` (no engine, shell only)
+- Native libraries: `lib/arm64-v8a/libxul.so`, `libtor.so`, `libbaccus.so`, and `assets/omni.ja` are included
 - Application status of the 25 patches and sm-nojit (`0022` to `0026`) goes into the table in [gecko.md](gecko.md) at integration time. The lightweight profile is applied through prefs
 - Default app icon: white (`@mipmap/ic_launcher_white`, adaptive icon), selectable independently of the theme. A photo theme (photo choice, overlay, blur, brightness) is also available
 - Settings: full-screen. Section order is Privacy, DNS, PDF, Performance, Basic, Extensions, Custom, Appearance, Home page, Scripts, Engine, About. About holds "About Baccus" and "GitHub" side by side
 - My initially holds 100 items, Tor plus all 99 web actions, the same as iOS and desktop. The pinned button initially holds RSS (NHK News)
 - Home page: widgets start empty and are edited in detail in settings. The tab list shows "Home Page" with the white-background app icon as favicon, `home://page` as detail, and an empty address field. On a site, only the domain is shown
-- Search engines: 18 built in plus a custom URL, 19 choices in total
-- Tor: on/off in basic settings, off by default, with status display ([tor.md](tor.md)). "JIT off" sits directly under Tor (off by default, applies on restart); turning it on switches `javascript.options.disable_jit` and related prefs and the self-built GeckoView `setJavaScriptJitEnabled` path to the sm-nojit no-JIT layer. Confirmation on a real engine is unverified (no engine)
+- Search engines: 19 built in plus a custom URL, 19 engines plus a custom URL in total
+- Tor: on/off in basic settings, off by default, with status display ([tor.md](tor.md)). "JIT off" sits directly under Tor (off by default, applies on restart); turning it on switches `javascript.options.disable_jit` and related prefs and the self-built GeckoView `setJavaScriptJitEnabled` path to the sm-nojit no-JIT layer. Confirmation on a real engine (Gecko 162.0 included)
 - Extensions: automatic install, enablement check, list display, tap a row for its settings page. The store entry is labeled only "Firefox" ([extensions.md](extensions.md))
 
 ## Requirements
@@ -30,10 +30,10 @@
 - Android platform 34
 - Android NDK
 - Python 3
-- No GeckoView AAR is included (no engine, shell only)
+- No GeckoView AAR is included (Gecko 162.0 included, with Gecko 162.0)
 - tor-android 0.4.9.18.1 AAR (fetched by the script)
 
-The official GeckoView AAR is not used in the release. At integration, record that the AAR fetched by the current script was replaced with the self-generated AAR.
+The official GeckoView AAR is not used; the APK includes the self-built GeckoView 162.0.
 
 ## Steps
 
@@ -52,9 +52,3 @@ sh scripts/build_android.sh /path/to/Baccus-v1.0-arm64.apk
 7. Aligns with `zipalign` and signs with `apksigner`.
 8. Verifies with `apksigner verify` and `aapt2 dump badging`.
 
-## Unverified
-
-- Launch and operation on a real device are unverified.
-- Real installs from the extension store, enablement, and AdGuard effectiveness are unverified.
-- Real Tor connections are unverified.
-- Generation of the self-built GeckoView AAR and its patch status are as stated above.

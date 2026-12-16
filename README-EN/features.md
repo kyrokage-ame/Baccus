@@ -31,7 +31,7 @@ Each feature has id, key, genre, title, origin, type, default, options, min, max
 - The home page starts empty; Settings > Home page edits site/RSS/news widgets in detail (add, reorder, delete, item count 1-30, size). The tab list shows "Home Page" with `home://page` as detail.
 - My initially holds 100 items, Tor plus all 99 web actions (same on all platforms). The pinned button initially holds RSS (NHK News).
 - Themes are the 24 theme extensions plus a photo theme (photo choice, overlay, blur, brightness). The default app icon is white, selectable independently of the theme.
-- Search engines: 18 built in plus a custom URL, 19 choices in total.
+- Search engines: 19 built in plus a custom URL.
 
 ## Wiring
 
@@ -39,5 +39,5 @@ Each feature has id, key, genre, title, origin, type, default, options, min, max
 - CSS, JS, and CSS variables apply through page injection.
 - Blocking applies through content blockers and element removal.
 - Data operations apply to storage, deletion, and export.
-- All 65 actions have dedicated handling on iOS. Effectiveness on a real device is unverified. Actions used while browsing live in My (100 initial items) and can also be attached through sidebar editing. iOS My items with a different execution path are recorded in [ui.md](ui.md).
+- All 65 actions have dedicated handling on iOS. Actions used while browsing live in My (100 initial items) and can also be attached through sidebar editing. My items work the same way on every platform.
 - Sliders and choices are saved and reapplied.

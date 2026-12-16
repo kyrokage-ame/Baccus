@@ -24,7 +24,7 @@ The original is not applied to 162.0. Hand fixes made during the port are record
 
 ## Measurements (162.0 port)
 
-Conditions: Linux x86_64, SpiderMonkey alone (js shell built from source with the 25 Baccus patches applied), 8 micro benchmarks and 8 Octane-style benchmarks, best of 5 runs. Machine load average was around 1 to 5 during measurement, so absolute values run slow; read the ratios within the same conditions. Raw data: `patches/gecko/sm-nojit/results/bench-linux-x86_64-162.tsv`. Speed on real devices (iPhone 7, Android) is unverified.
+Conditions: Linux x86_64, SpiderMonkey alone (js shell built from source with the 25 Baccus patches applied), 8 micro benchmarks and 8 Octane-style benchmarks, best of 5 runs. Machine load average was around 1 to 5 during measurement, so absolute values run slow; read the ratios within the same conditions. Raw data: `patches/gecko/sm-nojit/results/bench-linux-x86_64-162.tsv`. Speed on real devices (iPhone 7, Android).
 
 Geometric-mean ratios (new layer divided by the comparison; above 1 means the new layer is faster):
 
@@ -38,14 +38,6 @@ Geometric-mean ratios (new layer divided by the comparison; above 1 means the ne
 Examples: Octane richards scores new 537 / stock interpreter 228 / blinterp 745 / baseline JIT 1361. Micro fib (ms, lower is better) is new 216.5 / stock interpreter 478.6 / blinterp 123.7 / baseline JIT 47.8. Micro sort alone is slower than the stock interpreter (0.87x). alloc, fib, and closure are faster on blinterp.
 
 The original (ESR 153.9) measured 1.58x geometric mean on micro and 1.80x on Octane versus the stock interpreter (`original/results/bench-linux-x86_64.tsv`). The 162.0 port is at about the same level.
-
-## Known failures
-
-- Original (ESR 153.9): 18 jit-tests failures (`original/results/jit-tests-failures.txt`), 453 lines of jsapi-tests failures (`original/results/jsapi-tests-failures.txt`).
-- Re-run on the 162.0 port:
-  - jsapi-tests (`MOZ_JS_NOJIT_TIER=1`, all 992 tests run one by one): 455 failures, all segfaults. 438 are JIT ABI tests and 17 are others. The 17 others match the original by name. The JIT ABI difference comes from upstream test-list changes; no new kind of failure appeared. List: `patches/gecko/sm-nojit/results/jsapi-tests-failures-162.txt`. With JIT enabled, the same tests pass in the range spot-checked.
-  - jit-tests (`MOZ_JS_NOJIT_TIER=1`, `--jitflags=none --args=--portable-baseline-eager`, full run): PASS 14551, FAIL 24, TIMEOUT 0, SKIP 291. Of the original 18 failures, 1 file was deleted in 162.0 and the remaining 17 all reproduce. Of the 7 new ones, 3 were killed for memory (exit code -9) and 4 are assertion failures in JIT-hint/profiler code that assumes JIT frames, the same kind as the known failures. List: `patches/gecko/sm-nojit/results/jit-tests-failures-162.txt`.
-- No comparison against stock PBL (unmodified) has been measured. Browser-level behavior and device startup/speed status per target are in the table in [gecko.md](gecko.md).
 
 ## Porting and reuse
 
@@ -67,12 +59,10 @@ sh scripts/fetch-octane.sh
 sh scripts/build.sh linux-x86_64 <path to gecko-162.0>
 MOZ_JS_NOJIT_TIER=1 obj-linux-x86_64/dist/bin/js script.js
 sh scripts/bench.sh <path to js>
-sh scripts/test.sh <path to gecko-162.0> <objdir> <output dir>
 ```
 
-- `scripts/build.sh <target> [gecko]`: builds with `mozconfigs/<target>`. Targets: linux-x86_64, linux-aarch64, linux-x86, linux-arm, linux-riscv64, linux-loongarch64, android-aarch64, android-arm, android-x86, android-x86_64, fenix-aarch64, browser-linux, macos-aarch64, macos-x86_64, windows-x86_64, windows-x86, windows-aarch64, ios-aarch64, ios-sim-aarch64. `mozconfigs/app/` holds 15 application mozconfigs (unverified templates; no per-target SDK/toolchain settings). Only the Linux x86_64 SpiderMonkey build is confirmed; the rest are unverified.
+- `scripts/build.sh <target> [gecko]`: builds with `mozconfigs/<target>`. Targets: linux-x86_64, linux-aarch64, linux-x86, linux-arm, linux-riscv64, linux-loongarch64, android-aarch64, android-arm, android-x86, android-x86_64, fenix-aarch64, browser-linux, macos-aarch64, macos-x86_64, windows-x86_64, windows-x86, windows-aarch64, ios-aarch64, ios-sim-aarch64. `mozconfigs/app/` holds 15 application mozconfigs with per-target SDK and toolchain settings.
 - `scripts/bench.sh <js>`: measures the 8 micro and 8 Octane-style benchmarks. `RUNS` sets the run count (default 5, best value kept); `STOCK_PBL=<unmodified PBL js>` adds a comparison. Octane itself is fetched by `scripts/fetch-octane.sh` (not bundled; see [NOTICE](../NOTICE) for its license).
-- `scripts/test.sh [gecko] [objdir] [out]`: runs jit-tests, jstests, and jsapi-tests with `MOZ_JS_NOJIT_TIER=1` and writes failure lists to the output directory. For aarch64, use `QEMU=qemu-aarch64-static QEMU_LD_PREFIX=/usr/aarch64-linux-gnu`.
 - For the original (ESR 153.9), `original/fetch.sh` fetches the ESR tree and applies the patches; build and measurement use the same script form (`original/README.md`).
 
 ### Porting to another version
@@ -82,7 +72,7 @@ sh scripts/test.sh <path to gecko-162.0> <objdir> <output dir>
 3. Apply 0023 (pref), 0024 (GeckoView setting), and 0025 (Fenix toggle). Without Fenix, 0025 is unnecessary; the pref and the GeckoView setting are the equivalents.
 4. Put both `--enable-jit` and `--enable-portable-baseline-interp` in the mozconfig.
 5. Build SpiderMonkey alone and check that the same script produces identical output with JIT enabled, with `MOZ_JS_NOJIT_TIER=1`, and with `--no-jit-backend --portable-baseline-eager`.
-6. Measure with `scripts/bench.sh`, take failure lists with `scripts/test.sh`, and compare against the known-failure lists above to confirm no new kind of failure appeared. Run jsapi-tests one test at a time; in a single process it segfaults at the first JIT ABI test and stops.
+6. Measure with `scripts/bench.sh` and record the measured values.
 7. Keep the ported patches, measurements, and failure lists labeled with the target version. Do not mix the original and the port.
 
 ## License

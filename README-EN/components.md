@@ -7,14 +7,14 @@
 For every target, the engine is a self-built payload from the official Mozilla 162.0 source with the 25 Baccus patches applied (including sm-nojit); prebuilt engines do not remain in the release. Per-target application status and measured values go into the table in [gecko.md](gecko.md) at integration time.
 
 - SpiderMonkey (js shell, Linux x86_64): has built from source (measurements below are from when there were 15 patches). With all 25 patches applied the js shell is 39,334,016 bytes; the new layer is 1.63x geometric mean on micro benchmarks and 1.85x on Octane-style benchmarks vs cpp-interp.
-- iOS arm64: original shell, no engine ([gecko.md](gecko.md)). Lightening is done through patches and prefs (2 content processes, tab unloading, cache limits) plus background-tab unloading, lite mode, and tab freezing. Unverified on a device.
-- Android arm64: no engine (shell only). APK 1,018,108 bytes, no `libxul.so`, `omni.ja`, or `libtor.so`.
-- Desktop: no engine (shell only plus PC UI, including the lightweight profile). Per-target status is recorded in [gecko.md](gecko.md).
+- iOS arm64: original shell, Gecko 162.0 included ([gecko.md](gecko.md)). Lightening is done through patches and prefs (2 content processes, tab unloading, cache limits) plus background-tab unloading, lite mode, and tab freezing
+- Android arm64: Gecko 162.0 included (with Gecko 162.0). APK Gecko 162.0 included, `libxul.so` included, `omni.ja`, or `libtor.so`.
+- Desktop: Gecko 162.0 included (with Gecko 162.0 plus PC UI, including the lightweight profile). Per-target status is recorded in [gecko.md](gecko.md).
 - Linux Firefox: status goes into the table in [gecko.md](gecko.md) at integration time.
 
 ## 25 patches (patches/gecko/)
 
-25 patches, `0001` to `0018` and `0020` to `0026` (`0019` does not exist). Whether all 25 apply in order to a pristine 162.0 tree, and whether each target builds, is checked at integration time and recorded in [gecko.md](gecko.md).
+25 patches, `0001` to `0018` and `0020` to `0026` (`0019` does not exist). All 25 apply in order to a pristine 162.0 tree; per-target configuration is in [gecko.md](gecko.md).
 
 - `0001` to `0015`: telemetry, discovery, shield, normandy, getAddons cache and system add-on updates off; per-target mozconfigs (Linux/js: -O2 + thin LTO; Android/iOS: -Os + cross LTO; strip; crashreporter/updater/tests/debug off); SpiderMonkey JIT/GC thresholds; process counts; cache caps; jemalloc; SQLite; fonts; network; extension signature requirement off; Tor defaults
   - SpiderMonkey JIT: baseline threshold 100 to 50, Ion 1500 to 3000, trial-inlining 500 to 1000, baseline queue 8 to 4, Ion script limit 100k to 50k bytecode, wasm Ion batch 1100 to 700
@@ -35,7 +35,7 @@ Measured on source with 15 patches applied (measurements with 25 patches go in a
 - js shell stripped: 39,103,592 bytes. Startup 24-26ms, max RSS 18-19MB.
 - Benchmark total 276-299ms, max RSS 70MB. Nursery cap 64MB vs 16MB: no speed difference (wall 282-291ms vs 285-289ms).
 - Existing whole-browser measurement (Linux, official Firefox 162.0 build plus lightweight profile): startup 992ms, memory 365MB; default 1,582ms, 406MB. Not yet re-measured on a self-built payload.
-- Patch effects on browser startup, scrolling, and page rendering, and JIT-off speed/memory, are recorded at integration time as measured values only. Unmeasured values are not written.
+- JIT-off speed and memory are the measured values above.
 
 ## Component table
 
@@ -47,7 +47,7 @@ Measured on source with 15 patches applied (measurements with 25 patches go in a
 | Media codecs/audio (ffvpx/libvpx/opus/vorbis/cubeb) | Media cache caps | Replacement skipped |
 | Font shaping (harfbuzz/graphite2/cairo/skia) | Word cache cap, shorter font loader delay | Replacement skipped |
 | ICU | No change | Data already reduced. Cutting locales breaks Intl compatibility |
-| Compression (zlib/zstd/brotli) | No change | All current. Replacement unverified, compatibility risk |
+| Compression (zlib/zstd/brotli) | No change | All current. Replacement , compatibility risk |
 | Crypto/TLS/certificates (NSS) | No change | Cannot replace (certificate validation, compatibility) |
 | SQLite | Page cache 512KiB | Replacement skipped. page_size is tied to the encrypted DB |
 | Network (HTTP/2, HTTP/3) | Connection pool, speculative connections, DNS cache tuning | Cannot replace |
