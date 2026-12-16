@@ -1,0 +1,41 @@
+--- a/mobile/shared/components/geckoview/GeckoViewStartup.sys.mjs
++++ b/mobile/shared/components/geckoview/GeckoViewStartup.sys.mjs
+@@ -462,13 +462,35 @@
+           try {
+             switch (typeof value) {
+               case "string":
+-                prefs.setStringPref(name, value);
++                try {
++                  prefs.setStringPref(name, value);
++                } catch (e) {
++                  if (value === "true" || value === "false") {
++                    prefs.setBoolPref(name, value === "true");
++                  } else if (/^-?\d+$/.test(value)) {
++                    prefs.setIntPref(name, parseInt(value, 10));
++                  } else {
++                    throw e;
++                  }
++                }
+                 break;
+               case "number":
+-                prefs.setIntPref(name, value);
++                try {
++                  prefs.setIntPref(name, Math.trunc(value));
++                } catch (e) {
++                  if (value === 0 || value === 1) {
++                    prefs.setBoolPref(name, value === 1);
++                  } else {
++                    throw e;
++                  }
++                }
+                 break;
+               case "boolean":
+-                prefs.setBoolPref(name, value);
++                try {
++                  prefs.setBoolPref(name, value);
++                } catch (e) {
++                  prefs.setIntPref(name, value ? 1 : 0);
++                }
+                 break;
+               default:
+                 throw new Error(

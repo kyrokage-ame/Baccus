@@ -187,9 +187,9 @@ static id BCFeatureValue(NSDictionary *f) {
     if ([type isEqualToString:@"b"]) {
         if ([value isKindOfClass:[NSNumber class]]) return value;
         if ([value isKindOfClass:[NSString class]])
-            return @(![value isEqualToString:@"オフ"]
+            return @((BOOL)(![value isEqualToString:@"オフ"]
                      && ![value isEqualToString:@"false"]
-                     && ![value isEqualToString:@"0"]);
+                     && ![value isEqualToString:@"0"]));
         return f[@"default"] ?: @NO;
     }
     if ([type isEqualToString:@"s"]) {
@@ -1171,11 +1171,11 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"browser.urlbar.speculativeConnect.enabled": @NO,
         @"javascript.options.wasm": @YES,
         @"javascript.options.disable_jit": @(jitOff),
-        @"javascript.options.baselinejit": @(!jitOff),
-        @"javascript.options.ion": @(!jitOff),
-        @"javascript.options.warp": @(!jitOff),
-        @"javascript.options.wasm_baselinejit": @(!jitOff),
-        @"javascript.options.wasm_ionjit": @(!jitOff),
+        @"javascript.options.baselinejit": @((BOOL)(!jitOff)),
+        @"javascript.options.ion": @((BOOL)(!jitOff)),
+        @"javascript.options.warp": @((BOOL)(!jitOff)),
+        @"javascript.options.wasm_baselinejit": @((BOOL)(!jitOff)),
+        @"javascript.options.wasm_ionjit": @((BOOL)(!jitOff)),
         @"javascript.options.baselinejit.threshold": @10,
         @"javascript.options.ion.threshold": @10000,
         @"javascript.options.ion.offthread_compilation": @YES,
@@ -1189,7 +1189,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"javascript.options.mem.max": lite ? @256 : @384,
         @"javascript.options.compact_on_user_inactive": @YES,
         @"gfx.webrender.all": @(hw),
-        @"gfx.webrender.software": @(!hw),
+        @"gfx.webrender.software": @((BOOL)(!hw)),
         @"gfx.webrender.precache-shaders": @NO,
         @"layers.async-pan-zoom.enabled": @YES,
         @"apz.allow_zooming": @YES,
@@ -1219,7 +1219,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"extensions.install.requireBuiltInCerts": @NO,
         @"extensions.langpacks.signatures.required": @NO,
         @"privacy.trackingprotection.enabled":
-            @(![tracker isEqualToString:@"オフ"]),
+            @((BOOL)(![tracker isEqualToString:@"オフ"])),
         @"privacy.trackingprotection.socialtracking.enabled":
             @([tracker isEqualToString:@"厳格"]),
         @"privacy.trackingprotection.cryptomining.enabled":
@@ -1228,14 +1228,14 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
             @([tracker isEqualToString:@"厳格"]),
         @"network.cookie.cookieBehavior": @5,
         @"dom.security.https_only_mode":
-            @([BCFeatureNamedValue(@"sec01") isEqualToString:@"HTTPSのみ"]
-                || [BCFeatureNamedValue(@"sec01") isEqualToString:@"すべて"]),
+            @((BOOL)([BCFeatureNamedValue(@"sec01") isEqualToString:@"HTTPSのみ"]
+                || [BCFeatureNamedValue(@"sec01") isEqualToString:@"すべて"])),
         @"privacy.resistFingerprinting":
-            @([BCFeatureNamedValue(@"fingerprintReduction") boolValue] || tor),
+            @((BOOL)([BCFeatureNamedValue(@"fingerprintReduction") boolValue] || tor)),
         @"privacy.firstparty.isolate": @(tor),
-        @"media.peerconnection.enabled": @(!tor),
-        @"media.navigator.enabled": @(!tor),
-        @"geo.enabled": @(!tor),
+        @"media.peerconnection.enabled": @((BOOL)(!tor)),
+        @"media.navigator.enabled": @((BOOL)(!tor)),
+        @"geo.enabled": @((BOOL)(!tor)),
         @"dom.battery.enabled": @NO,
         @"dom.gamepad.enabled": @NO,
         @"media.autoplay.default":
@@ -1266,19 +1266,19 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"network.proxy.socks_version": @5,
         @"network.proxy.socks_remote_dns": @YES,
         @"network.proxy.no_proxies_on": @"",
-        @"network.dns.blockDotOnion": @(!tor),
+        @"network.dns.blockDotOnion": @((BOOL)(!tor)),
         @"dom.securecontext.allowlist_onions": @YES,
     }];
     {
         NSString *sec01 = BCFeatureNamedValue(@"sec01");
         prefs[@"security.mixed_content.block_active_content"] =
-            @([sec01 isEqualToString:@"混在コンテンツブロック"]
-              || [sec01 isEqualToString:@"すべて"]);
+            @((BOOL)([sec01 isEqualToString:@"混在コンテンツブロック"]
+              || [sec01 isEqualToString:@"すべて"]));
         prefs[@"security.mixed_content.block_display_content"] =
             prefs[@"security.mixed_content.block_active_content"];
         prefs[@"browser.xul.error_pages.expert_bad_cert"] =
-            @([sec01 isEqualToString:@"証明書エラーで停止"]
-              || [sec01 isEqualToString:@"すべて"]);
+            @((BOOL)([sec01 isEqualToString:@"証明書エラーで停止"]
+              || [sec01 isEqualToString:@"すべて"]));
         prefs[@"dom.disable_open_during_load"] =
             @([BCFeatureNamedValue(@"sec13") boolValue]);
         prefs[@"browser.link.open_newwindow"] =
@@ -1286,15 +1286,15 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"browser.link.open_newwindow.restriction"] =
             @([BCFeatureNamedValue(@"win15") isEqualToString:@"オフ"] ? 0 : 2);
         prefs[@"network.dns.disablePrefetch"] =
-            @([BCFeatureNamedValue(@"sec17") boolValue]
-              || [BCFeatureNamedValue(@"net01") isEqualToString:@"オフ"]);
+            @((BOOL)([BCFeatureNamedValue(@"sec17") boolValue]
+              || [BCFeatureNamedValue(@"net01") isEqualToString:@"オフ"]));
         prefs[@"network.prefetch-next"] =
-            @(![BCFeatureNamedValue(@"net01") isEqualToString:@"オフ"]);
+            @((BOOL)(![BCFeatureNamedValue(@"net01") isEqualToString:@"オフ"]));
         prefs[@"network.predictor.enabled"] =
             prefs[@"network.prefetch-next"];
         NSString *net04 = BCFeatureNamedValue(@"net04");
         prefs[@"browser.cache.disk.enable"] =
-            @(![net04 isEqualToString:@"キャッシュ無効化"]);
+            @((BOOL)(![net04 isEqualToString:@"キャッシュ無効化"]));
         prefs[@"browser.cache.memory.enable"] =
             prefs[@"browser.cache.disk.enable"];
         prefs[@"browser.cache.check_doc_frequency"] =
@@ -1317,7 +1317,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
             @([net20 isEqualToString:@"ブロック"] ? 2
               : [net20 isEqualToString:@"同一サイトのみ"] ? 1 : 5);
         prefs[@"javascript.enabled"] =
-            @(![BCFeatureNamedValue(@"dev12") boolValue]);
+            @((BOOL)(![BCFeatureNamedValue(@"dev12") boolValue]));
         prefs[@"browser.display.use_document_fonts"] =
             @([BCFeatureNamedValue(@"font12") boolValue] ? 0 : 1);
         prefs[@"font.minimum-size.ja"] =
@@ -1330,18 +1330,18 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"media.autoplay.enabled"] =
             @([mediaLimit isEqualToString:@"オフ"]);
         prefs[@"media.block-autoplay-until-in-foreground"] =
-            @(![mediaLimit isEqualToString:@"オフ"]);
+            @((BOOL)(![mediaLimit isEqualToString:@"オフ"]));
         prefs[@"media.videocontrols.picture-in-picture.enabled"] = @YES;
         prefs[@"dom.serviceWorkers.enabled"] =
-            @([BCFeatureNamedValue(@"pwa09") boolValue]
-              || [BCFeatureNamedValue(@"pwa01") boolValue]);
+            @((BOOL)([BCFeatureNamedValue(@"pwa09") boolValue]
+              || [BCFeatureNamedValue(@"pwa01") boolValue]));
         prefs[@"dom.push.enabled"] =
-            @([BCFeatureNamedValue(@"pwa05") boolValue]
-              || ![BCFeatureNamedValue(@"notify01") isEqualToString:@"オフ"]);
+            @((BOOL)([BCFeatureNamedValue(@"pwa05") boolValue]
+              || ![BCFeatureNamedValue(@"notify01") isEqualToString:@"オフ"]));
         prefs[@"dom.webnotifications.enabled"] =
             prefs[@"dom.push.enabled"];
         prefs[@"geo.enabled"] =
-            @([BCFeatureNamedValue(@"geo01") boolValue] && !tor);
+            @((BOOL)([BCFeatureNamedValue(@"geo01") boolValue] && !tor));
         prefs[@"geo.provider.use_corelocation"] = @YES;
         prefs[@"media.navigator.permission.disabled"] =
             @([BCFeatureNamedValue(@"sec10")
@@ -1361,10 +1361,10 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"signon.autofillForms"] =
             @([BCFeatureNamedValue(@"pw02") boolValue]);
         prefs[@"extensions.formautofill.addresses.enabled"] =
-            @(![BCFeatureNamedValue(@"pay01") isEqualToString:@"オフ"]);
+            @((BOOL)(![BCFeatureNamedValue(@"pay01") isEqualToString:@"オフ"]));
         prefs[@"extensions.formautofill.creditCards.enabled"] =
-            @([BCFeatureNamedValue(@"pay01") isEqualToString:@"カード"]
-              || [BCFeatureNamedValue(@"pay01") isEqualToString:@"両方"]);
+            @((BOOL)([BCFeatureNamedValue(@"pay01") isEqualToString:@"カード"]
+              || [BCFeatureNamedValue(@"pay01") isEqualToString:@"両方"]));
         prefs[@"browser.formfill.enable"] =
             @([BCFeatureNamedValue(@"input08") boolValue]);
         prefs[@"layout.spellcheckDefault"] =
@@ -1373,15 +1373,15 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
             [BCFeatureNamedValue(@"lang19") isEqualToString:@"英語優先"]
                 ? @"en-US, en, ja" : @"ja, en-US, en";
         prefs[@"browser.translations.enable"] =
-            @(![BCFeatureNamedValue(@"translatePage")
-                isEqualToString:@"オフ"]);
+            @((BOOL)(![BCFeatureNamedValue(@"translatePage")
+                isEqualToString:@"オフ"]));
         prefs[@"browser.translations.automaticallyPopup"] =
-            @([BCFeatureNamedValue(@"lang05") isEqualToString:@"確認して翻訳"]
-              || [BCFeatureNamedValue(@"lang05") isEqualToString:@"自動翻訳"]);
+            @((BOOL)([BCFeatureNamedValue(@"lang05") isEqualToString:@"確認して翻訳"]
+              || [BCFeatureNamedValue(@"lang05") isEqualToString:@"自動翻訳"]));
         prefs[@"general.smoothScroll"] =
-            @(![BCFeatureNamedValue(@"anim03") isEqualToString:@"即時に"]);
+            @((BOOL)(![BCFeatureNamedValue(@"anim03") isEqualToString:@"即時に"]));
         prefs[@"toolkit.cosmeticAnimations.enabled"] =
-            @(![BCFeatureNamedValue(@"anim01") isEqualToString:@"全停止"]);
+            @((BOOL)(![BCFeatureNamedValue(@"anim01") isEqualToString:@"全停止"]));
         prefs[@"ui.prefersReducedMotion"] =
             @([BCFeatureNamedValue(@"anim01") isEqualToString:@"全停止"]
               || ![BCFeatureNamedValue(@"anim12") isEqualToString:@"オフ"] ? 1 : 0);
@@ -1390,12 +1390,12 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"browser.download.always_ask_before_handling_new_types"] =
             @([BCFeatureNamedValue(@"sec05") boolValue]);
         prefs[@"browser.safebrowsing.malware.enabled"] =
-            @(![BCFeatureNamedValue(@"sec06") isEqualToString:@"オフ"]);
+            @((BOOL)(![BCFeatureNamedValue(@"sec06") isEqualToString:@"オフ"]));
         prefs[@"browser.safebrowsing.phishing.enabled"] =
             prefs[@"browser.safebrowsing.malware.enabled"];
         prefs[@"privacy.trackingprotection.enabled"] =
-            @(![tracker isEqualToString:@"オフ"]
-              || [BCFeatureNamedValue(@"blocklist") boolValue]);
+            @((BOOL)(![tracker isEqualToString:@"オフ"]
+              || [BCFeatureNamedValue(@"blocklist") boolValue]));
         prefs[@"privacy.annotate_channels.strict_list.enabled"] =
             @([tracker isEqualToString:@"厳格"]);
         prefs[@"network.cookie.lifetimePolicy"] =
@@ -1404,42 +1404,42 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"privacy.sanitize.sanitizeOnShutdown"] =
             @([BCFeatureNamedValue(@"clearOnExit") boolValue]);
         prefs[@"privacy.clearOnShutdown.cache"] =
-            @([BCFeatureNamedValue(@"clearOnExit") boolValue]
+            @((BOOL)([BCFeatureNamedValue(@"clearOnExit") boolValue]
               || [BCFeatureNamedValue(@"auto09") isEqualToString:@"キャッシュ"]
-              || [BCFeatureNamedValue(@"auto09") isEqualToString:@"両方"]);
+              || [BCFeatureNamedValue(@"auto09") isEqualToString:@"両方"]));
         prefs[@"privacy.clearOnShutdown.cookies"] =
             @([BCFeatureNamedValue(@"clearOnExit") boolValue]);
         prefs[@"browser.sessionstore.max_tabs_undo"] =
             @([BCFeatureNamedValue(@"undoCloseTab") boolValue] ? 25 : 0);
         prefs[@"browser.tabs.warnOnClose"] =
-            @([BCFeatureNamedValue(@"tabLimit") doubleValue] > 0);
+            @((BOOL)([BCFeatureNamedValue(@"tabLimit") doubleValue] > 0));
         prefs[@"browser.tabs.loadInBackground"] =
-            @(![BCFeatureNamedValue(@"share202") isEqualToString:@"新規タブ"]);
+            @((BOOL)(![BCFeatureNamedValue(@"share202") isEqualToString:@"新規タブ"]));
         prefs[@"browser.search.openintab"] =
             @([BCFeatureNamedValue(@"sea09") boolValue]);
         prefs[@"browser.urlbar.suggest.searches"] =
-            @(![BCFeatureNamedValue(@"sea01") isEqualToString:@"なし"]);
+            @((BOOL)(![BCFeatureNamedValue(@"sea01") isEqualToString:@"なし"]));
         prefs[@"browser.urlbar.suggest.bookmark"] =
-            @([BCFeatureNamedValue(@"sea01") isEqualToString:@"ブックマーク"]
-              || [BCFeatureNamedValue(@"sea01") isEqualToString:@"すべて"]);
+            @((BOOL)([BCFeatureNamedValue(@"sea01") isEqualToString:@"ブックマーク"]
+              || [BCFeatureNamedValue(@"sea01") isEqualToString:@"すべて"]));
         prefs[@"browser.urlbar.suggest.openpage"] =
-            @([BCFeatureNamedValue(@"sea01") isEqualToString:@"開いているタブ"]
-              || [BCFeatureNamedValue(@"sea01") isEqualToString:@"すべて"]);
+            @((BOOL)([BCFeatureNamedValue(@"sea01") isEqualToString:@"開いているタブ"]
+              || [BCFeatureNamedValue(@"sea01") isEqualToString:@"すべて"]));
         prefs[@"browser.urlbar.suggest.history"] =
-            @([BCFeatureNamedValue(@"sea01") isEqualToString:@"検索履歴"]
-              || [BCFeatureNamedValue(@"sea01") isEqualToString:@"すべて"]);
+            @((BOOL)([BCFeatureNamedValue(@"sea01") isEqualToString:@"検索履歴"]
+              || [BCFeatureNamedValue(@"sea01") isEqualToString:@"すべて"]));
         prefs[@"dom.event.clipboardevents.enabled"] =
-            @(![BCFeatureNamedValue(@"sec10")
-                isEqualToString:@"クリップボード読み取り拒否"]);
+            @((BOOL)(![BCFeatureNamedValue(@"sec10")
+                isEqualToString:@"クリップボード読み取り拒否"]));
         prefs[@"browser.policies.loglevel"] =
             [BCFeatureNamedValue(@"dev04") boolValue] ? @"debug" : @"error";
         prefs[@"devtools.console.stdout.content"] =
             @([BCFeatureNamedValue(@"dev04") boolValue]);
         prefs[@"media.hardware-video-decoding.enabled"] =
-            @(![BCFeatureNamedValue(@"game19") boolValue]);
+            @((BOOL)(![BCFeatureNamedValue(@"game19") boolValue]));
         prefs[@"layers.acceleration.disabled"] =
-            @([BCFeatureNamedValue(@"game19") boolValue]
-              || [BCFeatureNamedValue(@"batterySaver") boolValue]);
+            @((BOOL)([BCFeatureNamedValue(@"game19") boolValue]
+              || [BCFeatureNamedValue(@"batterySaver") boolValue]));
         prefs[@"browser.privatebrowsing.autostart"] =
             @([BCFeatureNamedValue(@"start216") boolValue]);
         prefs[@"privacy.userContext.enabled"] =
@@ -1447,7 +1447,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"privacy.userContext.ui.enabled"] =
             prefs[@"privacy.userContext.enabled"];
         prefs[@"browser.tabs.groups.enabled"] =
-            @(![BCFeatureNamedValue(@"tabGroups") isEqualToString:@"オフ"]);
+            @((BOOL)(![BCFeatureNamedValue(@"tabGroups") isEqualToString:@"オフ"]));
         prefs[@"browser.workspaces.enabled"] =
             @([BCFeatureNamedValue(@"workspaces") boolValue]);
         if ([BCFeatureNamedValue(@"sec16") boolValue]

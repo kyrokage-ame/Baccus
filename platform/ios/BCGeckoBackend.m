@@ -383,7 +383,7 @@ static NSError *BCBackendError(NSString *message) {
     });
     [self.geckoSession dispatchType:@"GeckoView:FindInPage"
         message:@{@"searchString": query,
-                  @"backwards": @(!forward),
+                  @"backwards": @((BOOL)(!forward)),
                   @"linksOnly": @NO,
                   @"matchCase": @NO,
                   @"wholeWord": @NO}
@@ -553,7 +553,7 @@ static NSError *BCBackendError(NSString *message) {
         }
         BOOL allow = [engine backendShouldLoadURLString:uri
             isNewWindow:NO];
-        if (callback) [callback sendSuccess:@(!allow)];
+        if (callback) [callback sendSuccess:@((BOOL)(!allow))];
         return YES;
     }
     if ([type isEqualToString:@"GeckoView:OnNewSession"]) {
