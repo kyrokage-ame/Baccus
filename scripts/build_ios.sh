@@ -90,30 +90,8 @@ for lib in \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
     "$INSTALL_NAME_TOOL" -add_rpath "@loader_path/../../../.." "$lib"
 done
-cat > "$APP/Frameworks/GeckoView.framework/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>CFBundleDevelopmentRegion</key>
-	<string>ja</string>
-	<key>CFBundleIdentifier</key>
-	<string>app.kyrokage-ame.baccus.GeckoView</string>
-	<key>CFBundleInfoDictionaryVersion</key>
-	<string>6.0</string>
-	<key>CFBundleName</key>
-	<string>GeckoView</string>
-	<key>CFBundlePackageType</key>
-	<string>FMWK</string>
-	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
-	<key>CFBundleVersion</key>
-	<string>1.0</string>
-	<key>MinimumOSVersion</key>
-	<string>15.0</string>
-</dict>
-</plist>
-PLIST
+rm -f "$APP/Frameworks/GeckoView.framework/Info.plist" \
+    "$APP/Frameworks/GeckoView.framework/GeckoView"
 sign() {
     _name="$(basename "$2")"
     cp "$2" "$WORK/$_name"
@@ -143,6 +121,22 @@ chmod 755 "$APP/Baccus" "$APP/ts_ptrace_jit" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"
 
+python3 - "$APP" <<'PYEOF'
+import os, plistlib, sys
+app = sys.argv[1]
+bad = []
+for root, dirs, files in os.walk(app):
+    if "Info.plist" in files:
+        path = os.path.join(root, "Info.plist")
+        with open(path, "rb") as f:
+            info = plistlib.load(f)
+        exe = info.get("CFBundleExecutable")
+        if not exe or not os.path.isfile(os.path.join(root, exe)):
+            bad.append(path)
+if bad:
+    print("invalid Info.plist: " + ", ".join(bad), file=sys.stderr)
+    sys.exit(1)
+PYEOF
 rm -f "$OUT"
 (cd "$STAGE/unpack" && zip -qr "$OUT" Payload)
 echo "$OUT"
