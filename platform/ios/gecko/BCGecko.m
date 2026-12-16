@@ -7,6 +7,8 @@
 #import <signal.h>
 #import <fcntl.h>
 #import <string.h>
+#import <execinfo.h>
+#import <mach/mach.h>
 
 extern char **environ;
 
@@ -16,25 +18,73 @@ typedef id (*BCOpenWindowFn)(NSString *, id, NSDictionary *, BOOL);
 typedef void (*BCVoidFn)(void);
 typedef void (*BCReportJITFn)(int, BOOL, uint64_t, uint64_t);
 
+static NSString *BCHostDocumentsDir(void) {
+    NSString *base = @"/var/mobile/Containers/Data/Application";
+    NSFileManager *fm = [NSFileManager defaultManager];
+    for (NSString *name in [fm contentsOfDirectoryAtPath:base error:nil]) {
+        NSString *dir = [base stringByAppendingPathComponent:name];
+        NSString *meta = [dir stringByAppendingPathComponent:
+            @".com.apple.mobile_container_manager.metadata.plist"];
+        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:meta];
+        if ([info[@"MCMMetadataIdentifier"]
+                isEqualToString:@"app.kyrokage-ame.baccus"])
+            return [dir stringByAppendingPathComponent:@"Documents"];
+    }
+    return nil;
+}
+
 static NSString *BCStartupLogPath(void) {
     const char *env = getenv("MOZ_BACCUS_STARTUP_LOG");
     if (env && env[0]) return [NSString stringWithUTF8String:env];
-    NSArray<NSString *> *dirs = NSSearchPathForDirectoriesInDomains(
-        NSDocumentDirectory, NSUserDomainMask, YES);
-    NSString *dir = dirs.firstObject;
-    if (!dir.length) return nil;
-    return [dir stringByAppendingPathComponent:@"baccus-startup.log"];
+    static NSString *cached;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *bundle = [[NSBundle mainBundle] bundlePath];
+        NSString *dir = nil;
+        if ([bundle.pathExtension isEqualToString:@"appex"])
+            dir = BCHostDocumentsDir();
+        if (!dir.length) {
+            NSArray<NSString *> *dirs = NSSearchPathForDirectoriesInDomains(
+                NSDocumentDirectory, NSUserDomainMask, YES);
+            dir = dirs.firstObject;
+        }
+        if (dir.length)
+            cached = [dir stringByAppendingPathComponent:
+                @"baccus-startup.log"];
+    });
+    return cached;
 }
 
-static void BCSignalHandler(int signalNumber) {
+NSString *BCStartupLogFilePath(void) {
+    return BCStartupLogPath();
+}
+
+static uint64_t BCMemoryFootprint(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    kern_return_t result = task_info(mach_task_self(), TASK_VM_INFO,
+        (task_info_t)&info, &count);
+    if (result != KERN_SUCCESS) return 0;
+    return info.phys_footprint;
+}
+
+static void BCSignalHandler(int signalNumber, siginfo_t *info, void *context) {
     const char *env = getenv("MOZ_BACCUS_STARTUP_LOG");
     if (env && env[0]) {
         int fd = open(env, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) {
-            char buffer[96];
+            char buffer[192];
             int length = snprintf(buffer, sizeof(buffer),
-                "signal %d pid=%d\n", signalNumber, (int)getpid());
+                "signal %d code=%d addr=%p pid=%d mem=%lluMB\n",
+                signalNumber, info ? info->si_code : 0,
+                info ? info->si_addr : NULL, (int)getpid(),
+                (unsigned long long)(BCMemoryFootprint() / 1048576));
             if (length > 0) write(fd, buffer, (size_t)length);
+            void *frames[64];
+            int frameCount = backtrace(frames, 64);
+            if (frameCount > 0)
+                backtrace_symbols_fd(frames, frameCount, fd);
+            fsync(fd);
             close(fd);
         }
     }
@@ -46,44 +96,55 @@ void BCStartupLog(NSString *message);
 
 static void BCExceptionHandler(NSException *exception) {
     BCStartupLog([NSString stringWithFormat:
-        @"uncaught exception %@ %@", exception.name, exception.reason]);
+        @"uncaught exception %@ %@\n%@",
+        exception.name, exception.reason,
+        [exception.callStackSymbols componentsJoinedByString:@"\n"]]);
 }
 
-static void BCInstallCrashLog(void) {
+void BCInstallCrashLog(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSString *path = BCStartupLogPath();
         if (path.length)
             setenv("MOZ_BACCUS_STARTUP_LOG",
-                path.fileSystemRepresentation, 0);
+                path.fileSystemRepresentation, 1);
         NSSetUncaughtExceptionHandler(BCExceptionHandler);
         int signals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGSYS,
             SIGTRAP};
+        struct sigaction action;
+        memset(&action, 0, sizeof(action));
+        action.sa_sigaction = BCSignalHandler;
+        action.sa_flags = SA_SIGINFO;
+        sigemptyset(&action.sa_mask);
         for (NSUInteger i = 0; i < sizeof(signals) / sizeof(signals[0]); i++)
-            signal(signals[i], BCSignalHandler);
+            sigaction(signals[i], &action, NULL);
     });
 }
 
 void BCStartupLog(NSString *message) {
-    NSString *line = [NSString stringWithFormat:@"%@ pid=%d %@\n",
-        [NSDate date], (int)getpid(), message ?: @""];
+    static NSLock *lock;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ lock = [[NSLock alloc] init]; });
+    NSString *line = [NSString stringWithFormat:
+        @"%@ pid=%d mem=%lluMB %@\n", [NSDate date], (int)getpid(),
+        (unsigned long long)(BCMemoryFootprint() / 1048576),
+        message ?: @""];
     NSLog(@"Baccus %@", message);
     NSString *path = BCStartupLogPath();
     if (!path.length) return;
+    [lock lock];
     [[NSFileManager defaultManager]
         createDirectoryAtPath:path.stringByDeletingLastPathComponent
         withIntermediateDirectories:YES attributes:nil error:nil];
-    NSFileHandle *file = [NSFileHandle fileHandleForWritingAtPath:path];
-    if (!file) {
-        [line writeToFile:path atomically:YES
-            encoding:NSUTF8StringEncoding error:nil];
-        return;
+    int fd = open(path.fileSystemRepresentation,
+        O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd >= 0) {
+        NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
+        write(fd, data.bytes, data.length);
+        fsync(fd);
+        close(fd);
     }
-    @try {
-        [file seekToEndOfFile];
-        [file writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
-        [file closeFile];
-    } @catch (NSException *e) {}
+    [lock unlock];
 }
 
 static NSString *BCAppBundlePath(void) {
@@ -119,6 +180,29 @@ static void *BCSymbol(const char *name) {
     void *sym = handle ? dlsym(handle, name) : NULL;
     if (!sym) NSLog(@"Baccus Gecko symbol missing: %s", name);
     return sym;
+}
+
+NSString *BCDiagDlopenCheck(void) {
+    BCInstallCrashLog();
+    BCStartupLog(@"DIAG dlopen check enter");
+    void *handle = BCXULHandle();
+    if (!handle) {
+        BCStartupLog(@"DIAG dlopen check failed");
+        return @"1: dlopen失敗";
+    }
+    const char *names[] = {"MainProcessInit", "ChildProcessInit",
+        "GeckoViewOpenWindow", "XPCConnectionFromNSXPC",
+        "ReportJITStatusForChild", "KillContentProcesses"};
+    NSMutableString *result = [NSMutableString stringWithString:@"1: dlopen ok"];
+    for (NSUInteger i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        void *sym = dlsym(handle, names[i]);
+        BCStartupLog([NSString stringWithFormat:@"DIAG symbol %s %@",
+            names[i], sym ? @"ok" : @"missing"]);
+        [result appendFormat:@"\n%s: %@", names[i],
+            sym ? @"ok" : @"missing"];
+    }
+    BCStartupLog(@"DIAG dlopen check done");
+    return result;
 }
 
 static NSString *BCContainerPath(void) {
@@ -454,6 +538,7 @@ static void BCPrepareEnvironment(void) {
 }
 
 - (void)loadURI:(NSString *)uri {
+    BCStartupLog([NSString stringWithFormat:@"loadURI %@", uri ?: @""]);
     [self dispatchType:@"GeckoView:LoadUri"
                message:@{@"uri": uri ?: @"about:blank", @"flags": @0,
                          @"headerFilter": @1}];

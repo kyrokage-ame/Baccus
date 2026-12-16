@@ -62,6 +62,8 @@ extern int NSExtensionMain(int argc, char *argv[]);
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
+        BCInstallCrashLog();
+        BCStartupLog(@"Helper main enter");
         return NSExtensionMain(argc, argv);
     }
 }

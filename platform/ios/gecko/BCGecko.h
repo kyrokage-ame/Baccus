@@ -83,6 +83,9 @@ typedef BOOL (^BCGeckoEventHandler)(NSString *type, id message,
 
 int BCGeckoMain(int argc, char *argv[]);
 void BCStartupLog(NSString *message);
+NSString *BCStartupLogFilePath(void);
+void BCInstallCrashLog(void);
+NSString *BCDiagDlopenCheck(void);
 void *BCGeckoXPCConnectionFromNSXPC(NSXPCConnection *connection);
 void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> process);
 void BCGeckoSetDefaultPrefs(NSDictionary<NSString *, id> *prefs);

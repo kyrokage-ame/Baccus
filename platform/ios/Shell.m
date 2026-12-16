@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import "Engine.h"
+#import "Diag.h"
 #import "gecko/BCGecko.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
@@ -11878,6 +11879,7 @@ static void BCHaptic(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    BCStartupLog(@"browser viewDidLoad enter");
     self.view.backgroundColor = BCBgC();
     BCPrepareGeckoProfile();
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
@@ -11916,16 +11918,38 @@ static void BCHaptic(void) {
         blank.title = @"";
         [_tabs addObject:blank];
     }
+    if (BCDiagEnabled() && BCDiagLevel() == 4) {
+        [_tabs removeAllObjects];
+        BCTab *blank = [[BCTab alloc] init];
+        blank.urlString = @"about:blank";
+        blank.title = @"";
+        [_tabs addObject:blank];
+        _currentIndex = 0;
+    }
     [BCSharedOverlay() installOn:self];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        BCStartupLog(@"first tab show");
-        [self showCurrentTab];
-        [BCSharedOverlay() refresh];
-    });
+    BCStartupLog(@"browser overlay installed");
+    if (BCDiagEnabled() && BCDiagLevel() == 3) {
+        BCStartupLog(@"DIAG level=3 tab show skipped");
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            BCStartupLog(@"first tab show");
+            [self showCurrentTab];
+            [BCSharedOverlay() refresh];
+            BCStartupLog(@"first tab show done");
+        });
+    }
     __weak BCBrowserVC *weak = self;
+    BCStartupLog(@"engine start enter");
     [[BCEngineRuntime shared] startWithPrefs:BCBuildGeckoPrefs()
         completion:^(BOOL started, NSError *error) {
+            BCStartupLog([NSString stringWithFormat:
+                @"engine start completion started=%d error=%@",
+                started, error.localizedDescription ?: @""]);
             if (!started) {
+                [BCSharedOverlay() refresh];
+                return;
+            }
+            if (BCDiagEnabled() && BCDiagLevel() == 3) {
                 [BCSharedOverlay() refresh];
                 return;
             }
@@ -11935,6 +11959,7 @@ static void BCHaptic(void) {
             [weak showCurrentTab];
             [BCSharedOverlay() refresh];
         }];
+    BCStartupLog(@"browser viewDidLoad done");
     [[NSNotificationCenter defaultCenter] addObserver:self
         selector:@selector(saveSession)
         name:UIApplicationDidEnterBackgroundNotification object:nil];
@@ -12029,6 +12054,7 @@ static void BCHaptic(void) {
     return UIInterfaceOrientationMaskAllButUpsideDown;
 }
 - (void)memoryWarning {
+    BCStartupLog(@"memory warning");
     for (BCTab *tab in _tabs)
         if (tab != [self currentTab]) [self suspendTab:tab];
     if ([[NSUserDefaults standardUserDefaults]
@@ -12149,6 +12175,9 @@ static void BCHaptic(void) {
 
 - (void)showCurrentTab {
     BCTab *tab = [self currentTab];
+    BCStartupLog([NSString stringWithFormat:
+        @"showCurrentTab url=%@ hasSession=%d",
+        tab.urlString ?: @"", tab.session != nil]);
     if (!tab) return;
     for (BCTab *other in _tabs)
         if (other != tab && other.session.contentView.superview == self.view)
@@ -13211,9 +13240,18 @@ static BOOL BCSceneConnected = NO;
     UIWindowScene *windowScene = (UIWindowScene *)scene;
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     self.window.backgroundColor = [UIColor whiteColor];
+    if (BCDiagEnabled() && BCDiagLevel() == 2) {
+        BCStartupLog(@"DIAG level=2 browser skipped");
+        self.window.rootViewController = BCDiagMakeViewController();
+        [self.window makeKeyAndVisible];
+        BCDiagInstallOverlay(windowScene);
+        return;
+    }
     self.browser = [[BCBrowserVC alloc] init];
     self.window.rootViewController = self.browser;
     [self.window makeKeyAndVisible];
+    BCDiagInstallOverlay(windowScene);
+    BCStartupLog(@"scene willConnect done");
     for (UIOpenURLContext *context in connectionOptions.URLContexts)
         [self handleURL:context.URL];
     for (NSUserActivity *activity in connectionOptions.userActivities) {
@@ -13265,9 +13303,17 @@ static BOOL BCSceneConnected = NO;
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
+        BCInstallCrashLog();
         BCStartupLog(@"main enter");
+#ifdef BACCUS_DIAG
+        int armed = BCDiagConsumeArmed();
+        if (armed < 2) return BCDiagMain(argc, argv);
+        BCDiagSetLevel(armed);
+        BCDiagMarkStart(armed);
+#endif
         BCRegisterDefaults();
         BCPrepareGeckoProfile();
+        BCStartupLog(@"profile prepared");
         int result = BCGeckoMain(argc, argv);
         if (!BCSceneConnected) {
             BCStartupLog([NSString stringWithFormat:

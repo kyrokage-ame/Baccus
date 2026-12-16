@@ -43,6 +43,10 @@ trap cleanup EXIT
 PROJECT="$WORK/project"
 mkdir -p "$PROJECT/platform" "$(dirname "$OUT")"
 cp "$ROOT/meow.toml" "$PROJECT/meow.toml"
+if [ "${BACCUS_DIAG:-}" = "1" ]; then
+    sed -i 's|cflags = \[|cflags = ["-DBACCUS_DIAG=1", |' "$PROJECT/meow.toml"
+    grep -q 'DBACCUS_DIAG=1' "$PROJECT/meow.toml"
+fi
 cp -R "$ROOT/platform/ios" "$PROJECT/platform/ios"
 mkdir -p "$PROJECT/platform/ios/tor"
 cp "$TOR_A" "$PROJECT/platform/ios/tor/tor.a"
