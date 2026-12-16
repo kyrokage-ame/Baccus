@@ -55,7 +55,7 @@ test -x "$APP/Baccus"
 mkdir -p "$APP/Frameworks/GeckoView.framework/Frameworks" \
     "$APP/PlugIns/Baccus Helper.appex"
 tar -chf - -C "$ENGINE_BIN" \
-    --exclude='./Test*' --exclude='./test_*' --exclude='./*_unittest' --exclude='./xpcshell' --exclude='./pk12util' --exclude='./pingsender' --exclude='./plugin-container' --exclude='./dependentlibs.list.gtest' --exclude='./*.idsig' . \
+    --exclude='./Test*' --exclude='./test_*' --exclude='./*_unittest' --exclude='./xpcshell' --exclude='./pk12util' --exclude='./pingsender' --exclude='./plugin-container' --exclude='./certutil' --exclude='./XUL' --exclude='./lib*.dylib' --exclude='./.lldbinit' --exclude='./.purgecaches' --exclude='./dependentlibs.list.gtest' --exclude='./*.idsig' . \
     | tar -xf - -C "$APP/Frameworks/GeckoView.framework/Frameworks"
 cp "$ENGINE_BIN/XUL" "$APP/Frameworks/XUL"
 for lib in "$ENGINE_BIN"/lib*.dylib; do
@@ -77,23 +77,33 @@ chmod +x "$APP/Baccus" "$APP/ts_ptrace_jit" \
 
 rm -rf "$PROJECT"
 sign() {
-    cp "$2" "$WORK/sign.bin"
+    _name="$(basename "$2")"
+    cp "$2" "$WORK/$_name"
     if [ -n "$1" ]; then
-        "$LDID" -S"$1" "$WORK/sign.bin"
+        "$LDID" -I"$_name" -S"$1" "$WORK/$_name"
     else
-        "$LDID" -S "$WORK/sign.bin"
+        "$LDID" -I"$_name" -S "$WORK/$_name"
     fi
-    cp "$WORK/sign.bin" "$2"
-    rm -f "$WORK/sign.bin"
+    cp "$WORK/$_name" "$2"
+    rm -f "$WORK/$_name"
 }
-sign "$GECKO/entitlements.plist" "$APP/Baccus"
-sign "$GECKO/Helper/entitlements.plist" "$APP/PlugIns/Baccus Helper.appex/Baccus Helper"
-sign "$GECKO/ts_ptrace_jit.entitlements.plist" "$APP/ts_ptrace_jit"
 for macho in "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
-    "$APP/Frameworks/GeckoView.framework/Frameworks/XUL" \
-    "$APP/Frameworks/GeckoView.framework/Frameworks/"*.dylib; do
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
     sign "" "$macho"
 done
+sign "$GECKO/Helper/entitlements.plist" "$APP/PlugIns/Baccus Helper.appex/Baccus Helper"
+sign "$GECKO/ts_ptrace_jit.entitlements.plist" "$APP/ts_ptrace_jit"
+sign "$GECKO/entitlements.plist" "$APP/Baccus"
+find "$STAGE/unpack" -type d -exec chmod 755 {} +
+find "$STAGE/unpack" -type f -exec chmod 644 {} +
+chmod 755 "$APP/Baccus" "$APP/ts_ptrace_jit" \
+    "$APP/PlugIns/Baccus Helper.appex/Baccus Helper" \
+    "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"
 
 rm -f "$OUT"
 (cd "$STAGE/unpack" && zip -qr "$OUT" Payload)
