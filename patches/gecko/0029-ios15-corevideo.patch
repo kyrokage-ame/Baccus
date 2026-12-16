@@ -1,0 +1,13 @@
+--- a/gfx/2d/MacIOSurface.cpp
++++ b/gfx/2d/MacIOSurface.cpp
+@@ -350,7 +350,10 @@
+     case kCVPixelFormatType_4444YpCbCrA8R:
+     case kCVPixelFormatType_4444AYpCbCr8:
+     case kCVPixelFormatType_4444AYpCbCr16:
++#if !defined(__IPHONE_OS_VERSION_MAX_ALLOWED) || \
++    __IPHONE_OS_VERSION_MAX_ALLOWED >= 160000
+     case kCVPixelFormatType_4444AYpCbCrFloat:
++#endif
+     case kCVPixelFormatType_422YpCbCr_4A_8BiPlanar:
+     case kCVPixelFormatType_ARGB2101010LEPacked:
+       return true;

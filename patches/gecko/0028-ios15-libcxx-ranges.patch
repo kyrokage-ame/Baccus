@@ -287,3 +287,15 @@
  
    *current = SVGViewBox(x, y, width, height);
  
+--- a/gfx/skia/skia/src/pdf/SkPDFTag.cpp
++++ b/gfx/skia/skia/src/pdf/SkPDFTag.cpp
+@@ -506,7 +506,8 @@
+         }
+         if (childSpans.size() > 1) {
+             std::optional<ContentIndex> minFirstAfter;
+-            for (auto&& childSpan : std::views::reverse(childSpans)) {
++            for (size_t childIndex = childSpans.size(); childIndex-- > 0;) {
++                auto&& childSpan = childSpans[childIndex];
+                 if (childSpan.fContentSpan.empty()) {
+                     // Let empty child spans remain empty
+                     continue;
