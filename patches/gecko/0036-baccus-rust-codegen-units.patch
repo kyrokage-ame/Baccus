@@ -1,0 +1,21 @@
+diff --git a/build/moz.configure/rust.configure b/build/moz.configure/rust.configure
+--- a/build/moz.configure/rust.configure
++++ b/build/moz.configure/rust.configure
+@@ -1020,7 +1020,7 @@ rust_lto_eligible = (
+     & ~code_coverage
+ )
+ 
+-set_config("RUST_LTO_ELIGIBLE", True, when=rust_lto_eligible)
++set_config("RUST_LTO_ELIGIBLE", True, when=False)
+ 
+ 
+ # Cargo build arguments
+@@ -1205,7 +1205,7 @@ set_config("MOZ_CARGO_PROGRAM_LDFLAGS_FILTER_OUT", cargo_ldflags_filter_out.prog
+ # If this is a release build we want rustc to generate one codegen unit per
+ # crate. This results in better optimization and less code duplication at the
+ # cost of longer compile times.
+-set_config("MOZ_RUSTFLAGS_CODEGEN", ["-C", "codegen-units=1"], when=~developer_options)
++set_config("MOZ_RUSTFLAGS_CODEGEN", ["-C", "codegen-units=4"], when=~developer_options)
+ 
+ # The rust wasi target defaults to statically link the wasi crt, but when we
+ # build static libraries from rust and link them with C/C++ code, we also link

@@ -1094,6 +1094,9 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         || [BCFeatureNamedValue(@"batterySaver") boolValue];
     BOOL hw = [defaults objectForKey:@"baccus.perf.hwaccel"]
         ? [defaults boolForKey:@"baccus.perf.hwaccel"] : YES;
+    if ([NSProcessInfo processInfo].operatingSystemVersion.majorVersion
+        < 17)
+        hw = NO;
     BOOL cacheLight = [defaults boolForKey:@"baccus.perf.cacheLight"];
     NSString *tracker = BCFeatureNamedValue(@"trackerBlock");
     NSString *mediaLimit = BCFeatureNamedValue(@"mediaAutoplayLimit");
@@ -1326,7 +1329,9 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
             @((int)(16 * [BCFeatureNamedValue(@"textZoom") doubleValue] / 100));
         prefs[@"layout.css.devPixelsPerPx"] =
             [NSString stringWithFormat:@"%.2f",
-                [BCFeatureNamedValue(@"textZoom") doubleValue] / 100];
+                [UIScreen mainScreen].scale
+                    * [BCFeatureNamedValue(@"textZoom") doubleValue]
+                    / 100];
         prefs[@"media.autoplay.enabled"] =
             @([mediaLimit isEqualToString:@"オフ"]);
         prefs[@"media.block-autoplay-until-in-foreground"] =
@@ -1438,7 +1443,8 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"media.hardware-video-decoding.enabled"] =
             @((BOOL)(![BCFeatureNamedValue(@"game19") boolValue]));
         prefs[@"layers.acceleration.disabled"] =
-            @((BOOL)([BCFeatureNamedValue(@"game19") boolValue]
+            @((BOOL)(!hw
+              || [BCFeatureNamedValue(@"game19") boolValue]
               || [BCFeatureNamedValue(@"batterySaver") boolValue]));
         prefs[@"browser.privatebrowsing.autostart"] =
             @([BCFeatureNamedValue(@"start216") boolValue]);

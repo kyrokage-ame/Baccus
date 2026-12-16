@@ -161,13 +161,11 @@ static NSError *BCBackendError(NSString *message) {
         };
         _container.layoutChanged = ^{
             [weak ensureOpen];
-            if (weak.geckoSession.isActivated) {
-                UIView *view = weak.geckoSession.view;
-                if (view.superview == weak.container
-                    && !CGRectEqualToRect(view.frame,
-                        weak.container.bounds))
-                    view.frame = weak.container.bounds;
-            }
+            UIView *view = weak.geckoSession.view;
+            if (view.superview == weak.container
+                && !CGRectEqualToRect(view.frame,
+                    weak.container.bounds))
+                view.frame = weak.container.bounds;
         };
         _geckoSession = [[BCGeckoSession alloc]
             initWithPrivateMode:isPrivate];
@@ -241,8 +239,7 @@ static NSError *BCBackendError(NSString *message) {
 }
 
 - (void)flushPendingURL {
-    if (!self.geckoSession.isOpen || !self.geckoSession.isActivated
-        || !self.pendingURL.length) return;
+    if (!self.geckoSession.isOpen || !self.pendingURL.length) return;
     if (![self containerReady]) return;
     NSString *url = self.pendingURL;
     self.pendingURL = nil;
@@ -300,10 +297,9 @@ static NSError *BCBackendError(NSString *message) {
     self.openFailed = NO;
     self.errorLabel.hidden = YES;
     self.logCopyButton.hidden = YES;
-    view.frame = self.geckoSession.isActivated
-        ? self.container.bounds : CGRectMake(0, 0, 1, 1);
-    view.autoresizingMask = UIViewAutoresizingFlexibleWidth
-        | UIViewAutoresizingFlexibleHeight;
+    view.frame = self.container.bounds;
+    view.autoresizingMask = UIViewAutoresizingNone;
+    view.contentScaleFactor = [UIScreen mainScreen].scale;
     view.backgroundColor = [UIColor whiteColor];
     [self.container addSubview:view];
     BCStartupLog([NSString stringWithFormat:
@@ -321,14 +317,12 @@ static NSError *BCBackendError(NSString *message) {
 }
 
 - (void)updateActive {
-    if (!self.geckoSession.isOpen || !self.geckoSession.isActivated
-        || self.closed) return;
+    if (!self.geckoSession.isOpen || self.closed) return;
     [self.geckoSession setActive:self.inWindow && !self.suspended];
 }
 
 - (void)applySettings {
-    if (!self.geckoSession.isOpen || !self.geckoSession.isActivated)
-        return;
+    if (!self.geckoSession.isOpen) return;
     [self.geckoSession dispatchType:@"GeckoView:UpdateSettings"
         message:[self.settings copy]];
 }

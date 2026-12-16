@@ -1256,7 +1256,12 @@ void BCGeckoKillContentProcesses(void) {
 }
 
 static NSDictionary *BCLightweightPrefs(void) {
+    BOOL hw = [NSProcessInfo processInfo]
+        .operatingSystemVersion.majorVersion >= 17;
     return @{
+        @"gfx.webrender.all": @(hw),
+        @"gfx.webrender.software": @((BOOL)(!hw)),
+        @"layers.acceleration.disabled": @((BOOL)(!hw)),
         @"dom.ipc.processCount": @1,
         @"dom.ipc.processCount.webIsolated": @1,
         @"dom.ipc.processCount.extension": @1,

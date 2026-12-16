@@ -1,0 +1,41 @@
+--- a/widget/uikit/nsWindow.mm
++++ b/widget/uikit/nsWindow.mm
+@@ -340,8 +340,14 @@
+       mGeckoChild->GetWindowType() != nsIWidget::WindowType::TopLevel) {
+     return;
+   }
++  if (self.frame.size.width < 1 || self.frame.size.height < 1) {
++    return;
++  }
+ 
+   CGFloat scaleFactor = [self contentScaleFactor];
++  if (scaleFactor < 1) {
++    scaleFactor = [UIScreen mainScreen].scale;
++  }
+   mGeckoChild->DoResize(self.frame.origin.x * scaleFactor,
+                         self.frame.origin.y * scaleFactor,
+                         self.frame.size.width * scaleFactor,
+@@ -1001,16 +1007,20 @@
+   if (mParent) {
+     offset = mParent->WidgetToScreenOffset();
+   }
++  if (!mNativeView) {
++    return offset;
++  }
+ 
+-  CGPoint temp = [mNativeView convertPoint:temp toView:nil];
++  CGPoint temp = [mNativeView convertPoint:CGPointZero toView:nil];
+ 
+   if (!mParent && mNativeView.window) {
+     // convert to screen coords
+     temp = [mNativeView.window convertPoint:temp toWindow:nil];
+   }
+ 
+-  offset.x += static_cast<int32_t>(temp.x);
+-  offset.y += static_cast<int32_t>(temp.y);
++  CGFloat scaleFactor = BackingScaleFactor();
++  offset.x += static_cast<int32_t>(temp.x * scaleFactor);
++  offset.y += static_cast<int32_t>(temp.y * scaleFactor);
+ 
+   return offset;
+ }
