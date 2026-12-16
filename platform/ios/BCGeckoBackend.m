@@ -611,7 +611,7 @@ static NSError *BCBackendError(NSString *message) {
     self.profileDir = profileDir;
     NSMutableDictionary *merged =
         [NSMutableDictionary dictionaryWithDictionary:prefs ?: @{}];
-    merged[@"dom.ipc.processCount"] = @2;
+    merged[@"dom.ipc.processCount"] = @1;
     merged[@"dom.ipc.processPrelaunch.enabled"] = @NO;
     merged[@"browser.cache.memory.capacity"] = @32768;
     merged[@"image.mem.max_decoded_image_kb"] = @32768;
@@ -626,7 +626,7 @@ static NSError *BCBackendError(NSString *message) {
     if (!prefs.count) return;
     NSMutableDictionary *merged =
         [NSMutableDictionary dictionaryWithDictionary:prefs];
-    merged[@"dom.ipc.processCount"] = @2;
+    merged[@"dom.ipc.processCount"] = @1;
     merged[@"dom.ipc.processPrelaunch.enabled"] = @NO;
     BCGeckoSetDefaultPrefs(merged);
 }

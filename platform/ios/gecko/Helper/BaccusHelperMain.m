@@ -21,13 +21,16 @@ extern int NSExtensionMain(int argc, char *argv[]);
 }
 
 - (void)beginRequestWithExtensionContext:(NSExtensionContext *)context {
+    static BaccusHelperMain *retained = nil;
+    retained = self;
+    BCStartupLog(@"Helper beginRequest");
     NSXPCListenerEndpoint *endpoint = nil;
     for (NSExtensionItem *item in context.inputItems) {
         id value = item.userInfo[@"BaccusXPCListenerEndpoint"];
         if ([value isKindOfClass:[NSXPCListenerEndpoint class]]) endpoint = value;
     }
     if (!endpoint) {
-        NSLog(@"Baccus Helper missing listener endpoint");
+        BCStartupLog(@"Helper missing listener endpoint");
         [context cancelRequestWithError:
             [NSError errorWithDomain:@"app.kyrokage-ame.baccus.helper"
                                 code:1 userInfo:nil]];
@@ -55,10 +58,7 @@ extern int NSExtensionMain(int argc, char *argv[]);
     }
     BCStartupLog(@"Helper bridge ok");
     BCGeckoChildMain((BCXpcConnection)xpc, self);
-    id proxy = [self.connection remoteObjectProxyWithErrorHandler:^(NSError *error) {
-        NSLog(@"Baccus Helper ping error %@", error);
-    }];
-    [proxy ping];
+    BCStartupLog(@"Helper ChildProcessInit returned");
 }
 
 - (void)cancelRequestWithError:(NSError *)error {

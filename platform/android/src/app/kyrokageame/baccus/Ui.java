@@ -1130,9 +1130,7 @@ public final class Ui {
     }
 
     public static JSONArray defaultPinnedItems() {
-        JSONArray out = new JSONArray();
-        out.put(linkItem("rss", DEFAULT_RSS_TITLE, DEFAULT_RSS_URL));
-        return out;
+        return new JSONArray();
     }
 
     private static JSONArray storedItems(Context ctx, String key,
@@ -1158,7 +1156,21 @@ public final class Ui {
     }
 
     public static JSONArray pinnedItems(Context ctx) {
-        return storedItems(ctx, "toolbar.pinned", defaultPinnedItems());
+        JSONArray items = storedItems(ctx, "toolbar.pinned",
+                defaultPinnedItems());
+        if (!prefs(ctx).getBoolean("toolbar.pinnedRssRemoved", false)) {
+            prefs(ctx).edit().putBoolean("toolbar.pinnedRssRemoved", true)
+                    .apply();
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null || !"rss".equals(itemKind(item)))
+                    kept.put(item);
+            }
+            savePinnedItems(ctx, kept);
+            return kept;
+        }
+        return items;
     }
 
     public static void savePinnedItems(Context ctx, JSONArray items) {

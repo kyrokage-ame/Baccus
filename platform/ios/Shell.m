@@ -160,7 +160,7 @@ static void BCRegisterDefaults(void) {
     defaults[@"baccus.dns.provider"] = @"cloudflare";
     defaults[@"baccus.dns.customUrl"] = @"";
     defaults[@"baccus.pdf.scripting"] = @YES;
-    defaults[@"baccus.perf.hwaccel"] = @YES;
+    defaults[@"baccus.perf.hwaccel"] = @NO;
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
     if (![[NSUserDefaults standardUserDefaults]
             objectForKey:@"baccus.desktop.enabled"]
@@ -1095,7 +1095,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
     BOOL lite = [BCFeatureNamedValue(@"liteMode") boolValue]
         || [BCFeatureNamedValue(@"batterySaver") boolValue];
     BOOL hw = [defaults objectForKey:@"baccus.perf.hwaccel"]
-        ? [defaults boolForKey:@"baccus.perf.hwaccel"] : YES;
+        ? [defaults boolForKey:@"baccus.perf.hwaccel"] : NO;
     BOOL cacheLight = [defaults boolForKey:@"baccus.perf.cacheLight"];
     NSString *tracker = BCFeatureNamedValue(@"trackerBlock");
     NSString *mediaLimit = BCFeatureNamedValue(@"mediaAutoplayLimit");
@@ -1147,7 +1147,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"browser.sessionhistory.max_total_viewers": @1,
         @"browser.sessionhistory.max_entries": @25,
         @"browser.privatebrowsing.autostart": @NO,
-        @"dom.ipc.processCount": @2,
+        @"dom.ipc.processCount": @1,
         @"dom.ipc.processCount.webIsolated": @1,
         @"dom.ipc.processCount.extension": @1,
         @"dom.ipc.processPrelaunch.enabled": @NO,
@@ -1201,7 +1201,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"toolkit.cosmeticAnimations.enabled": @NO,
         @"toolkit.lazyHiddenWindow": @YES,
         @"toolkit.legacyUserProfileCustomizations.stylesheets": @YES,
-        @"extensions.webextensions.remote": @YES,
+        @"extensions.webextensions.remote": @NO,
         @"extensions.webextensions.background-delayed-startup": @NO,
         @"extensions.webextensions.content_scripts.primeOnStartup": @YES,
         @"extensions.webextensions.userScripts.enabled": @YES,
@@ -2129,8 +2129,23 @@ static void BCSaveMyItems(NSArray<NSDictionary *> *items) {
         forKey:@"baccus.my.items"];
 }
 static NSMutableArray<NSDictionary *> *BCPinnedItems(void) {
-    id stored = [[NSUserDefaults standardUserDefaults]
-        objectForKey:@"baccus.toolbar.pinned"];
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if (![defaults boolForKey:@"baccus.toolbar.pinnedRssRemoved"]) {
+        [defaults setBool:YES forKey:@"baccus.toolbar.pinnedRssRemoved"];
+        id existing = [defaults objectForKey:@"baccus.toolbar.pinned"];
+        if ([existing isKindOfClass:[NSArray class]]) {
+            NSMutableArray *kept = [NSMutableArray array];
+            for (id item in existing)
+                if (![item isKindOfClass:[NSDictionary class]]
+                    || ![item[@"id"] isEqualToString:@"rss"])
+                    [kept addObject:item];
+            [defaults setObject:kept forKey:@"baccus.toolbar.pinned"];
+        } else if ([existing isKindOfClass:[NSDictionary class]]
+            && [existing[@"id"] isEqualToString:@"rss"]) {
+            [defaults setObject:@[] forKey:@"baccus.toolbar.pinned"];
+        }
+    }
+    id stored = [defaults objectForKey:@"baccus.toolbar.pinned"];
     NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
     if ([stored isKindOfClass:[NSArray class]]) {
         for (id item in stored)
@@ -2149,8 +2164,6 @@ static NSMutableArray<NSDictionary *> *BCPinnedItems(void) {
             [out addObject:stored];
         return out;
     }
-    [out addObject:@{@"id": @"rss", @"title": @"RSS",
-        @"url": @"https://www3.nhk.or.jp/rss/news/cat0.xml"}];
     return out;
 }
 static void BCSavePinnedItems(NSArray<NSDictionary *> *items) {
@@ -11903,8 +11916,12 @@ static void BCHaptic(void) {
         blank.title = @"";
         [_tabs addObject:blank];
     }
-    [self showCurrentTab];
     [BCSharedOverlay() installOn:self];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        BCStartupLog(@"first tab show");
+        [self showCurrentTab];
+        [BCSharedOverlay() refresh];
+    });
     __weak BCBrowserVC *weak = self;
     [[BCEngineRuntime shared] startWithPrefs:BCBuildGeckoPrefs()
         completion:^(BOOL started, NSError *error) {

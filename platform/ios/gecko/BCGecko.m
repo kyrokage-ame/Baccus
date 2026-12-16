@@ -4,6 +4,9 @@
 #import <sys/wait.h>
 #import <unistd.h>
 #import <stdlib.h>
+#import <signal.h>
+#import <fcntl.h>
+#import <string.h>
 
 extern char **environ;
 
@@ -13,18 +16,63 @@ typedef id (*BCOpenWindowFn)(NSString *, id, NSDictionary *, BOOL);
 typedef void (*BCVoidFn)(void);
 typedef void (*BCReportJITFn)(int, BOOL, uint64_t, uint64_t);
 
+static NSString *BCStartupLogPath(void) {
+    const char *env = getenv("MOZ_BACCUS_STARTUP_LOG");
+    if (env && env[0]) return [NSString stringWithUTF8String:env];
+    NSArray<NSString *> *dirs = NSSearchPathForDirectoriesInDomains(
+        NSDocumentDirectory, NSUserDomainMask, YES);
+    NSString *dir = dirs.firstObject;
+    if (!dir.length) return nil;
+    return [dir stringByAppendingPathComponent:@"baccus-startup.log"];
+}
+
+static void BCSignalHandler(int signalNumber) {
+    const char *env = getenv("MOZ_BACCUS_STARTUP_LOG");
+    if (env && env[0]) {
+        int fd = open(env, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) {
+            char buffer[96];
+            int length = snprintf(buffer, sizeof(buffer),
+                "signal %d pid=%d\n", signalNumber, (int)getpid());
+            if (length > 0) write(fd, buffer, (size_t)length);
+            close(fd);
+        }
+    }
+    signal(signalNumber, SIG_DFL);
+    raise(signalNumber);
+}
+
+void BCStartupLog(NSString *message);
+
+static void BCExceptionHandler(NSException *exception) {
+    BCStartupLog([NSString stringWithFormat:
+        @"uncaught exception %@ %@", exception.name, exception.reason]);
+}
+
+static void BCInstallCrashLog(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = BCStartupLogPath();
+        if (path.length)
+            setenv("MOZ_BACCUS_STARTUP_LOG",
+                path.fileSystemRepresentation, 0);
+        NSSetUncaughtExceptionHandler(BCExceptionHandler);
+        int signals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGSYS,
+            SIGTRAP};
+        for (NSUInteger i = 0; i < sizeof(signals) / sizeof(signals[0]); i++)
+            signal(signals[i], BCSignalHandler);
+    });
+}
+
 void BCStartupLog(NSString *message) {
     NSString *line = [NSString stringWithFormat:@"%@ pid=%d %@\n",
         [NSDate date], (int)getpid(), message ?: @""];
     NSLog(@"Baccus %@", message);
-    NSArray<NSString *> *dirs = NSSearchPathForDirectoriesInDomains(
-        NSDocumentDirectory, NSUserDomainMask, YES);
-    NSString *dir = dirs.firstObject;
-    if (!dir.length) return;
-    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+    NSString *path = BCStartupLogPath();
+    if (!path.length) return;
+    [[NSFileManager defaultManager]
+        createDirectoryAtPath:path.stringByDeletingLastPathComponent
         withIntermediateDirectories:YES attributes:nil error:nil];
-    NSString *path = [dir stringByAppendingPathComponent:
-        @"baccus-startup.log"];
     NSFileHandle *file = [NSFileHandle fileHandleForWritingAtPath:path];
     if (!file) {
         [line writeToFile:path atomically:YES
@@ -184,6 +232,11 @@ static void BCPrepareEnvironment(void) {
 }
 
 - (void)activate {
+    BCStartupLog([NSString stringWithFormat:
+        @"dispatcher activate gecko=%@ queued=%lu",
+        self.gecko ? @"yes" : @"no",
+        (unsigned long)self.queue.count]);
+    if (!self.gecko) return;
     NSArray *pending;
     @synchronized (self) {
         pending = self.queue;
@@ -270,7 +323,8 @@ static void BCPrepareEnvironment(void) {
 
 - (void)childProcessDidStartWithPID:(NSNumber *)pid processType:(NSString *)processType {
     int childPid = pid.intValue;
-    NSLog(@"Baccus Gecko child started pid=%d type=%@", childPid, processType);
+    BCStartupLog([NSString stringWithFormat:
+        @"child started pid=%d type=%@", childPid, processType]);
     [self.runtimeDispatcherObject deliverType:@"GeckoRuntime.ChildProcessDidStart"
                                       message:@{@"pid": pid ?: @0,
                                                 @"processType": processType ?: @""}
@@ -290,7 +344,8 @@ static void BCPrepareEnvironment(void) {
                 ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
             }
         }
-        NSLog(@"Baccus Gecko JIT pid=%d ok=%d", childPid, ok);
+        BCStartupLog([NSString stringWithFormat:
+            @"jit pid=%d ok=%d", childPid, ok]);
         BCReportJITFn report = (BCReportJITFn)BCSymbol("ReportJITStatusForChild");
         if (report) report(childPid, ok, 0, 0);
     });
@@ -369,11 +424,18 @@ static void BCPrepareEnvironment(void) {
         @"GeckoViewProgress": @YES,
     };
     BCOpenWindowFn openWindow = (BCOpenWindowFn)BCSymbol("GeckoViewOpenWindow");
-    if (!openWindow) return;
+    if (!openWindow) {
+        BCStartupLog(@"GeckoViewOpenWindow missing");
+        return;
+    }
+    BCStartupLog(@"GeckoViewOpenWindow enter");
     self.window = openWindow(self.sessionId, self.dispatcher,
                              @{@"settings": settings, @"modules": modules},
                              self.privateMode);
-    NSLog(@"Baccus Gecko session open view=%@", self.window.view);
+    BCStartupLog([NSString stringWithFormat:
+        @"GeckoViewOpenWindow returned window=%@ view=%@",
+        self.window ? @"yes" : @"no",
+        self.window.view ? @"yes" : @"no"]);
 }
 
 - (void)close {
@@ -431,7 +493,7 @@ void BCGeckoKillContentProcesses(void) {
 
 static NSDictionary *BCLightweightPrefs(void) {
     return @{
-        @"dom.ipc.processCount": @2,
+        @"dom.ipc.processCount": @1,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"browser.sessionhistory.max_total_viewers": @2,
         @"browser.cache.memory.capacity": @32768,
@@ -448,6 +510,7 @@ static NSDictionary *BCLightweightPrefs(void) {
 }
 
 int BCGeckoMain(int argc, char *argv[]) {
+    BCInstallCrashLog();
     BCStartupLog(@"BCGeckoMain enter");
     BCPrepareEnvironment();
     BCGeckoSetDefaultPrefs(BCLightweightPrefs());
@@ -464,6 +527,7 @@ int BCGeckoMain(int argc, char *argv[]) {
 }
 
 void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> process) {
+    BCInstallCrashLog();
     BCStartupLog(@"BCGeckoChildMain enter");
     BCPrepareEnvironment();
     BCChildProcessInitFn childInit = (BCChildProcessInitFn)BCSymbol("ChildProcessInit");
