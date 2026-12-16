@@ -13222,8 +13222,11 @@ static BOOL BCSceneConnected = NO;
 - (UISceneConfiguration *)application:(UIApplication *)application
     configurationForConnectingSceneSession:(UISceneSession *)session
     options:(UISceneConnectionOptions *)options {
-    return [[UISceneConfiguration alloc]
+    BCStartupLog(@"app configurationForConnectingSceneSession");
+    UISceneConfiguration *config = [[UISceneConfiguration alloc]
         initWithName:@"Default Configuration" sessionRole:session.role];
+    config.delegateClass = [BCSceneDelegate class];
+    return config;
 }
 
 @end
@@ -13234,17 +13237,45 @@ static BOOL BCSceneConnected = NO;
     willConnectToSession:(UISceneSession *)session
     options:(UISceneConnectionOptions *)connectionOptions {
     BCSceneConnected = YES;
-    BCStartupLog(@"scene willConnect");
+    BCReinstallCrashLog();
+    BCStartupLog([NSString stringWithFormat:
+        @"scene willConnect diag=%d level=%d",
+        BCDiagEnabled(), BCDiagLevel()]);
+    static dispatch_source_t heartbeat;
+    static NSDate *heartbeatStart;
+    if (!heartbeat) {
+        heartbeatStart = [NSDate date];
+        heartbeat = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,
+            0, 0, dispatch_get_main_queue());
+        dispatch_source_set_timer(heartbeat,
+            dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+            NSEC_PER_SEC, 0);
+        dispatch_source_set_event_handler(heartbeat, ^{
+            NSTimeInterval elapsed =
+                -[heartbeatStart timeIntervalSinceNow];
+            BCReinstallCrashLog();
+            BCStartupLog([NSString stringWithFormat:
+                @"heartbeat elapsed=%.0fs diag=%d level=%d",
+                elapsed, BCDiagEnabled(), BCDiagLevel()]);
+            if (elapsed >= 30) {
+                dispatch_source_cancel(heartbeat);
+                heartbeat = nil;
+            }
+        });
+        dispatch_resume(heartbeat);
+    }
     BCRegisterDefaults();
     BCPrepareGeckoProfile();
     UIWindowScene *windowScene = (UIWindowScene *)scene;
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     self.window.backgroundColor = [UIColor whiteColor];
-    if (BCDiagEnabled() && BCDiagLevel() == 2) {
-        BCStartupLog(@"DIAG level=2 browser skipped");
+    if (BCDiagEnabled() && BCDiagLevel() < 3) {
+        BCStartupLog([NSString stringWithFormat:
+            @"DIAG level=%d browser skipped", BCDiagLevel()]);
         self.window.rootViewController = BCDiagMakeViewController();
         [self.window makeKeyAndVisible];
         BCDiagInstallOverlay(windowScene);
+        BCStartupLog(@"scene willConnect done");
         return;
     }
     self.browser = [[BCBrowserVC alloc] init];

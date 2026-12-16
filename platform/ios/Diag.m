@@ -337,7 +337,7 @@ UIViewController *BCDiagMakeViewController(void) {
 }
 
 @interface BCDiagSceneDelegate : UIResponder <UIWindowSceneDelegate>
-@property (nonatomic, strong) UIWindow *window;
+@property (nonatomic, strong) id<BCSceneConnecting> forward;
 @end
 
 @implementation BCDiagSceneDelegate
@@ -345,38 +345,35 @@ UIViewController *BCDiagMakeViewController(void) {
 - (void)scene:(UIScene *)scene
     willConnectToSession:(UISceneSession *)session
     options:(UISceneConnectionOptions *)connectionOptions {
-    BCStartupLog(@"DIAG scene willConnect");
-    self.window = [[UIWindow alloc]
-        initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = BCDiagMakeViewController();
-    [self.window makeKeyAndVisible];
+    BCStartupLog(@"DIAG scene willConnect forward");
+    Class cls = NSClassFromString(@"BCSceneDelegate");
+    self.forward = [[cls alloc] init];
+    [self.forward scene:scene willConnectToSession:session
+        options:connectionOptions];
 }
 
-@end
-
-@interface BCDiagAppDelegate : UIResponder <UIApplicationDelegate>
-@end
-
-@implementation BCDiagAppDelegate
-
-- (BOOL)application:(UIApplication *)application
-    didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-    BCStartupLog(@"DIAG app didFinishLaunching");
-    return YES;
+- (void)scene:(UIScene *)scene
+    openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    if ([self.forward respondsToSelector:
+            @selector(scene:openURLContexts:)])
+        [self.forward scene:scene openURLContexts:URLContexts];
 }
 
-- (UISceneConfiguration *)application:(UIApplication *)application
-    configurationForConnectingSceneSession:(UISceneSession *)session
-    options:(UISceneConnectionOptions *)options {
-    UISceneConfiguration *config = [[UISceneConfiguration alloc]
-        initWithName:@"Default Configuration" sessionRole:session.role];
-    config.delegateClass = [BCDiagSceneDelegate class];
-    return config;
+- (void)scene:(UIScene *)scene
+    continueUserActivity:(NSUserActivity *)userActivity {
+    if ([self.forward respondsToSelector:
+            @selector(scene:continueUserActivity:)])
+        [self.forward scene:scene continueUserActivity:userActivity];
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    if ([self.forward respondsToSelector:@selector(sceneDidDisconnect:)])
+        [self.forward sceneDidDisconnect:scene];
 }
 
 @end
 
 int BCDiagMain(int argc, char *argv[]) {
     BCStartupLog(@"DIAG screen main enter");
-    return UIApplicationMain(argc, argv, nil, @"BCDiagAppDelegate");
+    return UIApplicationMain(argc, argv, nil, @"BCAppDelegate");
 }

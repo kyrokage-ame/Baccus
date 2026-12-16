@@ -101,23 +101,27 @@ static void BCExceptionHandler(NSException *exception) {
         [exception.callStackSymbols componentsJoinedByString:@"\n"]]);
 }
 
+void BCReinstallCrashLog(void) {
+    NSString *path = BCStartupLogPath();
+    if (path.length)
+        setenv("MOZ_BACCUS_STARTUP_LOG",
+            path.fileSystemRepresentation, 1);
+    NSSetUncaughtExceptionHandler(BCExceptionHandler);
+    int signals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGSYS,
+        SIGTRAP};
+    struct sigaction action;
+    memset(&action, 0, sizeof(action));
+    action.sa_sigaction = BCSignalHandler;
+    action.sa_flags = SA_SIGINFO;
+    sigemptyset(&action.sa_mask);
+    for (NSUInteger i = 0; i < sizeof(signals) / sizeof(signals[0]); i++)
+        sigaction(signals[i], &action, NULL);
+}
+
 void BCInstallCrashLog(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        NSString *path = BCStartupLogPath();
-        if (path.length)
-            setenv("MOZ_BACCUS_STARTUP_LOG",
-                path.fileSystemRepresentation, 1);
-        NSSetUncaughtExceptionHandler(BCExceptionHandler);
-        int signals[] = {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGSYS,
-            SIGTRAP};
-        struct sigaction action;
-        memset(&action, 0, sizeof(action));
-        action.sa_sigaction = BCSignalHandler;
-        action.sa_flags = SA_SIGINFO;
-        sigemptyset(&action.sa_mask);
-        for (NSUInteger i = 0; i < sizeof(signals) / sizeof(signals[0]); i++)
-            sigaction(signals[i], &action, NULL);
+        BCReinstallCrashLog();
     });
 }
 

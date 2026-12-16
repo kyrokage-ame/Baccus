@@ -1,5 +1,17 @@
 #import <UIKit/UIKit.h>
 
+@protocol BCSceneConnecting <NSObject>
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+    options:(UISceneConnectionOptions *)connectionOptions;
+@optional
+- (void)scene:(UIScene *)scene
+    openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts;
+- (void)scene:(UIScene *)scene
+    continueUserActivity:(NSUserActivity *)userActivity;
+- (void)sceneDidDisconnect:(UIScene *)scene;
+@end
+
 BOOL BCDiagEnabled(void);
 int BCDiagLevel(void);
 void BCDiagSetLevel(int level);

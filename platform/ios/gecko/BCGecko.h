@@ -85,6 +85,7 @@ int BCGeckoMain(int argc, char *argv[]);
 void BCStartupLog(NSString *message);
 NSString *BCStartupLogFilePath(void);
 void BCInstallCrashLog(void);
+void BCReinstallCrashLog(void);
 NSString *BCDiagDlopenCheck(void);
 void *BCGeckoXPCConnectionFromNSXPC(NSXPCConnection *connection);
 void BCGeckoChildMain(BCXpcConnection connection, id<GeckoProcessExtension> process);
