@@ -673,6 +673,24 @@ static void BCPrepareEnvironment(void) {
             writeToFile:profilesIni atomically:YES
             encoding:NSUTF8StringEncoding error:nil];
     }
+    if (!getenv("MOZ_DOCUMENTS_SANDBOX_EXTENSION")) {
+        NSString *documents = [BCContainerPath()
+            stringByAppendingPathComponent:@"Documents"];
+        void *sandbox = dlopen("/usr/lib/system/libsystem_sandbox.dylib",
+            RTLD_LAZY);
+        typedef char *(*BCIssueFn)(const char *, const char *, uint32_t);
+        BCIssueFn issue = sandbox
+            ? (BCIssueFn)dlsym(sandbox, "sandbox_extension_issue_file")
+            : NULL;
+        if (issue) {
+            char *token = issue("com.apple.app-sandbox.read",
+                documents.fileSystemRepresentation, 0);
+            if (token) {
+                setenv("MOZ_DOCUMENTS_SANDBOX_EXTENSION", token, 1);
+                free(token);
+            }
+        }
+    }
     setenv("MOZ_APP_DATA", appData.fileSystemRepresentation, 1);
     setenv("MOZ_LOCAL_APP_DATA", localData.fileSystemRepresentation, 1);
     if (!getenv("HOME") || !getenv("HOME")[0])
@@ -966,7 +984,7 @@ static void BCTrafficLog(NSString *message) {
             if (handler && handler(type, message, callback)) return YES;
             if (!callback) return NO;
             if ([type isEqualToString:@"GeckoView:OnLoadRequest"]) {
-                [callback sendSuccess:@YES];
+                [callback sendSuccess:@NO];
             } else if ([type isEqualToString:@"GeckoView:OnNewSession"]) {
                 [callback sendSuccess:@NO];
             } else if ([type hasPrefix:@"GeckoView:Prompt"] ||
@@ -1172,12 +1190,6 @@ static NSDictionary *BCLightweightPrefs(void) {
         @"dom.ipc.processCount.privilegedabout": @1,
         @"dom.ipc.processCount.privilegedmozilla": @1,
         @"dom.ipc.processCount.inference": @1,
-        @"fission.autostart": @NO,
-        @"layers.gpu-process.enabled": @NO,
-        @"media.rdd-process.enabled": @NO,
-        @"network.process.enabled": @NO,
-        @"gfx.webrender.software": @YES,
-        @"gfx.webrender.all": @NO,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"browser.sessionhistory.max_total_viewers": @2,
         @"browser.cache.memory.capacity": @32768,

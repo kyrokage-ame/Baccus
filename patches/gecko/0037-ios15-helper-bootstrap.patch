@@ -1,0 +1,156 @@
+--- a/ipc/glue/ExtensionKitUtils.mm
++++ b/ipc/glue/ExtensionKitUtils.mm
+@@ -166,6 +166,18 @@
+   aConnection.exportedInterface =
+       [NSXPCInterface interfaceWithProtocol:@protocol(BaccusBootstrapPing)];
+   aConnection.exportedObject = self;
++  BaccusHelperProcess* retained = [self retain];
++  aConnection.interruptionHandler = ^{
++    [retained finishWithError:[NSError errorWithDomain:@"BaccusHelper"
++                                                   code:8
++                                               userInfo:nil]];
++  };
++  aConnection.invalidationHandler = ^{
++    [retained finishWithError:[NSError errorWithDomain:@"BaccusHelper"
++                                                   code:9
++                                               userInfo:nil]];
++    [retained release];
++  };
+   [aConnection resume];
+ 
+   typedef xpc_connection_t (*BridgeFn)(NSXPCConnection*);
+@@ -178,11 +190,17 @@
+     return YES;
+   }
+   self.xpc = xpc;
+-  [self finishWithError:nil];
+   return YES;
+ }
+ 
+ - (void)ping {
++  if (!self.xpc) {
++    [self finishWithError:[NSError errorWithDomain:@"BaccusHelper"
++                                               code:3
++                                           userInfo:nil]];
++    return;
++  }
++  [self finishWithError:nil];
+ }
+ 
+ - (void)invalidate {
+--- a/toolkit/xre/IOSBootstrap.mm
++++ b/toolkit/xre/IOSBootstrap.mm
+@@ -12,6 +12,9 @@
+ #include "nsDebug.h"
+ #include "nsPrintfCString.h"
+ #include "XREChildData.h"
++#include "js/Initialization.h"
++#include "nsIThreadManager.h"
++#include <pthread.h>
+ 
+ #include "application.ini.h"
+ 
+@@ -54,6 +57,9 @@
+ static std::mutex gJitStatusMutex;
+ static std::condition_variable gJitStatusCond;
+ static bool gJitStatusReceived = false;
++static bool gJitStatusOk = false;
++
++extern "C" int64_t sandbox_extension_consume(const char* aToken);
+ 
+ void ChildProcessInit(xpc_connection_t aXpcConnection,
+                       id<GeckoProcessExtension> aProcess,
+@@ -90,6 +96,7 @@
+       {
+         std::lock_guard<std::mutex> lock(gJitStatusMutex);
+         gJitStatusReceived = true;
++        gJitStatusOk = xpc_dictionary_get_bool(aEvent, "ok");
+       }
+       gJitStatusCond.notify_all();
+     } else {
+@@ -101,10 +108,12 @@
+ }
+ 
+ static int ChildProcessInitImpl(int aArgc, char** aArgv) {
++  bool jitOk = false;
+   if (!getenv("BACCUS_DISABLE_JIT_WAIT")) {
+     std::unique_lock<std::mutex> lock(gJitStatusMutex);
+     gJitStatusCond.wait_for(lock, std::chrono::seconds(6),
+                             [] { return gJitStatusReceived; });
++    jitOk = gJitStatusReceived && gJitStatusOk;
+   }
+   auto bootstrap = mozilla::GetBootstrap();
+   if (bootstrap.isErr()) {
+@@ -122,6 +131,16 @@
+   // done later in common code.
+   mozilla::SetGeckoProcessType(aArgv[aArgc - 1]);
+ 
++  if (!XRE_IsContentProcess() || !jitOk) {
++    JS::DisableJitBackend();
++  }
++  if (XRE_IsContentProcess()) {
++    const char* token = getenv("MOZ_DOCUMENTS_SANDBOX_EXTENSION");
++    if (token && *token) {
++      sandbox_extension_consume(token);
++    }
++  }
++
+   XREChildData childData;
+ 
+   mozilla::SetGeckoChildID(aArgv[aArgc - 2]);
+@@ -218,6 +237,35 @@
+   }
+   argv[argc] = nullptr;
+ 
+-  dispatch_async(dispatch_get_main_queue(),
+-                 [argc, argv] { _exit(ChildProcessInitImpl(argc, argv)); });
++  struct BootstrapArgs {
++    int argc;
++    char** argv;
++  };
++  auto* bootstrapArgs = new BootstrapArgs{argc, argv};
++  pthread_attr_t attr;
++  pthread_attr_init(&attr);
++  pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
++  size_t stackSize = nsIThreadManager::LargeStackSize();
++  if (stackSize < PTHREAD_STACK_MIN) {
++    stackSize = PTHREAD_STACK_MIN;
++  }
++  pthread_attr_setstacksize(&attr, stackSize);
++  pthread_t thread;
++  int rv = pthread_create(
++      &thread, &attr,
++      [](void* aClosure) -> void* {
++        auto* bootstrapArgs = static_cast<BootstrapArgs*>(aClosure);
++        int bootstrapArgc = bootstrapArgs->argc;
++        char** bootstrapArgv = bootstrapArgs->argv;
++        delete bootstrapArgs;
++        pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
++        _exit(ChildProcessInitImpl(bootstrapArgc, bootstrapArgv));
++        return nullptr;
++      },
++      bootstrapArgs);
++  pthread_attr_destroy(&attr);
++  if (rv != 0) {
++    delete bootstrapArgs;
++    MOZ_CRASH("Failed to create Gecko child bootstrap thread");
++  }
+ }
+--- a/mobile/ios/app/mobile.js
++++ b/mobile/ios/app/mobile.js
+@@ -19,3 +19,15 @@
+ // 1 complete progressbar at DOMContentLoaded
+ // 2 complete progressbar at first MozAfterPaint after DOMContentLoaded
+ pref("page_load.progressbar_completion", 2);
++pref("extensions.isembedded", true);
++pref("extensions.autoDisableScopes", 15);
++pref("extensions.enabledScopes", 5);
++pref("extensions.installDistroAddons", false);
++pref("extensions.strictCompatibility", false);
++pref("dom.meta-viewport.enabled", true);
++pref("dom.disable_open_during_load", true);
++pref("dom.capture.enabled", true);
++pref("dom.webshare.enabled", true);
++pref("media.geckoview.autoplay.request", true);
++pref("layout.spellcheckDefault", 0);
++pref("widget.non-native-theme.use-theme-accent", false);

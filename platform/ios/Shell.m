@@ -1093,7 +1093,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
     BOOL lite = [BCFeatureNamedValue(@"liteMode") boolValue]
         || [BCFeatureNamedValue(@"batterySaver") boolValue];
     BOOL hw = [defaults objectForKey:@"baccus.perf.hwaccel"]
-        ? [defaults boolForKey:@"baccus.perf.hwaccel"] : NO;
+        ? [defaults boolForKey:@"baccus.perf.hwaccel"] : YES;
     BOOL cacheLight = [defaults boolForKey:@"baccus.perf.cacheLight"];
     NSString *tracker = BCFeatureNamedValue(@"trackerBlock");
     NSString *mediaLimit = BCFeatureNamedValue(@"mediaAutoplayLimit");
@@ -1150,7 +1150,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"dom.ipc.processCount.extension": @1,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"dom.ipc.processPrelaunch.fission.number": @0,
-        @"fission.autostart": @NO,
+        @"fission.autostart": @YES,
         @"browser.cache.disk.enable": @YES,
         @"browser.cache.disk.capacity": cacheLight ? @65536 : @262144,
         @"browser.cache.disk.smart_size.enabled": @NO,

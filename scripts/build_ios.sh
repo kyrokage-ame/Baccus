@@ -58,16 +58,32 @@ tar -chf - -C "$ENGINE_BIN" \
     --exclude='./Test*' --exclude='./test_*' --exclude='./*_unittest' --exclude='./xpcshell' --exclude='./pk12util' --exclude='./pingsender' --exclude='./plugin-container' --exclude='./certutil' --exclude='./XUL' --exclude='./lib*.dylib' --exclude='./.lldbinit' --exclude='./.purgecaches' --exclude='./dependentlibs.list.gtest' --exclude='./*.idsig' . \
     | tar -xf - -C "$APP/Frameworks/GeckoView.framework/Frameworks"
 cp "$ENGINE_BIN/XUL" "$APP/Frameworks/XUL"
+DEFAULT_THEME_SRC="${BACCUS_GECKO_SRC:-$HOME/workspace/iphone7-browser/engine-src/firefox-162.0}/toolkit/mozapps/extensions/default-theme"
+if [ -d "$DEFAULT_THEME_SRC" ]; then
+    mkdir -p "$APP/Frameworks/GeckoView.framework/Frameworks/default-theme"
+    cp -R "$DEFAULT_THEME_SRC/." \
+        "$APP/Frameworks/GeckoView.framework/Frameworks/default-theme/"
+    echo "resource default-theme file:default-theme/" \
+        >> "$APP/Frameworks/GeckoView.framework/Frameworks/chrome.manifest"
+fi
 for lib in "$ENGINE_BIN"/lib*.dylib; do
     cp "$lib" "$APP/Frameworks/$(basename "$lib")"
 done
-rm -f "$APP/Frameworks/GeckoView.framework/GeckoView"
 
 CFLAGS="-target arm64-apple-ios15.0 -isysroot $SDK -fobjc-arc -Os -Wno-deprecated-declarations"
 LDFLAGS="-target arm64-apple-ios15.0 -isysroot $SDK -framework Foundation -framework UIKit -Wl,-platform_version,ios,15.0,15.6"
 "$CLANG" $CFLAGS "$GECKO/BCGecko.m" "$GECKO/Helper/BaccusHelperMain.m" \
     $LDFLAGS -Wl,-rpath,@executable_path/../../Frameworks \
+    -Wl,-rpath,@loader_path/../../Frameworks \
+    "$ENGINE_BIN/XUL" \
     -o "$APP/PlugIns/Baccus Helper.appex/Baccus Helper"
+"$CLANG" $CFLAGS -dynamiclib "$GECKO/GeckoViewStub.m" \
+    $LDFLAGS -Wl,-install_name,@rpath/GeckoView.framework/GeckoView \
+    -Wl,-rpath,@executable_path/Frameworks \
+    -Wl,-rpath,@loader_path/.. \
+    -o "$APP/Frameworks/GeckoView.framework/GeckoView"
+cp "$GECKO/GeckoViewInfo.plist" \
+    "$APP/Frameworks/GeckoView.framework/Info.plist"
 "$CLANG" -target arm64-apple-ios15.0 -isysroot "$SDK" -Os \
     "$GECKO/ts_ptrace_jit.c" \
     -Wl,-platform_version,ios,15.0,15.6 -o "$APP/ts_ptrace_jit"
@@ -90,12 +106,11 @@ for lib in \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
     "$INSTALL_NAME_TOOL" -add_rpath "@loader_path/../../../.." "$lib"
 done
-rm -f "$APP/Frameworks/GeckoView.framework/Info.plist" \
-    "$APP/Frameworks/GeckoView.framework/GeckoView"
 STRIP="$TOOLS/theos/toolchain/linux/iphone/bin/strip"
 for macho in "$APP/Baccus" "$APP/ts_ptrace_jit" \
     "$APP/PlugIns/Baccus Helper.appex/Baccus Helper" \
     "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
+    "$APP/Frameworks/GeckoView.framework/GeckoView" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
@@ -114,6 +129,7 @@ sign() {
     rm -f "$WORK/$_name"
 }
 for macho in "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
+    "$APP/Frameworks/GeckoView.framework/GeckoView" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
@@ -127,6 +143,7 @@ find "$STAGE/unpack" -type f -exec chmod 644 {} +
 chmod 755 "$APP/Baccus" "$APP/ts_ptrace_jit" \
     "$APP/PlugIns/Baccus Helper.appex/Baccus Helper" \
     "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
+    "$APP/Frameworks/GeckoView.framework/GeckoView" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"

@@ -1,8 +1,26 @@
 #import <Foundation/Foundation.h>
+#import <dlfcn.h>
+#import <objc/runtime.h>
 #import <xpc/xpc.h>
 #import "../BCGecko.h"
 
-extern int NSExtensionMain(int argc, char *argv[]);
+static void BCDecoderValidationNoop(id self, SEL _cmd, Class cls,
+                                    NSString *key, BOOL invocations) {
+}
+
+__attribute__((used, visibility("default")))
+int NSExtensionMain(int argc, char *argv[]) {
+    Class decoder = NSClassFromString(@"NSXPCDecoder");
+    SEL selector = NSSelectorFromString(
+        @"_validateAllowedClass:forKey:allowingInvocations:");
+    Method method = decoder
+        ? class_getInstanceMethod(decoder, selector) : NULL;
+    if (method)
+        method_setImplementation(method, (IMP)BCDecoderValidationNoop);
+    int (*next)(int, char **) =
+        (int (*)(int, char **))dlsym(RTLD_NEXT, "NSExtensionMain");
+    return next(argc, argv);
+}
 
 @protocol BaccusBootstrapPing <NSObject>
 - (void)ping;
@@ -21,6 +39,12 @@ extern int NSExtensionMain(int argc, char *argv[]);
 }
 
 - (void)beginRequestWithExtensionContext:(NSExtensionContext *)context {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self beginRequestWithExtensionContext:context];
+        });
+        return;
+    }
     static BaccusHelperMain *retained = nil;
     retained = self;
     BCStartupLog([NSString stringWithFormat:
@@ -64,7 +88,12 @@ extern int NSExtensionMain(int argc, char *argv[]);
     BCStartupLog(@"Helper bridge ok");
     BCGeckoChildMain((BCXpcConnection)xpc, self);
     BCStartupLog(@"Helper ChildProcessInit returned");
-    [[self.connection remoteObjectProxy] ping];
+    id proxy = [self.connection remoteObjectProxyWithErrorHandler:
+        ^(NSError *error) {
+            BCStartupLog([NSString stringWithFormat:
+                @"Helper ping error=%@", error]);
+        }];
+    [proxy ping];
     BCStartupLog(@"Helper ping sent");
 }
 

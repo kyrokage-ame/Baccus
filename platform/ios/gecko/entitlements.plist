@@ -38,8 +38,6 @@
 		<string>com.apple.nsurlsessiond.NSURLSessionProxyService</string>
 		<string>com.apple.nsurlstorage-cache</string>
 	</array>
-	<key>com.apple.developer.web-browser-engine.host</key>
-	<true/>
 	<key>com.apple.developer.web-browser</key>
 	<true/>
 </dict>
