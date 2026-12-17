@@ -9,7 +9,7 @@ BT="$(ls -d "$SDK"/build-tools/*/ | sort -V | tail -1)"
 BT="${BT%/}"
 ls -l "$APK"
 sha256sum "$APK"
-JAVA_HOME="$TOOLS/jdk" "$BT/apksigner" verify --verbose --print-certs "$APK"
+PATH="$TOOLS/jdk/bin:$PATH" JAVA_HOME="$TOOLS/jdk" "$BT/apksigner" verify --verbose --print-certs "$APK"
 "$BT/aapt2" dump badging "$APK" | head -8
 "$BT/aapt2" dump badging "$APK" | grep -E "native-code|launchable-activity"
 unzip -l "$APK" | grep -E "lib/$ABI/(libxul|libtor|libbaccus|libmozglue|libnss3)\.so|assets/(omni\.ja|features\.json)|classes[0-9]*\.dex"
@@ -25,11 +25,12 @@ for name in names:
     if name.startswith("lib/"):
         print(name, z.getinfo(name).file_size)
 PYEOF
-for needle in "JITオフ" "javascript.options.disable_jit" "javaScriptJitEnabled" "My" "固定"; do
-    if unzip -p "$APK" classes.dex classes2.dex classes3.dex 2>/dev/null | strings | grep -q "$needle"; then
-        echo "dex-string-ok $needle"
-    else
-        echo "dex-string-missing $needle"
-    fi
-done
+python3 - "$APK" <<'PYEOF'
+import sys
+import zipfile
+z = zipfile.ZipFile(sys.argv[1])
+data = b"".join(z.read(n) for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
+for needle in ("JITオフ", "javascript.options.disable_jit", "javaScriptJitEnabled", "My", "固定"):
+    print(("dex-string-ok " if needle.encode() in data else "dex-string-missing ") + needle)
+PYEOF
 echo "verify-done $APK"

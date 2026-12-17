@@ -254,6 +254,7 @@ case "$ABI_NAME" in
     x86) ABI="x86" ;;
     x86_64) ABI="x86_64" ;;
 esac
+if [ -z "$(find "$OBJDIR/gradle/maven" -name "*.aar" -size +1M 2>/dev/null | head -1)" ]; then
 attempt=1
 until ./mach gradle geckoview:publishDebugPublicationToMavenRepository; do
     if [ "$attempt" -ge 10 ]; then
@@ -263,6 +264,7 @@ until ./mach gradle geckoview:publishDebugPublicationToMavenRepository; do
     echo "gradle publish retry $attempt"
     sleep 20
 done
+fi
 AAR_SRC="$(find "$OBJDIR/gradle/maven" -name "*.aar" -size +1M | head -1)"
 POM_SRC="$(find "$OBJDIR/gradle/maven" -name "*.pom" | head -1)"
 if [ -z "$AAR_SRC" ] || [ -z "$POM_SRC" ]; then
