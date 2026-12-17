@@ -38,7 +38,7 @@
 ## 手順
 
 ```sh
-sh scripts/build_android.sh /path/to/Baccus-v1.0-arm64.apk
+sh scripts/build_android.sh /path/to/Baccus-v1.0-android-arm64.apk
 ```
 
 ## スクリプトの処理

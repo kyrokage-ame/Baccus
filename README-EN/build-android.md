@@ -38,7 +38,7 @@ The official GeckoView AAR is not used; the APK includes the self-built GeckoVie
 ## Steps
 
 ```sh
-sh scripts/build_android.sh /path/to/Baccus-v1.0-arm64.apk
+sh scripts/build_android.sh /path/to/Baccus-v1.0-android-arm64.apk
 ```
 
 ## What the script does

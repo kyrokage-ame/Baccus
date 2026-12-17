@@ -95,7 +95,7 @@ sm-nojitはBaccus作者の私が以前に作り、未公開だった独自開発
 ## 成果物
 
 - `Baccus-v1.0-arm64.ipa` arm64
-- `Baccus-v1.0-arm64.apk` arm64
+- `Baccus-v1.0-android-arm64.apk` arm64
 - `Baccus-v1.0-source.tar.xz`
 - `Baccus-v1.0-binaries.tar.xz`
 

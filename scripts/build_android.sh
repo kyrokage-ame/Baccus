@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${1:-$ROOT/../release/Baccus-v1.0.apk}"
+OUT="${1:-$ROOT/../release/Baccus-v1.0-android-arm64.apk}"
 TOOLS="${BACCUS_TOOLS:-$HOME/workspace/tools}"
 JDK="$TOOLS/jdk"
 PATH="$JDK/bin:$PATH"

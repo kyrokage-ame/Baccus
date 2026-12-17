@@ -95,7 +95,7 @@ Porting and reuse (patch application, mozconfigs, bench scripts, porting to othe
 ## Release files
 
 - `Baccus-v1.0-arm64.ipa` arm64
-- `Baccus-v1.0-arm64.apk` arm64
+- `Baccus-v1.0-android-arm64.apk` arm64
 - `Baccus-v1.0-source.tar.xz`
 - `Baccus-v1.0-binaries.tar.xz`
 
