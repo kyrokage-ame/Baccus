@@ -10,10 +10,10 @@ NDK="$TOOLS/ndk-r30"
 JDK="$TOOLS/jdk25"
 DL="$TOOLS/downloads-android"
 case "$ABI_NAME" in
-    arm64) RUST_TARGET="aarch64-linux-android" ;;
-    arm) RUST_TARGET="thumbv7neon-linux-androideabi" ;;
-    x86) RUST_TARGET="i686-linux-android" ;;
-    x86_64) RUST_TARGET="x86_64-linux-android" ;;
+    arm64) RUST_TARGET="aarch64-linux-android"; CLANG_TARGET="aarch64-linux-android26" ;;
+    arm) RUST_TARGET="thumbv7neon-linux-androideabi"; CLANG_TARGET="armv7a-linux-androideabi26" ;;
+    x86) RUST_TARGET="i686-linux-android"; CLANG_TARGET="i686-linux-android26" ;;
+    x86_64) RUST_TARGET="x86_64-linux-android"; CLANG_TARGET="x86_64-linux-android26" ;;
     *) echo "unsupported ABI: $ABI_NAME" >&2; exit 1 ;;
 esac
 mkdir -p "$DL"
@@ -98,13 +98,61 @@ export HOST_CXX=/usr/lib/llvm-23/bin/clang++
 NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export CC="$NDK_BIN/clang"
 export CXX="$NDK_BIN/clang++"
+ln -sf clang "$NDK_BIN/clang,--target=$CLANG_TARGET"
+ln -sf clang++ "$NDK_BIN/clang++,-std=gnu++20,--target=$CLANG_TARGET"
+python3 - "$NDK_BIN" "$CLANG_TARGET" "$WASI_CC" "$WASI_CXX" "$WASI_SYSROOT" "$HOST_CXX" <<'PYEOF'
+import pathlib
+import sys
+ndk = pathlib.Path(sys.argv[1])
+target = sys.argv[2]
+wasi_cc = pathlib.Path(sys.argv[3])
+wasi_cxx = pathlib.Path(sys.argv[4])
+sysroot = sys.argv[5]
+host_cxx = pathlib.Path(sys.argv[6])
+def wrapper(path, real, args):
+    path = pathlib.Path(path)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink() or path.exists():
+            path.unlink()
+        path.write_text("#!/bin/sh\nexec %s %s \"$@\"\n" % (real, args))
+        path.chmod(0o755)
+    except OSError:
+        pass
+def link(path, real):
+    path = pathlib.Path(path)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink() or path.exists():
+            path.unlink()
+        path.symlink_to(real)
+    except OSError:
+        pass
+for suffix in (",-std=gnu++20,--target=" + target,
+               ",-std=gnu++20,--target=%s,--target=%s" % (target, target),
+               ",-std=gnu++20,-std=gnu++20,--target=" + target,
+               ",-std=gnu++20,--target=%s,-std=gnu++20,--target=%s" % (target, target)):
+    wrapper(ndk / ("clang++" + suffix), ndk / "clang++",
+            "-std=gnu++20 --target=" + target)
+link(ndk / ("clang,--target=%s,--target=%s" % (target, target)), "clang")
+for suffix in (",-std=gnu++20", ",-std=gnu++20,-std=gnu++20"):
+    wrapper(host_cxx.parent / (host_cxx.name + suffix), host_cxx, "-std=gnu++20")
+link("%s,--sysroot=%s" % (wasi_cc, sysroot), wasi_cc)
+link("%s,--sysroot=%s,--sysroot=%s" % (wasi_cc, sysroot, sysroot), wasi_cc)
+for suffix in (",-std=gnu++20,--sysroot=" + sysroot,
+               ",-std=gnu++20,--sysroot=%s,-std=gnu++20,--sysroot=%s" % (sysroot, sysroot),
+               ",-std=gnu++20,--sysroot=%s,--sysroot=%s" % (sysroot, sysroot),
+               ",--sysroot=" + sysroot):
+    wrapper("%s%s" % (wasi_cxx, suffix), wasi_cxx,
+            "-std=gnu++20 --sysroot=" + sysroot)
+PYEOF
 export AR="$NDK_BIN/llvm-ar"
 export RANLIB="$NDK_BIN/llvm-ranlib"
 export STRIP="$NDK_BIN/llvm-strip"
 export NM="$NDK_BIN/llvm-nm"
 export OBJDUMP="$NDK_BIN/llvm-objdump"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
-export RUSTFLAGS="${RUSTFLAGS:--C debuginfo=0 -C opt-level=s -C codegen-units=1}"
+export RUSTFLAGS="${RUSTFLAGS:--C debuginfo=0}"
 export GRADLE_OPTS="${GRADLE_OPTS:--Xmx1g -Djava.net.preferIPv4Stack=true}"
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Djava.net.preferIPv4Stack=true"
 export GRADLE_FLAGS="${GRADLE_FLAGS:-} -Djava.net.preferIPv4Stack=true"
@@ -151,6 +199,19 @@ done
 for patch in "$ROOT"/patches/gecko/0022-*.patch "$ROOT"/patches/gecko/0023-*.patch "$ROOT"/patches/gecko/0024-*.patch "$ROOT"/patches/gecko/0026-*.patch; do
     git -C "$SRC" apply --reverse --check "$patch"
 done
+python3 - "$SRC/Cargo.toml" <<'PYEOF'
+import pathlib
+import re
+import sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+text = re.sub(r"(\[profile\.release\]\nopt-level = )2\n", r"\g<1>1\n", text, count=1)
+for package in ("firefox-on-glean", "style", "gkrust"):
+    header = f"[profile.release.package.{package}]"
+    if header not in text:
+        text = text.replace("\n# Megazord profiles:", f"\n{header}\nopt-level = 0\ncodegen-units = 16\n\n# Megazord profiles:", 1)
+path.write_text(text)
+PYEOF
 rustup target add "$RUST_TARGET"
 cd "$SRC"
 cp gradle.properties "$ENGINE_SRC/gradle.properties.baccus-backup"
@@ -176,7 +237,7 @@ if [ "${BACCUS_PHASE:-all}" = "configure" ]; then
     exit 0
 fi
 attempt=1
-until ./mach build -j2; do
+until ./mach build -j1; do
     if [ "$attempt" -ge 20 ]; then
         exit 1
     fi
