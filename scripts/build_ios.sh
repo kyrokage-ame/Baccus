@@ -88,6 +88,24 @@ LDFLAGS="-target arm64-apple-ios15.0 -isysroot $SDK -framework Foundation -frame
     -o "$APP/Frameworks/GeckoView.framework/GeckoView"
 cp "$GECKO/GeckoViewInfo.plist" \
     "$APP/Frameworks/GeckoView.framework/Info.plist"
+CLANGXX="$TOOLS/theos/toolchain/linux/iphone/bin/clang++"
+DRM_DIR="$APP/Frameworks/GeckoView.framework/Frameworks/gmp-baccus-drm/1.0"
+mkdir -p "$DRM_DIR" "$WORK/drm"
+for src in baccus_drm baccus_aes128 baccus_sha256 baccus_gmp_cdm; do
+    "$CLANG" -target arm64-apple-ios15.0 -isysroot "$SDK" -Os -std=c99 \
+        -fvisibility=hidden -c "$ROOT/core/drm/$src.c" -o "$WORK/drm/$src.o"
+done
+"$CLANGXX" -target arm64-apple-ios15.0 -isysroot "$SDK" -Os -std=c++17 \
+    -fno-exceptions -fno-rtti -fvisibility=hidden \
+    -c "$ROOT/core/drm/gmp_shim/baccus_cdm_shim.cpp" -o "$WORK/drm/baccus_cdm_shim.o"
+"$CLANGXX" -target arm64-apple-ios15.0 -isysroot "$SDK" -dynamiclib \
+    "$WORK/drm/baccus_drm.o" "$WORK/drm/baccus_aes128.o" \
+    "$WORK/drm/baccus_sha256.o" "$WORK/drm/baccus_gmp_cdm.o" \
+    "$WORK/drm/baccus_cdm_shim.o" \
+    -Wl,-platform_version,ios,15.0,15.6 \
+    -Wl,-install_name,@rpath/libbaccus-drm.dylib \
+    -o "$DRM_DIR/libbaccus-drm.dylib"
+cp "$ROOT/core/drm/baccus-drm-manifest.json" "$DRM_DIR/manifest.json"
 "$CLANG" -target arm64-apple-ios15.0 -isysroot "$SDK" -Os \
     "$GECKO/ts_ptrace_jit.c" \
     -Wl,-platform_version,ios,15.0,15.6 -o "$APP/ts_ptrace_jit"
@@ -106,6 +124,7 @@ for lib in "$APP/Frameworks/"*.dylib; do
 done
 for lib in \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-baccus-drm/1.0/libbaccus-drm.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
     "$INSTALL_NAME_TOOL" -add_rpath "@loader_path/../../../.." "$lib"
@@ -116,6 +135,7 @@ for macho in "$APP/Baccus" "$APP/ts_ptrace_jit" \
     "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
     "$APP/Frameworks/GeckoView.framework/GeckoView" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-baccus-drm/1.0/libbaccus-drm.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
     "$STRIP" -x "$macho"
@@ -135,6 +155,7 @@ sign() {
 for macho in "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
     "$APP/Frameworks/GeckoView.framework/GeckoView" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-baccus-drm/1.0/libbaccus-drm.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"; do
     sign "" "$macho"
@@ -149,6 +170,7 @@ chmod 755 "$APP/Baccus" "$APP/ts_ptrace_jit" \
     "$APP/Frameworks/XUL" "$APP/Frameworks/"*.dylib \
     "$APP/Frameworks/GeckoView.framework/GeckoView" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-clearkey/0.1/libclearkey.dylib" \
+    "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-baccus-drm/1.0/libbaccus-drm.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fake/1.0/libfake.dylib" \
     "$APP/Frameworks/GeckoView.framework/Frameworks/gmp-fakeopenh264/1.0/libfakeopenh264.dylib"
 

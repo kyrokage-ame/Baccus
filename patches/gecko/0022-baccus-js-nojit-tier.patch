@@ -249,7 +249,7 @@ diff --git a/js/src/jit/Jit.cpp b/js/src/jit/Jit.cpp
 diff --git a/js/src/jit/JitContext.cpp b/js/src/jit/JitContext.cpp
 --- a/js/src/jit/JitContext.cpp
 +++ b/js/src/jit/JitContext.cpp
-@@ -85,6 +85,23 @@
+@@ -85,6 +85,35 @@
    TlsJitContext.set(nullptr);
  }
  
@@ -261,10 +261,22 @@ diff --git a/js/src/jit/JitContext.cpp b/js/src/jit/JitContext.cpp
 +  if (!p) {
 +    return false;
 +  }
++#  if defined(JS_CODEGEN_ARM64)
++  uint32_t code[] = {0x52800540, 0xd65f03c0};
++  memcpy(p, code, sizeof(code));
++#  elif defined(JS_CODEGEN_X64)
++  unsigned char code[] = {0xb8, 42, 0, 0, 0, 0xc3};
++  memcpy(p, code, sizeof(code));
++#  endif
 +  bool ok = ReprotectRegion(p, size, ProtectionSetting::Executable,
-+                            MustFlushICache::No) &&
-+            ReprotectRegion(p, size, ProtectionSetting::Writable,
-+                            MustFlushICache::No);
++                            MustFlushICache::Yes);
++  if (ok) {
++    int (*fn)() = reinterpret_cast<int (*)()>(p);
++    ok = fn() == 42;
++  }
++  ok = ReprotectRegion(p, size, ProtectionSetting::Writable,
++                       MustFlushICache::No) &&
++       ok;
 +  DeallocateExecutableMemory(p, size);
 +  return ok;
 +}
@@ -273,7 +285,7 @@ diff --git a/js/src/jit/JitContext.cpp b/js/src/jit/JitContext.cpp
  bool jit::InitializeJit() {
    if (!TlsJitContext.init()) {
      return false;
-@@ -147,7 +164,23 @@
+@@ -147,7 +164,28 @@
    JitOptions.js_regexp_buffer_boundaries =
        JS::Prefs::experimental_regexp_buffer_boundaries();
  
@@ -283,6 +295,11 @@ diff --git a/js/src/jit/JitContext.cpp b/js/src/jit/JitContext.cpp
 +      JitOptions.disableJitBackend = true;
 +    }
 +  }
++#  ifdef XP_IOS
++  if (const char* mode = getenv("BACCUS_JIT_EXEC_MODE")) {
++    JitOptions.writeProtectCode = mode[0] == 'm' && mode[1] == 'p';
++  }
++#  endif
 +#endif
 +
    if (HasJitBackend()) {

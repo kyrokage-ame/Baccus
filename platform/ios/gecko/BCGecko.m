@@ -1029,10 +1029,19 @@ static void BCTrafficLog(NSString *message) {
         NSString *helper = [[[NSBundle mainBundle] bundlePath]
             stringByAppendingPathComponent:@"ts_ptrace_jit"];
         BOOL ok = NO;
-        BOOL usePtrace = [[NSUserDefaults standardUserDefaults]
-            boolForKey:@"baccus.jit.ptrace"];
+        NSUserDefaults *jitDefaults = [NSUserDefaults standardUserDefaults];
+        NSString *jitMethod = [jitDefaults stringForKey:@"baccus.jit.method"];
+        BOOL jitAppliedOff = [jitDefaults boolForKey:@"baccus.jit.appliedOff"];
+        BOOL usePtrace = [jitDefaults boolForKey:@"baccus.jit.ptrace"]
+            && !jitAppliedOff;
+        if (!jitAppliedOff
+            && ([jitMethod isEqualToString:@"dynamic-codesigning"]
+                || [jitMethod isEqualToString:@"allow-jit"]
+                || [jitMethod isEqualToString:@"simulator"]))
+            ok = YES;
         BCStartupLog([NSString stringWithFormat:
-            @"jit ptrace pid=%d enabled=%d", childPid, usePtrace]);
+            @"jit child pid=%d method=%@ appliedOff=%d ptrace=%d ok=%d",
+            childPid, jitMethod ?: @"", jitAppliedOff, usePtrace, ok]);
         if (usePtrace &&
             [[NSFileManager defaultManager] isExecutableFileAtPath:helper]) {
             char pidText[32];

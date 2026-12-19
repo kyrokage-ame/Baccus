@@ -227,3 +227,7 @@ user_pref("sidebar.visibility", "hide-sidebar");
 user_pref("baccus.theme.id", "theme.white");
 user_pref("baccus.style.id", "white");
 user_pref("baccus.icon.variant", "white");
+user_pref("media.eme.enabled", true);
+user_pref("media.eme.require-app-approval", false);
+user_pref("media.clearkey.persistent-license.enabled", false);
+user_pref("media.gmp.decoder.enabled", true);

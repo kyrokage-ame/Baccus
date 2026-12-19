@@ -23,6 +23,12 @@
 #import <mach/mach.h>
 #import <CoreLocation/CoreLocation.h>
 #import <Security/Security.h>
+#import <sys/sysctl.h>
+#import <sys/stat.h>
+#import <errno.h>
+#import <spawn.h>
+#import <sys/wait.h>
+#import <CommonCrypto/CommonDigest.h>
 
 static UIColor *BCColor(double r, double g, double b, double a) {
     return [UIColor colorWithRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:a];
@@ -150,7 +156,17 @@ static NSArray<NSDictionary *> *BCFeatures(void) {
 
 static NSDictionary *BCFeatureForKey(NSString *key);
 static id BCFeatureValue(NSDictionary *f);
+static void BCMigrateBlurTheme(void) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if ([defaults boolForKey:@"baccus.migration.blurThemeStandard"]) return;
+    NSString *value = [defaults stringForKey:BCKey(@"blurTheme")];
+    if ([value isEqualToString:@"ネオン"]
+        || [value isEqualToString:@"ブラー＋ネオン"])
+        [defaults setObject:@"標準" forKey:BCKey(@"blurTheme")];
+    [defaults setBool:YES forKey:@"baccus.migration.blurThemeStandard"];
+}
 static void BCRegisterDefaults(void) {
+    BCMigrateBlurTheme();
     NSMutableDictionary *defaults = [NSMutableDictionary dictionary];
     defaults[@"baccus.tor.enabled"] = @NO;
     defaults[@"baccus.jit.off"] = @NO;
@@ -282,6 +298,29 @@ static NSString *BCFeatureInjectionJS(void) {
     }
     return [NSString stringWithFormat:
         @"window.__baccusFeatureConfig=%@;\n%@", BCFeatureConfigJSON(), runtime];
+}
+static void BCInjectFeatures(BCEngineSession *session) {
+    if (!session) return;
+    if (!BCFeatureRuntimeJS().length) {
+        [session evaluateJavaScript:BCFeatureInjectionJS() completion:nil];
+        return;
+    }
+    NSString *config = BCFeatureConfigJSON();
+    NSString *probe = [NSString stringWithFormat:
+        @"window.__baccusFeatureConfig=%@;"
+        @"(function(){if(window.__baccusFeaturesLoaded"
+        @"&&window.__baccusFeaturesRefresh){"
+        @"window.__baccusFeaturesRefresh();return true;}return false;})()",
+        config];
+    [session evaluateJavaScript:probe
+        completion:^(id result, NSError *error) {
+            if ([result isKindOfClass:[NSNumber class]]
+                && [result boolValue]) return;
+            NSString *full = [NSString stringWithFormat:
+                @"window.__baccusFeatureConfig=%@;\n%@",
+                config, BCFeatureRuntimeJS()];
+            [session evaluateJavaScript:full completion:nil];
+        }];
 }
 static void BCClearWebsiteData(BOOL all, void (^done)(void)) {
     [[BCEngineRuntime shared] clearWebsiteDataAll:all
@@ -901,7 +940,8 @@ static NSString *BCTorControlCommand(FILE *file, NSString *command) {
 
 static void BCTorPollBootstrap(void) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        for (int attempt = 0; attempt < 60; attempt++) {
+        NSInteger lastProgress = -1;
+        for (int attempt = 0; attempt < 300; attempt++) {
             [NSThread sleepForTimeInterval:2.0];
             int fd = BCConnectHost(@"127.0.0.1", 9051);
             if (fd < 0) continue;
@@ -938,6 +978,12 @@ static void BCTorPollBootstrap(void) {
             if (marker.location == NSNotFound) continue;
             NSInteger progress = [[info substringFromIndex:
                 marker.location + marker.length] integerValue];
+            if (progress != lastProgress) {
+                lastProgress = progress;
+                BCStartupLog([NSString stringWithFormat:
+                    @"tor bootstrap progress=%ld %@",
+                    (long)progress, BCMonitorSummary()]);
+            }
             dispatch_async(dispatch_get_main_queue(), ^{
                 BCTorSetStatus(progress >= 100 ? @"接続済み" : @"未接続");
             });
@@ -956,6 +1002,8 @@ static void BCTorPollBootstrap(void) {
 
 static void BCTorStop(void) {
     BCTorSetStatus(@"未接続");
+    [[NSUserDefaults standardUserDefaults] setBool:NO
+        forKey:@"baccus.tor.starting"];
     if (!BCTorStarted) return;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         int fd = BCConnectHost(@"127.0.0.1", 9051);
@@ -987,26 +1035,33 @@ static void BCTorStop(void) {
     });
 }
 
-static void BCTorStart(void) {
-    [[NSUserDefaults standardUserDefaults] setBool:YES
-        forKey:@"baccus.tor.starting"];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-        (int64_t)(20 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [[NSUserDefaults standardUserDefaults] setBool:NO
-            forKey:@"baccus.tor.starting"];
-    });
-    if (BCTorStarted) {
-        BCTorPollBootstrap();
-        return;
-    }
-    BCTorStarted = YES;
-    BCTorSetStatus(@"未接続");
-    NSString *dataDir = BCTorDataDir();
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+static int BCTorSysctlFlag(const char *name) {
+    int value = 0;
+    size_t size = sizeof(value);
+    if (sysctlbyname(name, &value, &size, NULL, 0) != 0) return 0;
+    return value;
+}
+
+static void BCTorRunMain(NSString *dataDir) {
+    @autoreleasepool {
         @try {
+            chmod(dataDir.fileSystemRepresentation, 0700);
+            if (!getenv("OPENSSL_armcap")
+                && BCTorSysctlFlag("hw.optional.armv8_2_sha512") != 1) {
+                setenv("OPENSSL_armcap", "0x3d", 1);
+            }
+            BCStartupLog([NSString stringWithFormat:
+                @"tor start stack=%lu armcap=%s sha512=%d crc32=%d %@",
+                (unsigned long)[NSThread currentThread].stackSize,
+                getenv("OPENSSL_armcap") ?: "auto",
+                BCTorSysctlFlag("hw.optional.armv8_2_sha512"),
+                BCTorSysctlFlag("hw.optional.armv8_crc32"),
+                BCMonitorSummary()]);
             tor_main_configuration_t *cfg = tor_main_configuration_new();
             if (!cfg) {
+                BCStartupLog(@"tor config allocation failed");
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    BCTorStarted = NO;
                     BCTorSetStatus(@"未接続");
                 });
                 return;
@@ -1019,9 +1074,24 @@ static void BCTorStart(void) {
                 @"--ControlPort", @"127.0.0.1:9051",
                 @"--CookieAuthentication", @"1",
                 @"--DataDirectory", dataDir,
-                @"--AvoidDiskWrites", @"1",
+                @"--AvoidDiskWrites", @"0",
                 @"--SafeSocks", @"1",
                 @"--Log", @"notice stdout",
+                @"--DisableAllSwap", @"0",
+                @"--DisableDebuggerAttachment", @"0",
+                @"--HardwareAccel", @"0",
+                @"--MaxMemInQueues", @"16777216",
+                                                                @"--UseMicrodescriptors", @"1",
+                @"--FetchDirInfoEarly", @"0",
+                @"--FetchUselessDescriptors", @"0",
+                @"--DownloadExtraInfo", @"0",
+                @"--ClientUseIPv6", @"1",
+                @"--ClientPreferIPv6ORPort", @"0",
+                @"--NewCircuitPeriod", @"60",
+                @"--MaxCircuitDirtiness", @"600",
+                @"--CircuitBuildTimeout", @"60",
+                @"--SocksTimeout", @"45",
+                @"--KeepalivePeriod", @"60",
             ] mutableCopy];
             NSString *httpsProxy = [[NSUserDefaults standardUserDefaults]
                 stringForKey:@"baccus.tor.httpsProxy"];
@@ -1042,29 +1112,55 @@ static void BCTorStart(void) {
             tor_main_configuration_set_command_line(cfg, argc, argv);
             int result = tor_run_main(cfg);
             tor_main_configuration_free(cfg);
+            for (int i = 0; i < argc; i++) free(argv[i]);
+            free(argv);
+            BCStartupLog([NSString stringWithFormat:
+                @"tor exit result=%d %@", result, BCMonitorSummary()]);
             dispatch_async(dispatch_get_main_queue(), ^{
                 BCTorStarted = NO;
                 BCTorSetStatus(result == 0 ? @"停止"
                     : @"失敗（Torが終了しました）");
             });
         } @catch (NSException *e) {
+            BCStartupLog([NSString stringWithFormat:
+                @"tor exception name=%@ reason=%@", e.name, e.reason]);
             dispatch_async(dispatch_get_main_queue(), ^{
                 BCTorStarted = NO;
                 BCTorSetStatus(@"未接続");
             });
         }
+    }
+}
+
+static void BCTorStart(void) {
+    [[NSUserDefaults standardUserDefaults] setBool:YES
+        forKey:@"baccus.tor.starting"];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+        (int64_t)(120 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [[NSUserDefaults standardUserDefaults] setBool:NO
+            forKey:@"baccus.tor.starting"];
     });
+    if (BCTorStarted) {
+        BCTorPollBootstrap();
+        return;
+    }
+    BCTorStarted = YES;
+    BCTorSetStatus(@"未接続");
+    NSString *dataDir = BCTorDataDir();
+    NSThread *thread = [[NSThread alloc] initWithBlock:^{
+        BCTorRunMain(dataDir);
+    }];
+    thread.name = @"BaccusTor";
+    thread.stackSize = 8 * 1024 * 1024;
+    thread.qualityOfService = NSQualityOfServiceUtility;
+    [thread start];
     BCTorPollBootstrap();
 }
 
 static void BCTorStartIfEnabled(void) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    if ([defaults boolForKey:@"baccus.tor.starting"]) {
+    if ([defaults boolForKey:@"baccus.tor.starting"])
         [defaults setBool:NO forKey:@"baccus.tor.starting"];
-        [defaults setBool:NO forKey:@"baccus.tor.enabled"];
-        BCTorSetStatus(@"未接続");
-        return;
-    }
     if ([defaults boolForKey:@"baccus.tor.enabled"])
         BCTorStart();
 }
@@ -1082,8 +1178,11 @@ static BCOverlay *BCSharedOverlay(void);
 static void BCRegisterCredentialIdentities(void);
 static NSDictionary *BCBuildGeckoPrefs(void);
 static void BCApplyGeckoPrefs(void);
+static void BCInstallBuiltinStoreExtension(void);
 static NSString *BCSearchTemplate(NSString *engine);
 static NSString *BCSearchEngineName(void);
+static NSString *BCAcceptLanguages(void);
+static NSString *BCWebLanguage(void);
 
 static NSString *BCStr(NSString *key, NSString *def) {
     NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:key];
@@ -1134,13 +1233,464 @@ static NSString *BCSearchTemplate(NSString *engine) {
     return templates[engine] ?: templates[@"DuckDuckGo"];
 }
 
+static NSString *BCHomeStoredPath(void) {
+    NSString *dir = [BCAppSupportDir()
+        stringByAppendingPathComponent:@"BaccusHome"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+        withIntermediateDirectories:YES attributes:nil error:nil];
+    return [dir stringByAppendingPathComponent:@"home.html"];
+}
+
+static NSString *BCHomeHash(NSData *data) {
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:64];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++)
+        [hex appendFormat:@"%02x", digest[i]];
+    return hex;
+}
+
+static NSString *BCHomeValidStoredPath(void) {
+    NSString *path = BCHomeStoredPath();
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    NSString *expected = [[NSUserDefaults standardUserDefaults]
+        stringForKey:@"baccus.home.sha256"];
+    if (!data.length || !expected.length
+        || ![BCHomeHash(data) isEqualToString:expected]) {
+        if (data.length) {
+            [[NSFileManager defaultManager]
+                setAttributes:@{NSFilePosixPermissions: @0644}
+                ofItemAtPath:path error:nil];
+            [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+            [[NSUserDefaults standardUserDefaults]
+                removeObjectForKey:@"baccus.home.sha256"];
+            [[NSUserDefaults standardUserDefaults]
+                removeObjectForKey:@"baccus.home.fetchedDay"];
+        }
+        return nil;
+    }
+    return path;
+}
+
+static NSString *BCHomeDisplayPath(void) {
+    NSString *stored = BCHomeValidStoredPath();
+    if (stored) {
+        NSString *logoDest = [stored.stringByDeletingLastPathComponent
+            stringByAppendingPathComponent:@"logo.png"];
+        if (![[NSFileManager defaultManager]
+                fileExistsAtPath:logoDest]) {
+            NSString *logoSrc = [[NSBundle mainBundle].bundlePath
+                stringByAppendingPathComponent:@"home/logo.png"];
+            [[NSFileManager defaultManager] copyItemAtPath:logoSrc
+                toPath:logoDest error:nil];
+        }
+        return stored;
+    }
+    return [[NSBundle mainBundle].bundlePath
+        stringByAppendingPathComponent:@"home/home.html"];
+}
+
+static void BCAdKeyDailyRecheck(void);
+static BOOL BCAdFreeActive(void);
+static void BCHomeMaybeUpdate(void) {
+    static BOOL attempted = NO;
+    if (attempted) return;
+    NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
+    fmt.dateFormat = @"yyyy-MM-dd";
+    fmt.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    NSString *today = [fmt stringFromDate:[NSDate date]];
+    if ([[[NSUserDefaults standardUserDefaults]
+            stringForKey:@"baccus.home.fetchedDay"] isEqualToString:today]
+        && BCHomeValidStoredPath())
+        return;
+    attempted = YES;
+    BCAdKeyDailyRecheck();
+    NSURL *url = [NSURL URLWithString:
+        @"https://kyrokage-ame.github.io/Baccus/"];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.timeoutInterval = 30;
+    [req setValue:@"Baccus/1.0" forHTTPHeaderField:@"User-Agent"];
+    NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
+        : [NSURLSession sharedSession];
+    [[session dataTaskWithRequest:req
+        completionHandler:^(NSData *data, NSURLResponse *response,
+                            NSError *error) {
+        NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+        if (error || status != 200 || data.length < 500
+            || data.length > 2 * 1024 * 1024)
+            return;
+        NSString *html = [[NSString alloc] initWithData:data
+            encoding:NSUTF8StringEncoding];
+        if (![html containsString:@"baccus://search"]
+            || ![html.lowercaseString containsString:@"<html"])
+            return;
+        NSString *path = BCHomeStoredPath();
+        NSString *tmp = [path stringByAppendingString:@".tmp"];
+        NSFileManager *fm = [NSFileManager defaultManager];
+        if (![data writeToFile:tmp atomically:NO]) return;
+        [fm setAttributes:@{NSFilePosixPermissions: @0644}
+            ofItemAtPath:path error:nil];
+        [fm removeItemAtPath:path error:nil];
+        if (![fm moveItemAtPath:tmp toPath:path error:nil]) {
+            [fm removeItemAtPath:tmp error:nil];
+            return;
+        }
+        [fm setAttributes:@{NSFilePosixPermissions: @0444}
+            ofItemAtPath:path error:nil];
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        [defaults setObject:BCHomeHash(data) forKey:@"baccus.home.sha256"];
+        [defaults setObject:today forKey:@"baccus.home.fetchedDay"];
+    }] resume];
+}
+
+static BOOL BCAdFreeActive(void) {
+    return [[NSUserDefaults standardUserDefaults]
+        boolForKey:@"baccus.adfree.active"];
+}
+
+static BOOL BCAdsHidden(void) {
+    if (BCAdFreeActive()) return YES;
+    double until = [[NSUserDefaults standardUserDefaults]
+        doubleForKey:@"baccus.adfree.hideUntil"];
+    return until > [[NSDate date] timeIntervalSince1970];
+}
+
+static void BCAdClicked(void) {
+    [[NSUserDefaults standardUserDefaults]
+        setDouble:[[NSDate date] timeIntervalSince1970] + 300
+        forKey:@"baccus.adfree.hideUntil"];
+}
+
+static void BCAdKeySave(NSString *name, NSString *secret) {
+    NSDictionary *q = @{(__bridge id)kSecClass:
+        (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"app.kyrokage-ame.baccus.adkey",
+        (__bridge id)kSecAttrAccount: name};
+    SecItemDelete((__bridge CFDictionaryRef)q);
+    NSMutableDictionary *add = [q mutableCopy];
+    add[(__bridge id)kSecValueData] =
+        [secret dataUsingEncoding:NSUTF8StringEncoding];
+    add[(__bridge id)kSecAttrAccessible] =
+        (__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly;
+    SecItemAdd((__bridge CFDictionaryRef)add, NULL);
+    [[NSUserDefaults standardUserDefaults] setObject:name
+        forKey:@"baccus.adfree.name"];
+}
+
+static NSString *BCAdKeySecret(NSString *name) {
+    if (!name.length) return nil;
+    NSDictionary *q = @{(__bridge id)kSecClass:
+        (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"app.kyrokage-ame.baccus.adkey",
+        (__bridge id)kSecAttrAccount: name,
+        (__bridge id)kSecReturnData: @YES,
+        (__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitOne};
+    CFTypeRef r = NULL;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)q, &r)
+            == errSecSuccess && r) {
+        NSData *d = (__bridge_transfer NSData *)r;
+        return [[NSString alloc] initWithData:d
+            encoding:NSUTF8StringEncoding];
+    }
+    return nil;
+}
+
+static void BCAdKeyClear(void) {
+    NSString *name = [[NSUserDefaults standardUserDefaults]
+        stringForKey:@"baccus.adfree.name"];
+    if (name.length) {
+        NSDictionary *q = @{(__bridge id)kSecClass:
+            (__bridge id)kSecClassGenericPassword,
+            (__bridge id)kSecAttrService: @"app.kyrokage-ame.baccus.adkey",
+            (__bridge id)kSecAttrAccount: name};
+        SecItemDelete((__bridge CFDictionaryRef)q);
+    }
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d removeObjectForKey:@"baccus.adfree.name"];
+    [d setBool:NO forKey:@"baccus.adfree.active"];
+}
+
+static void BCAdKeyVerify(NSString *name, NSString *secret,
+                          void (^done)(BOOL ok, BOOL fetched)) {
+    NSURL *url = [NSURL URLWithString:
+        @"https://kyrokage-ame.github.io/Baccus/keys.json"];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.timeoutInterval = 30;
+    [req setValue:@"Baccus/1.0" forHTTPHeaderField:@"User-Agent"];
+    NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
+        : [NSURLSession sharedSession];
+    [[session dataTaskWithRequest:req
+        completionHandler:^(NSData *data, NSURLResponse *response,
+                            NSError *error) {
+        NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+        id obj = data ? [NSJSONSerialization JSONObjectWithData:data
+            options:0 error:nil] : nil;
+        NSArray *keys = [obj isKindOfClass:[NSDictionary class]]
+            ? obj[@"keys"] : nil;
+        if (error || status != 200 || ![keys isKindOfClass:[NSArray class]]) {
+            if (done) done(NO, NO);
+            return;
+        }
+        BOOL ok = NO;
+        for (NSDictionary *entry in keys) {
+            if (![entry isKindOfClass:[NSDictionary class]]) continue;
+            if (![entry[@"name"] isEqualToString:name]) continue;
+            NSString *salt = entry[@"salt"];
+            NSString *hash = entry[@"hash"];
+            if (![salt isKindOfClass:[NSString class]]
+                || ![hash isKindOfClass:[NSString class]]) continue;
+            NSString *material = [NSString stringWithFormat:@"%@:%@:%@",
+                salt, name, secret];
+            if ([BCHomeHash([material dataUsingEncoding:
+                    NSUTF8StringEncoding]) isEqualToString:hash.lowercaseString])
+                ok = YES;
+        }
+        if (done) done(ok, YES);
+    }] resume];
+}
+
+static void BCAdKeyDailyRecheck(void) {
+    if (!BCAdFreeActive()) return;
+    NSString *name = [[NSUserDefaults standardUserDefaults]
+        stringForKey:@"baccus.adfree.name"];
+    NSString *secret = BCAdKeySecret(name);
+    if (!name.length || !secret.length) return;
+    BCAdKeyVerify(name, secret, ^(BOOL ok, BOOL fetched) {
+        if (fetched && !ok)
+            [[NSUserDefaults standardUserDefaults] setBool:NO
+                forKey:@"baccus.adfree.active"];
+    });
+}
+
 static id BCFeatureNamedValue(NSString *key) {
     return BCFeatureValue(BCFeatureForKey(key));
 }
 
-static BOOL BCJitOff(void) {
+static BOOL BCJitToggleOff(void) {
     return [[NSUserDefaults standardUserDefaults]
         boolForKey:@"baccus.jit.off"];
+}
+static BOOL BCJitOff(void) {
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    id applied = [d objectForKey:@"baccus.jit.appliedOff"];
+    if (applied) return [applied boolValue];
+    return [d boolForKey:@"baccus.jit.off"];
+}
+static uint32_t BCJitCodeSignFlags(void) {
+    uint32_t flags = 0;
+    extern int csops(pid_t, unsigned int, void *, size_t);
+    if (csops(getpid(), 0, &flags, sizeof(flags)) != 0) return 0;
+    return flags;
+}
+static BOOL BCJitDebugged(void) {
+    return (BCJitCodeSignFlags() & 0x10000000) != 0;
+}
+static BOOL BCJitEntitlementTrue(NSString *key) {
+    return [BCEntitlement(key) hasPrefix:@"あり (true)"];
+}
+static BOOL BCEnableJitViaPtrace(void) {
+    NSString *helper = [[[NSBundle mainBundle] bundlePath]
+        stringByAppendingPathComponent:@"ts_ptrace_jit"];
+    if (![[NSFileManager defaultManager]
+            isExecutableFileAtPath:helper])
+        return NO;
+    char pidText[32];
+    snprintf(pidText, sizeof(pidText), "%d", (int)getpid());
+    char *args[] = {(char *)helper.fileSystemRepresentation, pidText, NULL};
+    pid_t spawned = 0;
+    extern char **environ;
+    if (posix_spawn(&spawned, args[0], NULL, NULL, args, environ) != 0)
+        return NO;
+    int status = 0;
+    waitpid(spawned, &status, 0);
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return NO;
+    return BCJitDebugged();
+}
+static sigjmp_buf BCJitProbeJump;
+static volatile sig_atomic_t BCJitProbeSignal;
+static void BCJitProbeHandler(int sig) {
+    BCJitProbeSignal = sig;
+    siglongjmp(BCJitProbeJump, 1);
+}
+static BOOL BCJitCallProbe(void *p) {
+    struct sigaction action, oldBus, oldSegv;
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = BCJitProbeHandler;
+    sigemptyset(&action.sa_mask);
+    if (sigaction(SIGBUS, &action, &oldBus) != 0) return NO;
+    if (sigaction(SIGSEGV, &action, &oldSegv) != 0) {
+        sigaction(SIGBUS, &oldBus, NULL);
+        return NO;
+    }
+    BCJitProbeSignal = 0;
+    int result = -1;
+    if (sigsetjmp(BCJitProbeJump, 1) == 0) {
+        int (*fn)(void) = (int (*)(void))p;
+        result = fn();
+    }
+    sigaction(SIGBUS, &oldBus, NULL);
+    sigaction(SIGSEGV, &oldSegv, NULL);
+    return result == 42 && BCJitProbeSignal == 0;
+}
+static void BCJitWriteProbeCode(void *p) {
+#if defined(__arm64__)
+    uint32_t code[] = {0x52800540, 0xd65f03c0};
+    memcpy(p, code, sizeof(code));
+    sys_icache_invalidate(p, sizeof(code));
+#elif defined(__x86_64__)
+    unsigned char code[] = {0xb8, 42, 0, 0, 0, 0xc3};
+    memcpy(p, code, sizeof(code));
+#else
+    memset(p, 0, 8);
+#endif
+}
+static NSString *BCJitExecProbe(BOOL allowMapJit) {
+    size_t size = (size_t)sysconf(_SC_PAGESIZE);
+    if (size < 4096) size = 16384;
+    int mapJitErrno = 0;
+    if (allowMapJit) {
+        void *p = mmap(NULL, size, PROT_READ | PROT_WRITE | PROT_EXEC,
+            MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+        if (p != MAP_FAILED) {
+            BCJitWriteProbeCode(p);
+            BOOL ok = BCJitCallProbe(p);
+            munmap(p, size);
+            if (ok) return @"map-jit";
+            mapJitErrno = -1;
+        } else {
+            mapJitErrno = errno;
+        }
+    }
+    void *p = mmap(NULL, size, PROT_READ | PROT_WRITE,
+        MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (p == MAP_FAILED)
+        return [NSString stringWithFormat:@"failed mmap=%d jit=%d",
+            errno, mapJitErrno];
+    BCJitWriteProbeCode(p);
+    if (mprotect(p, size, PROT_READ | PROT_EXEC) != 0) {
+        int protectErrno = errno;
+        munmap(p, size);
+        return [NSString stringWithFormat:@"failed mprotect=%d jit=%d",
+            protectErrno, mapJitErrno];
+    }
+    BOOL ok = BCJitCallProbe(p);
+    int sig = (int)BCJitProbeSignal;
+    mprotect(p, size, PROT_READ | PROT_WRITE);
+    munmap(p, size);
+    if (ok) return @"mprotect";
+    return [NSString stringWithFormat:@"failed exec-signal=%d jit=%d",
+        sig, mapJitErrno];
+}
+static void BCResolveJit(void) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    BOOL toggleOff = BCJitToggleOff();
+    NSString *method = @"off";
+    NSString *probe = @"not-run";
+    BOOL appliedOff = toggleOff;
+    BOOL fallback = NO;
+    BOOL ptraceUsable = NO;
+    if (!toggleOff) {
+        BOOL simulator = [NSProcessInfo processInfo]
+            .environment[@"SIMULATOR_DEVICE_NAME"] != nil;
+        BOOL dynamicCodesigning =
+            BCJitEntitlementTrue(@"dynamic-codesigning");
+        BOOL allowJit =
+            BCJitEntitlementTrue(@"com.apple.security.cs.allow-jit");
+        BOOL debuggedBefore = BCJitDebugged();
+        NSString *candidate = nil;
+        if (simulator) candidate = @"simulator";
+        else if (dynamicCodesigning) candidate = @"dynamic-codesigning";
+        else if (allowJit) candidate = @"allow-jit";
+        else if (debuggedBefore) candidate = @"debugged";
+        else if (BCEnableJitViaPtrace()
+            || BCEnableJitViaPtrace()) {
+            candidate = @"trollstore-ptrace";
+            ptraceUsable = YES;
+        }
+        if (candidate) {
+            probe = BCJitExecProbe(simulator || dynamicCodesigning
+                || allowJit);
+            if ([probe isEqualToString:@"map-jit"]
+                || [probe isEqualToString:@"mprotect"]) {
+                method = candidate;
+                appliedOff = NO;
+            } else if (!debuggedBefore
+                && ![candidate isEqualToString:@"trollstore-ptrace"]
+                && (BCEnableJitViaPtrace()
+                    || BCEnableJitViaPtrace())) {
+                probe = BCJitExecProbe(NO);
+                if ([probe isEqualToString:@"mprotect"]) {
+                    method = @"trollstore-ptrace";
+                    appliedOff = NO;
+                    ptraceUsable = YES;
+                } else {
+                    candidate = nil;
+                }
+            } else {
+                candidate = nil;
+            }
+        }
+        if (!candidate) {
+            method = @"none";
+            appliedOff = YES;
+            fallback = YES;
+            ptraceUsable = NO;
+            if ([probe isEqualToString:@"not-run"])
+                probe = @"failed no-method";
+        }
+    }
+    [defaults setBool:appliedOff forKey:@"baccus.jit.appliedOff"];
+    [defaults setBool:fallback forKey:@"baccus.jit.fallback"];
+    [defaults setBool:ptraceUsable forKey:@"baccus.jit.ptrace"];
+    [defaults setObject:method forKey:@"baccus.jit.method"];
+    [defaults setObject:probe forKey:@"baccus.jit.execProbe"];
+    if (appliedOff) {
+        setenv("MOZ_JS_NOJIT_TIER", "1", 1);
+        unsetenv("BACCUS_JIT_EXEC_MODE");
+    } else {
+        unsetenv("MOZ_JS_NOJIT_TIER");
+        setenv("BACCUS_JIT_EXEC_MODE",
+            [probe isEqualToString:@"map-jit"] ? "map-jit" : "mprotect",
+            1);
+    }
+    BCStartupLog([NSString stringWithFormat:
+        @"jit resolve toggleOff=%d appliedOff=%d fallback=%d "
+        @"method=%@ probe=%@ cs=%@",
+        toggleOff, appliedOff, fallback, method, probe,
+        BCCodeSignFlags()]);
+}
+static NSString *BCJitMethodName(NSString *method) {
+    if ([method isEqualToString:@"dynamic-codesigning"])
+        return @"dynamic-codesigning";
+    if ([method isEqualToString:@"allow-jit"]) return @"allow-jit";
+    if ([method isEqualToString:@"debugged"]) return @"デバッガ接続";
+    if ([method isEqualToString:@"trollstore-ptrace"])
+        return @"TrollStore ptrace";
+    if ([method isEqualToString:@"simulator"]) return @"simulator";
+    return method ?: @"";
+}
+static NSString *BCJitStatusText(void) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    BOOL toggleOff = [defaults boolForKey:@"baccus.jit.off"];
+    id applied = [defaults objectForKey:@"baccus.jit.appliedOff"];
+    BOOL appliedOff = applied ? [applied boolValue] : toggleOff;
+    BOOL fallback = [defaults boolForKey:@"baccus.jit.fallback"];
+    NSString *method = [defaults stringForKey:@"baccus.jit.method"];
+    NSString *probe = [defaults stringForKey:@"baccus.jit.execProbe"];
+    NSString *base;
+    if (!appliedOff)
+        base = [NSString stringWithFormat:@"オン（通常JIT・%@・%@）で実行中",
+            BCJitMethodName(method), probe ?: @""];
+    else if (fallback && BCJitDebugged())
+        base = @"オン設定・有効化できずsm-nojit（デバッガ接続を検出・再起動で通常JIT）";
+    else if (fallback)
+        base = @"オン設定・有効化できずsm-nojit（TrollStoreかデバッガ接続が必要）";
+    else
+        base = @"オフ（sm-nojit）で実行中";
+    if (toggleOff != appliedOff && !fallback)
+        return [base stringByAppendingFormat:@"・再起動後に%@",
+            toggleOff ? @"オフ" : @"オン"];
+    return base;
 }
 static NSDictionary *BCBuildGeckoPrefs(void) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -1167,6 +1717,8 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"baccus.webextension.store_install": @YES,
         @"baccus.tor.enabled": @(tor),
         @"baccus.jit.off": @(jitOff),
+        @"baccus.jit.method":
+            [defaults stringForKey:@"baccus.jit.method"] ?: @"off",
         @"baccus.desktop.enabled":
             @([defaults boolForKey:@"baccus.desktop.enabled"]),
         @"baccus.search.engine": BCSearchEngineName(),
@@ -1246,11 +1798,13 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"browser.urlbar.speculativeConnect.enabled": @NO,
         @"javascript.options.wasm": @YES,
         @"javascript.options.disable_jit": @(jitOff),
+        @"javascript.options.main_process_disable_jit": @(jitOff),
+        @"javascript.options.other_processes_disable_jit": @(jitOff),
         @"javascript.options.baselinejit": @((BOOL)(!jitOff)),
         @"javascript.options.ion": @((BOOL)(!jitOff)),
         @"javascript.options.warp": @((BOOL)(!jitOff)),
-        @"javascript.options.wasm_baselinejit": @((BOOL)(!jitOff)),
-        @"javascript.options.wasm_ionjit": @((BOOL)(!jitOff)),
+        @"javascript.options.wasm_baselinejit": @NO,
+        @"javascript.options.wasm_ionjit": @NO,
         @"javascript.options.baselinejit.threshold": @10,
         @"javascript.options.ion.threshold": @10000,
         @"javascript.options.ion.offthread_compilation": @YES,
@@ -1291,6 +1845,8 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"extensions.enabledScopes": @15,
         @"xpinstall.signatures.required": @NO,
         @"xpinstall.whitelist.required": @NO,
+        @"extensions.webextensions.restrictedDomains": @"",
+        @"extensions.quarantinedDomains.enabled": @NO,
         @"extensions.install.requireBuiltInCerts": @NO,
         @"extensions.langpacks.signatures.required": @NO,
         @"privacy.trackingprotection.enabled":
@@ -1326,9 +1882,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"browser.download.alwaysOpenPanel": @YES,
         @"layout.spellcheckDefault":
             [BCFeatureNamedValue(@"input07") boolValue] ? @1 : @0,
-        @"intl.accept_languages":
-            [BCFeatureNamedValue(@"lang19") isEqualToString:@"英語優先"]
-                ? @"en-US, en, ja" : @"ja, en-US, en",
+        @"intl.accept_languages": BCAcceptLanguages(),
         @"network.trr.mode":
             [dnsMode isEqualToString:@"doh-only"] ? @3
             : [dnsMode isEqualToString:@"doh-first"] ? @2 : @5,
@@ -1336,6 +1890,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"network.trr.custom_uri": BCDohUrl(),
         @"network.trr.default_provider_uri": BCDohUrl(),
         @"network.proxy.type": tor ? @1 : @0,
+        @"extensions.startupScanScopes": @1,
         @"network.proxy.socks": @"127.0.0.1",
         @"network.proxy.socks_port": @9050,
         @"network.proxy.socks_version": @5,
@@ -1441,9 +1996,11 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
             @([BCFeatureNamedValue(@"input08") boolValue]);
         prefs[@"layout.spellcheckDefault"] =
             @([BCFeatureNamedValue(@"input07") boolValue] ? 1 : 0);
-        prefs[@"intl.accept_languages"] =
-            [BCFeatureNamedValue(@"lang19") isEqualToString:@"英語優先"]
-                ? @"en-US, en, ja" : @"ja, en-US, en";
+        prefs[@"intl.accept_languages"] = BCAcceptLanguages();
+        if (BCWebLanguage().length) {
+            prefs[@"intl.locale.requested"] = BCWebLanguage();
+            prefs[@"general.useragent.locale"] = BCWebLanguage();
+        }
         prefs[@"browser.translations.enable"] =
             @((BOOL)(![BCFeatureNamedValue(@"translatePage")
                 isEqualToString:@"オフ"]));
@@ -1574,13 +2131,33 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         prefs[@"browser.translations.enable"] = @NO;
         prefs[@"extensions.webextensions.content_scripts.primeOnStartup"] = @NO;
         prefs[@"extensions.webextensions.background-delayed-startup"] = @YES;
-        prefs[@"javascript.options.mem.max"] = @192;
+        prefs[@"javascript.options.mem.max"] = @160;
         prefs[@"javascript.options.mem.gc_max_empty_chunk_count"] = @2;
+        prefs[@"javascript.options.mem.gc_allocation_threshold_mb"] = @8;
+        prefs[@"javascript.options.mem.gc_malloc_threshold_base_mb"] = @12;
+        prefs[@"javascript.options.mem.gc_urgent_threshold_mb"] = @8;
+        prefs[@"javascript.options.mem.gc_low_frequency_heap_growth"] = @110;
+        prefs[@"javascript.options.mem.gc_high_frequency_small_heap_growth"] =
+            @150;
+        prefs[@"javascript.options.mem.gc_high_frequency_large_heap_growth"] =
+            @115;
+        prefs[@"javascript.options.mem.gc_small_heap_size_max_mb"] = @64;
+        prefs[@"javascript.options.mem.gc_large_heap_size_min_mb"] = @256;
+        prefs[@"javascript.options.mem.gc_max_helper_threads"] = @1;
         prefs[@"javascript.options.baselinejit.threshold"] = @100;
-        prefs[@"image.mem.max_decoded_image_kb"] = @32768;
+        prefs[@"javascript.options.ion.threshold"] = @20000;
+        prefs[@"javascript.options.wasm_disable_huge_memory"] = @YES;
+        prefs[@"javascript.options.wasm_caching"] = @NO;
+        prefs[@"javascript.options.wasm_optimizingjit"] = @NO;
+        prefs[@"image.mem.max_decoded_image_kb"] = @24576;
+        prefs[@"image.cache.size"] = @4194304;
         prefs[@"image.decode-immediately.enabled"] = @NO;
         prefs[@"browser.cache.memory.capacity"] = @8192;
         prefs[@"media.cache_size"] = @16384;
+        prefs[@"media.memory_cache_max_size"] = @4096;
+        prefs[@"browser.sessionhistory.max_total_viewers"] = @0;
+        prefs[@"browser.tabs.unloadOnLowMemory"] = @YES;
+        prefs[@"browser.tabs.min_inactive_duration_before_unload"] = @60000;
         prefs[@"network.http.max-connections"] = @48;
     }
     return prefs;
@@ -1591,6 +2168,7 @@ static void BCApplyGeckoPrefs(void) {
 }
 
 static void BCPrepareGeckoProfile(void) {
+    BCInstallBuiltinStoreExtension();
     [[BCEngineRuntime shared] prepareProfileWithPrefs:BCBuildGeckoPrefs()];
 }
 
@@ -1682,6 +2260,319 @@ static UIColor *BCButtonC(void) {
     if (custom.length) return BCHex(custom);
     return BCMutedC();
 }
+static NSArray<NSArray<NSString *> *> *BCLanguages(void) {
+    return @[
+        @[@"ja", @"日本語", @"日本語"],
+        @[@"en", @"英語", @"English"],
+        @[@"en-US", @"英語（アメリカ）", @"English (US)"],
+        @[@"en-GB", @"英語（イギリス）", @"English (UK)"],
+        @[@"zh-Hans", @"中国語（簡体字）", @"简体中文"],
+        @[@"zh-Hant", @"中国語（繁体字）", @"繁體中文"],
+        @[@"ko", @"韓国語", @"한국어"],
+        @[@"es", @"スペイン語", @"Español"],
+        @[@"fr", @"フランス語", @"Français"],
+        @[@"de", @"ドイツ語", @"Deutsch"],
+        @[@"it", @"イタリア語", @"Italiano"],
+        @[@"pt", @"ポルトガル語", @"Português"],
+        @[@"pt-BR", @"ポルトガル語（ブラジル）", @"Português (Brasil)"],
+        @[@"ru", @"ロシア語", @"Русский"],
+        @[@"ar", @"アラビア語", @"العربية"],
+        @[@"hi", @"ヒンディー語", @"हिन्दी"],
+        @[@"id", @"インドネシア語", @"Bahasa Indonesia"],
+        @[@"vi", @"ベトナム語", @"Tiếng Việt"],
+        @[@"th", @"タイ語", @"ไทย"],
+        @[@"tr", @"トルコ語", @"Türkçe"],
+        @[@"nl", @"オランダ語", @"Nederlands"],
+        @[@"pl", @"ポーランド語", @"Polski"],
+        @[@"uk", @"ウクライナ語", @"Українська"],
+        @[@"sv", @"スウェーデン語", @"Svenska"],
+        @[@"da", @"デンマーク語", @"Dansk"],
+        @[@"nb", @"ノルウェー語", @"Norsk bokmål"],
+        @[@"fi", @"フィンランド語", @"Suomi"],
+        @[@"cs", @"チェコ語", @"Čeština"],
+        @[@"sk", @"スロバキア語", @"Slovenčina"],
+        @[@"hu", @"ハンガリー語", @"Magyar"],
+        @[@"ro", @"ルーマニア語", @"Română"],
+        @[@"bg", @"ブルガリア語", @"Български"],
+        @[@"hr", @"クロアチア語", @"Hrvatski"],
+        @[@"sr", @"セルビア語", @"Српски"],
+        @[@"el", @"ギリシャ語", @"Ελληνικά"],
+        @[@"he", @"ヘブライ語", @"עברית"],
+        @[@"fa", @"ペルシャ語", @"فارسی"],
+        @[@"ur", @"ウルドゥー語", @"اردو"],
+        @[@"bn", @"ベンガル語", @"বাংলা"],
+        @[@"ta", @"タミル語", @"தமிழ்"],
+        @[@"te", @"テルグ語", @"తెలుగు"],
+        @[@"ml", @"マラヤーラム語", @"മലയാളം"],
+        @[@"mr", @"マラーティー語", @"मराठी"],
+        @[@"ms", @"マレー語", @"Bahasa Melayu"],
+        @[@"fil", @"フィリピン語", @"Filipino"],
+        @[@"my", @"ビルマ語", @"မြန်မာ"],
+        @[@"km", @"クメール語", @"ខ្មែរ"],
+        @[@"lo", @"ラオ語", @"ລາວ"],
+        @[@"ne", @"ネパール語", @"नेपाली"],
+        @[@"si", @"シンハラ語", @"සිංහල"],
+        @[@"sw", @"スワヒリ語", @"Kiswahili"],
+        @[@"am", @"アムハラ語", @"አማርኛ"],
+        @[@"ka", @"ジョージア語", @"ქართული"],
+        @[@"hy", @"アルメニア語", @"Հայերեն"],
+        @[@"az", @"アゼルバイジャン語", @"Azərbaycan"],
+        @[@"kk", @"カザフ語", @"Қазақша"],
+        @[@"uz", @"ウズベク語", @"Oʻzbek"],
+        @[@"mn", @"モンゴル語", @"Монгол"],
+        @[@"ca", @"カタルーニャ語", @"Català"],
+        @[@"eu", @"バスク語", @"Euskara"],
+        @[@"gl", @"ガリシア語", @"Galego"],
+        @[@"is", @"アイスランド語", @"Íslenska"],
+        @[@"ga", @"アイルランド語", @"Gaeilge"],
+        @[@"cy", @"ウェールズ語", @"Cymraeg"],
+        @[@"lt", @"リトアニア語", @"Lietuvių"],
+        @[@"lv", @"ラトビア語", @"Latviešu"],
+        @[@"et", @"エストニア語", @"Eesti"],
+        @[@"sl", @"スロベニア語", @"Slovenščina"],
+        @[@"mk", @"マケドニア語", @"Македонски"],
+        @[@"sq", @"アルバニア語", @"Shqip"],
+        @[@"af", @"アフリカーンス語", @"Afrikaans"],
+        @[@"zu", @"ズールー語", @"isiZulu"],
+        @[@"xh", @"コサ語", @"isiXhosa"],
+        @[@"yo", @"ヨルバ語", @"Yorùbá"],
+        @[@"ig", @"イボ語", @"Igbo"],
+        @[@"ha", @"ハウサ語", @"Hausa"],
+        @[@"ps", @"パシュトー語", @"پښتو"],
+        @[@"ku", @"クルド語", @"Kurdî"],
+        @[@"tl", @"タガログ語", @"Tagalog"],
+    ];
+}
+static NSString *BCLanguageName(NSString *code) {
+    for (NSArray<NSString *> *row in BCLanguages())
+        if ([row[0] isEqualToString:code]) return row[1];
+    return code.length ? code : @"システム";
+}
+static NSString *BCUILanguage(void) {
+    NSString *stored = [[NSUserDefaults standardUserDefaults]
+        stringForKey:@"baccus.language.ui"];
+    if (stored.length) return stored;
+    return [NSLocale preferredLanguages].firstObject ?: @"ja";
+}
+static NSString *BCWebLanguage(void) {
+    NSString *stored = [[NSUserDefaults standardUserDefaults]
+        stringForKey:@"baccus.language.web"];
+    if (stored.length) return stored;
+    if ([[NSUserDefaults standardUserDefaults]
+            stringForKey:@"baccus.language.ui"].length)
+        return BCUILanguage();
+    return @"";
+}
+static NSString *BCAcceptLanguages(void) {
+    NSString *web = BCWebLanguage();
+    if (!web.length) {
+        id pref = BCGet(@"lang19");
+        return [pref isEqualToString:@"英語優先"]
+            ? @"en-US, en, ja" : @"ja, en-US, en";
+    }
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    for (NSString *code in @[web,
+            [web componentsSeparatedByString:@"-"].firstObject ?: web,
+            @"ja", @"en-US", @"en"])
+        if (code.length && ![parts containsObject:code])
+            [parts addObject:code];
+    return [parts componentsJoinedByString:@", "];
+}
+static NSString *BCTranslateTarget(void) {
+    NSString *web = BCWebLanguage();
+    if (web.length) {
+        if ([web isEqualToString:@"zh-Hans"]) return @"zh-CN";
+        if ([web isEqualToString:@"zh-Hant"]) return @"zh-TW";
+        if ([web isEqualToString:@"nb"]) return @"no";
+        if ([web isEqualToString:@"fil"]) return @"tl";
+        if ([web hasPrefix:@"pt-"] || [web hasPrefix:@"en-"])
+            return [web componentsSeparatedByString:@"-"].firstObject;
+        return web;
+    }
+    NSDictionary *langs = @{@"日本語": @"ja", @"英語": @"en",
+        @"韓国語": @"ko", @"中国語": @"zh-CN"};
+    return langs[BCGet(@"lang03")] ?: @"ja";
+}
+static NSString *BCEncodeQueryValue(NSString *value) {
+    NSMutableCharacterSet *allowed = [NSMutableCharacterSet
+        alphanumericCharacterSet];
+    [allowed addCharactersInString:@"-._~"];
+    return [value stringByAddingPercentEncodingWithAllowedCharacters:allowed]
+        ?: @"";
+}
+static NSString *BCCursorHex(void) {
+    return [[NSUserDefaults standardUserDefaults]
+        stringForKey:@"baccus.cursor.color"] ?: @"";
+}
+static UIColor *BCCursorC(void) {
+    NSString *hex = BCCursorHex();
+    return hex.length ? BCHex(hex) : BCAccentC();
+}
+static BOOL BCValidHexColor(NSString *value) {
+    NSString *hex = [value hasPrefix:@"#"]
+        ? [value substringFromIndex:1] : value;
+    if (hex.length != 6) return NO;
+    return [hex rangeOfCharacterFromSet:
+        [[NSCharacterSet characterSetWithCharactersInString:
+            @"0123456789abcdefABCDEF"] invertedSet]].location == NSNotFound;
+}
+static NSArray<NSString *> *BCSettingsSectionTitles(void) {
+    NSString *lang = [BCUILanguage()
+        componentsSeparatedByString:@"-"].firstObject ?: @"ja";
+    NSDictionary *map = @{
+        @"en": @[@"General", @"Appearance", @"Home Page", @"Privacy",
+            @"Extensions", @"Sync & Input", @"Performance", @"PDF",
+            @"DNS", @"Scripts", @"Custom", @"Engine", @"About"],
+        @"zh": @[@"通用", @"外观", @"主页", @"隐私", @"扩展功能",
+            @"同步与输入", @"性能", @"PDF", @"DNS 设置", @"脚本",
+            @"自定义", @"引擎", @"关于"],
+        @"ko": @[@"일반", @"모양", @"홈페이지", @"개인정보 보호",
+            @"확장 기능", @"동기화 및 입력", @"성능", @"PDF",
+            @"DNS 설정", @"스크립트", @"사용자 지정", @"엔진", @"정보"],
+        @"es": @[@"General", @"Apariencia", @"Página de inicio",
+            @"Privacidad", @"Extensiones", @"Sincronización y entrada",
+            @"Rendimiento", @"PDF", @"DNS", @"Scripts", @"Personalizado",
+            @"Motor", @"Acerca de"],
+        @"fr": @[@"Général", @"Apparence", @"Page d'accueil",
+            @"Confidentialité", @"Extensions", @"Synchronisation et saisie",
+            @"Performances", @"PDF", @"DNS", @"Scripts", @"Personnalisé",
+            @"Moteur", @"À propos"],
+        @"de": @[@"Allgemein", @"Erscheinungsbild", @"Startseite",
+            @"Datenschutz", @"Erweiterungen", @"Synchronisierung & Eingabe",
+            @"Leistung", @"PDF", @"DNS", @"Skripte", @"Anpassen",
+            @"Engine", @"Info"],
+        @"pt": @[@"Geral", @"Aparência", @"Página inicial",
+            @"Privacidade", @"Extensões", @"Sincronização e entrada",
+            @"Desempenho", @"PDF", @"DNS", @"Scripts", @"Personalizado",
+            @"Motor", @"Sobre"],
+        @"ru": @[@"Основные", @"Внешний вид", @"Домашняя страница",
+            @"Конфиденциальность", @"Расширения", @"Синхронизация и ввод",
+            @"Производительность", @"PDF", @"DNS", @"Скрипты",
+            @"Настройка", @"Движок", @"О программе"],
+    };
+    if (map[lang]) return map[lang];
+    return @[@"基本", @"見た目", @"ホームページ", @"プライバシー",
+             @"拡張機能", @"同期・入力", @"性能", @"PDF", @"DNS設定",
+             @"スクリプト", @"カスタム", @"エンジン", @"About"];
+}
+static NSString *BCSettingsTitle(void) {
+    NSString *lang = [BCUILanguage()
+        componentsSeparatedByString:@"-"].firstObject ?: @"ja";
+    NSDictionary *map = @{@"en": @"Settings", @"zh": @"设置",
+        @"ko": @"설정", @"es": @"Ajustes", @"fr": @"Réglages",
+        @"de": @"Einstellungen", @"pt": @"Ajustes",
+        @"ru": @"Настройки", @"it": @"Impostazioni",
+        @"nl": @"Instellingen", @"tr": @"Ayarlar",
+        @"ar": @"الإعدادات", @"hi": @"सेटिंग", @"th": @"การตั้งค่า",
+        @"vi": @"Cài đặt", @"id": @"Pengaturan"};
+    return map[lang] ?: @"設定";
+}
+@interface BCCaretField : UITextField
+- (void)refreshCaret;
+@end
+@interface BCCaretField ()
+@property (nonatomic, strong) UIView *caretView;
+@property (nonatomic, strong) NSTimer *blinkTimer;
+@property (nonatomic, assign) BOOL caretOn;
+@end
+@implementation BCCaretField
+- (CGRect)caretRectForPosition:(UITextPosition *)position {
+    CGRect rect = [super caretRectForPosition:position];
+    rect.size.width = 0;
+    return rect;
+}
+- (void)refreshCaret {
+    UITextRange *range = self.selectedTextRange;
+    if (!self.isFirstResponder || !range || !range.empty) {
+        self.caretView.hidden = YES;
+        return;
+    }
+    if (!self.caretView) {
+        self.caretView = [[UIView alloc] init];
+        self.caretView.userInteractionEnabled = NO;
+        [self addSubview:self.caretView];
+    }
+    CGRect rect = [super caretRectForPosition:range.start];
+    if (rect.size.height <= 0)
+        rect.size.height = self.font.lineHeight ?: 17;
+    double width = MAX(1, MIN(8, BCNum(@"baccus.cursor.width", 2)));
+    CGFloat x = rect.origin.x + (rect.size.width - width) / 2;
+    if (self.bounds.size.width > width)
+        x = MAX(0, MIN(x, self.bounds.size.width - width));
+    self.caretView.frame = CGRectMake(x, rect.origin.y, width,
+        rect.size.height);
+    self.caretView.backgroundColor = self.tintColor;
+    self.caretView.hidden = !self.caretOn;
+    [self bringSubviewToFront:self.caretView];
+}
+- (void)resetBlink {
+    [self.blinkTimer invalidate];
+    self.blinkTimer = nil;
+    self.caretOn = YES;
+    if (!self.isFirstResponder) return;
+    __weak BCCaretField *weak = self;
+    self.blinkTimer = [NSTimer scheduledTimerWithTimeInterval:0.53
+        repeats:YES block:^(NSTimer *timer) {
+            weak.caretOn = !weak.caretOn;
+            [weak refreshCaret];
+        }];
+}
+- (BOOL)becomeFirstResponder {
+    BOOL result = [super becomeFirstResponder];
+    if (result) {
+        [self resetBlink];
+        __weak BCCaretField *weak = self;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weak refreshCaret];
+        });
+    }
+    return result;
+}
+- (BOOL)resignFirstResponder {
+    BOOL result = [super resignFirstResponder];
+    if (result) {
+        [self.blinkTimer invalidate];
+        self.blinkTimer = nil;
+        self.caretView.hidden = YES;
+    }
+    return result;
+}
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window) {
+        [self.blinkTimer invalidate];
+        self.blinkTimer = nil;
+        self.caretView.hidden = YES;
+    }
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self refreshCaret];
+}
+- (void)setSelectedTextRange:(UITextRange *)range {
+    [super setSelectedTextRange:range];
+    if (self.isFirstResponder) [self resetBlink];
+    [self refreshCaret];
+}
+- (void)setText:(NSString *)text {
+    [super setText:text];
+    [self refreshCaret];
+}
+- (void)insertText:(NSString *)text {
+    [super insertText:text];
+    [self resetBlink];
+    [self refreshCaret];
+}
+- (void)deleteBackward {
+    [super deleteBackward];
+    [self resetBlink];
+    [self refreshCaret];
+}
+- (void)tintColorDidChange {
+    [super tintColorDidChange];
+    [self refreshCaret];
+}
+@end
 static NSArray<NSDictionary *> *BCGestureActions(void) {
     return @[
         @{@"id": @"none", @"name": @"なし"},
@@ -2039,8 +2930,6 @@ static NSArray<NSDictionary *> *BCWebMenuItems(void) {
           @"icon": @"doc.text", @"detail": @"ページ"},
         @{@"id": @"web:translate", @"name": @"翻訳",
           @"icon": @"character.bubble", @"detail": @"ページ"},
-        @{@"id": @"web:back", @"name": @"原文に戻す",
-          @"icon": @"arrow.uturn.backward", @"detail": @"ページ"},
         @{@"id": @"web:tts", @"name": @"読み上げ",
           @"icon": @"speaker.wave.2", @"detail": @"ページ"},
         @{@"id": @"feature:tts07", @"name": @"読み上げ操作",
@@ -2306,8 +3195,14 @@ static NSMutableArray<NSDictionary *> *BCMyItems(void) {
                 [out addObject:item];
         return out;
     }
-    for (NSDictionary *item in BCWebMenuItems())
-        [out addObject:@{@"id": item[@"id"], @"title": item[@"name"]}];
+    [out addObjectsFromArray:@[
+        @{@"id": @"web:reload", @"title": @"再読込"},
+        @{@"id": @"feature:findInPage", @"title": @"ページ内検索"},
+        @{@"id": @"feature:sharePage", @"title": @"共有"},
+        @{@"id": @"web:bookmark", @"title": @"ブックマーク"},
+        @{@"id": @"web:desktop", @"title": @"デスクトップ表示"},
+        @{@"id": @"settings", @"title": @"設定"},
+    ]];
     return out;
 }
 static void BCSaveMyItems(NSArray<NSDictionary *> *items) {
@@ -2541,12 +3436,26 @@ static UITableViewCell *BCBaseCell(UITableViewCellStyle style) {
 @property (nonatomic, strong) NSArray<NSString *> *categories;
 @property (nonatomic, strong) NSDictionary<NSString *, NSArray<NSDictionary *> *> *byCategory;
 @property (nonatomic, strong) NSMutableSet<NSString *> *openCategories;
+@property (nonatomic, strong) NSMutableSet<NSString *> *openGroups;
 @property (nonatomic, copy) NSString *query;
 @end
 
+@interface BCAdFreeVC : UIViewController
+@end
 @interface BCSettingsVC : UITableViewController <UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate>
 @property (nonatomic, strong) NSMutableSet<NSNumber *> *openSections;
 @property (nonatomic) BOOL pickingMyIcon;
+@end
+@interface BCCursorVC : UITableViewController
+@property (nonatomic) double hue;
+@property (nonatomic) double saturation;
+@property (nonatomic) double brightness;
+@property (nonatomic, strong) BCCaretField *preview;
+@property (nonatomic, weak) UILabel *hexLabel;
+@end
+@interface BCLanguageVC : UITableViewController <UISearchBarDelegate>
+@property (nonatomic) NSInteger mode;
+@property (nonatomic, copy) NSString *query;
 @end
 @interface BCPhotoEditVC : UIViewController
 @end
@@ -2632,6 +3541,14 @@ static UITableViewCell *BCBaseCell(UITableViewCellStyle style) {
 - (instancetype)initWithURLString:(NSString *)urlString;
 @end
 
+static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
+    NSString *message, void (^onRetry)(void));
+static BOOL BCErrorInfoForAlert(NSString *title, NSString *message,
+    NSInteger *outCode, NSString **outMessage);
+static void BCClassifyNSError(NSError *error,
+    NSInteger *outCode, NSString **outMessage);
+static NSString *BCHTTPErrorMessage(NSInteger status);
+
 @interface BCBrowserVC : UIViewController
 - (NSString *)currentURLString;
 - (BCEngineSession *)currentSession;
@@ -2673,6 +3590,7 @@ static UITableViewCell *BCBaseCell(UITableViewCellStyle style) {
 @property (nonatomic, copy) NSString *injectedAddress;
 @property (nonatomic) NSInteger pickerMode;
 @property (nonatomic, strong) UIPanGestureRecognizer *addressPan;
+@property (nonatomic, strong) UITapGestureRecognizer *addressTap;
 @property (nonatomic) NSTimeInterval lastRefreshTime;
 @property (nonatomic) CGRect lastHostBounds;
 @property (nonatomic) CGFloat keyboardHeight;
@@ -3775,6 +4693,8 @@ static NSArray<NSDictionary *> *BCInstalledExtensions(void) {
             NSDictionary *manifest = BCExtensionManifest(path);
             if (!manifest) continue;
             NSString *eid = BCExtensionId(manifest, file);
+            if ([eid isEqualToString:@"baccus-store@kyrokage-ame"])
+                continue;
             if (byId[eid]) continue;
             NSString *name = manifest[@"name"];
             if (![name isKindOfClass:[NSString class]]
@@ -4051,6 +4971,59 @@ static NSString *BCBundledStoreJS(void) {
     return cached;
 }
 
+
+static void BCInstallBuiltinStoreExtension(void) {
+    NSString *storeJS = BCBundledStoreJS();
+    if (!storeJS.length) return;
+    NSDictionary *manifest = @{
+        @"manifest_version": @2,
+        @"name": @"Baccus Store",
+        @"version": @"1.0",
+        @"browser_specific_settings": @{@"gecko":
+            @{@"id": @"baccus-store@kyrokage-ame"}},
+        @"content_scripts": @[@{
+            @"matches": @[@"*://addons.mozilla.org/*",
+                @"*://chromewebstore.google.com/*",
+                @"*://chrome.google.com/webstore/*",
+                @"*://addons.opera.com/*",
+                @"*://apps.apple.com/*"],
+            @"js": @[@"bridge.js", @"store-content.js"],
+            @"run_at": @"document_start",
+            @"all_frames": @NO,
+        }],
+    };
+    NSData *manifestData = [NSJSONSerialization
+        dataWithJSONObject:manifest options:0 error:nil];
+    NSString *bridge = @"(function(){if(window.BaccusStoreBridge)return;"
+        "window.BaccusStoreBridge={postMessage:function(s){var o;"
+        "try{o=JSON.parse(s);}catch(e){o={};}"
+        "try{prompt('\\u0001BACCUS\\u0001'+JSON.stringify("
+        "{bridge:'baccusStore',body:o.body||o}));}catch(e){}}};})();";
+    NSDictionary *entries = @{
+        @"manifest.json": manifestData ?: [NSData data],
+        @"bridge.js": [bridge dataUsingEncoding:NSUTF8StringEncoding],
+        @"store-content.js":
+            [storeJS dataUsingEncoding:NSUTF8StringEncoding],
+    };
+    BCEngineRuntime *runtime = [BCEngineRuntime shared];
+    NSString *dir = runtime.extensionsDir;
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+        withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *dest = [dir stringByAppendingPathComponent:
+        @"baccus-store@kyrokage-ame.xpi"];
+    NSString *temp = [dest stringByAppendingString:@".tmp"];
+    if (!BCWriteStoredZip(entries, temp)) return;
+    NSData *newData = [NSData dataWithContentsOfFile:temp];
+    NSData *oldData = [NSData dataWithContentsOfFile:dest];
+    if ([newData isEqualToData:oldData]) {
+        [[NSFileManager defaultManager] removeItemAtPath:temp error:nil];
+        return;
+    }
+    [[NSFileManager defaultManager] removeItemAtPath:dest error:nil];
+    [[NSFileManager defaultManager] moveItemAtPath:temp
+        toPath:dest error:nil];
+}
+
 @interface BCExtensionPageVC : UIViewController <BCEngineSessionDelegate>
 @property (nonatomic, strong) NSDictionary *ext;
 @property (nonatomic, copy) NSString *pagePath;
@@ -4076,6 +5049,17 @@ static NSString *BCBundledStoreJS(void) {
     [self.view addSubview:content];
     NSString *urlString = [[BCEngineRuntime shared]
         extensionPageURLStringForId:self.ext[@"id"] path:self.pagePath];
+    BCStartupLog([NSString stringWithFormat:
+        @"extension page open id=%@ url=%@", self.ext[@"id"], urlString]);
+    UILabel *status = [[UILabel alloc] initWithFrame:CGRectMake(
+        20, 100, self.view.bounds.size.width - 40, 80)];
+    status.tag = 9950;
+    status.numberOfLines = 0;
+    status.textAlignment = NSTextAlignmentCenter;
+    status.textColor = BCMutedC();
+    status.font = [UIFont systemFontOfSize:14];
+    status.text = @"読み込み中…";
+    [self.view addSubview:status];
     [self.session loadURLString:urlString];
 }
 - (void)viewDidLayoutSubviews {
@@ -4101,6 +5085,20 @@ static NSString *BCBundledStoreJS(void) {
     if (urlString.length)
         [BCSharedOverlay().browser openURLString:urlString
             inNewTab:YES private:NO];
+}
+- (void)engineSessionDidFinishLoad:(BCEngineSession *)session {
+    [self.view viewWithTag:9950].hidden = YES;
+}
+- (void)engineSession:(BCEngineSession *)session
+    didFailWithError:(NSError *)error {
+    UILabel *status = [self.view viewWithTag:9950];
+    status.hidden = NO;
+    status.text = [NSString stringWithFormat:
+        @"ページを開けませんでした\n%@",
+        error.localizedDescription ?: @""];
+    BCStartupLog([NSString stringWithFormat:
+        @"extension page failed id=%@ error=%@",
+        self.ext[@"id"], error.localizedDescription ?: @""]);
 }
 @end
 
@@ -4185,6 +5183,84 @@ static NSMutableDictionary<NSString *, UIImage *> *BCFaviconCache(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
     return cache;
+}
+
+static UIImage *BCFaviconImageFromData(NSData *data) {
+    if (!data.length || data.length > 1024 * 1024) return nil;
+    UIImage *image = [UIImage imageWithData:data];
+    if (image) return image;
+    const unsigned char *b = data.bytes;
+    if (data.length < 22 || b[0] != 0 || b[1] != 0 || b[2] != 1 || b[3] != 0)
+        return nil;
+    NSUInteger count = b[4] | (b[5] << 8);
+    NSUInteger best = NSNotFound;
+    NSUInteger bestSize = 0;
+    for (NSUInteger i = 0; i < count; i++) {
+        NSUInteger off = 6 + i * 16;
+        if (off + 16 > data.length) break;
+        NSUInteger size = b[off + 8] | (b[off + 9] << 8)
+            | (b[off + 10] << 16) | ((NSUInteger)b[off + 11] << 24);
+        if (size > bestSize) { bestSize = size; best = off; }
+    }
+    if (best == NSNotFound) return nil;
+    NSUInteger offset = b[best + 12] | (b[best + 13] << 8)
+        | (b[best + 14] << 16) | ((NSUInteger)b[best + 15] << 24);
+    if (offset + bestSize > data.length) return nil;
+    NSData *inner = [data subdataWithRange:NSMakeRange(offset, bestSize)];
+    return [UIImage imageWithData:inner];
+}
+
+static UIImage *BCExtensionIconImage(NSDictionary *item) {
+    static NSMutableDictionary *cache = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
+    NSString *file = item[@"file"];
+    NSString *eid = item[@"id"] ?: file;
+    if (!file.length) return nil;
+    if (cache[eid]) return cache[eid];
+    NSDictionary *manifest = BCExtensionManifest(file);
+    if (!manifest) return nil;
+    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+    id icons = manifest[@"icons"];
+    if ([icons isKindOfClass:[NSDictionary class]]) {
+        NSArray *sizes = [[icons allKeys] sortedArrayUsingComparator:
+            ^NSComparisonResult(id a, id b) {
+                return [@([b integerValue]) compare:@([a integerValue])];
+            }];
+        for (id k in sizes)
+            if ([icons[k] isKindOfClass:[NSString class]])
+                [candidates addObject:icons[k]];
+    }
+    for (NSString *key in @[@"action", @"browser_action",
+            @"page_action", @"sidebar_action"]) {
+        id action = manifest[key];
+        if (![action isKindOfClass:[NSDictionary class]]) continue;
+        id icon = action[@"default_icon"];
+        if ([icon isKindOfClass:[NSString class]])
+            [candidates addObject:icon];
+        else if ([icon isKindOfClass:[NSDictionary class]]) {
+            NSArray *sizes = [[icon allKeys] sortedArrayUsingComparator:
+                ^NSComparisonResult(id a, id b) {
+                    return [@([b integerValue])
+                        compare:@([a integerValue])];
+                }];
+            for (id k in sizes)
+                if ([icon[k] isKindOfClass:[NSString class]])
+                    [candidates addObject:icon[k]];
+        }
+    }
+    NSString *prefix = BCManifestPrefix(file) ?: @"";
+    for (NSString *rel in candidates) {
+        if ([rel hasSuffix:@".svg"]) continue;
+        NSData *data = BCZipEntry(file,
+            [prefix stringByAppendingString:rel]);
+        UIImage *image = BCFaviconImageFromData(data);
+        if (image) {
+            cache[eid] = image;
+            return image;
+        }
+    }
+    return nil;
 }
 static NSString *BCHostOfUrl(NSString *url) {
     NSURL *parsed = [NSURL URLWithString:url ?: @""];
@@ -5241,7 +6317,7 @@ static void BCHaptic(void) {
         return;
     }
     NSURL *url = [NSURL URLWithString:manifestUrl];
-    NSURLSession *session = BCTorEnabled() ? BCTorSession()
+    NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
         : [NSURLSession sharedSession];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.timeoutInterval = 20;
@@ -5381,7 +6457,7 @@ static void BCHaptic(void) {
     };
     if (!iconUrl.length) { save(); return; }
     NSURL *url = [NSURL URLWithString:iconUrl];
-    NSURLSession *session = BCTorEnabled() ? BCTorSession()
+    NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
         : [NSURLSession sharedSession];
     [[session dataTaskWithURL:url
         completionHandler:^(NSData *data, NSURLResponse *response,
@@ -5659,7 +6735,7 @@ static void BCHaptic(void) {
     if ([kind isEqualToString:@"saveImage"]) {
         NSString *url = body[@"url"] ?: @"";
         NSString *format = body[@"format"] ?: @"JPEG";
-        NSURLSession *session = BCTorEnabled() ? BCTorSession()
+        NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
             : [NSURLSession sharedSession];
         [[session dataTaskWithURL:[NSURL URLWithString:url]
             completionHandler:^(NSData *data, NSURLResponse *r, NSError *e) {
@@ -7340,37 +8416,7 @@ static void BCHaptic(void) {
 }
 
 - (void)updateStoreButtonForAddress:(NSString *)address {
-    NSString *kind = [self storeKindForAddress:address ?: @""];
-    if (!kind) {
-        self.storeButton.hidden = YES;
-        return;
-    }
-    if (!self.storeButton) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-        [button setTitle:@"Baccusに追加" forState:UIControlStateNormal];
-        [button setTitleColor:BCTextC() forState:UIControlStateNormal];
-        button.titleLabel.font = [UIFont systemFontOfSize:14
-            weight:UIFontWeightSemibold];
-        button.backgroundColor = BCPanelC();
-        button.layer.cornerRadius = 12;
-        button.layer.borderWidth = 0.5;
-        button.layer.borderColor = [BCMutedC()
-            colorWithAlphaComponent:0.35].CGColor;
-        [button addTarget:self action:@selector(storeButtonTapped)
-            forControlEvents:UIControlEventTouchUpInside];
-        self.storeButton = button;
-    }
-    UIView *host = self.browser.view;
-    if (self.storeButton.superview != host) [host addSubview:self.storeButton];
-    CGFloat width = 150;
-    CGFloat y = BCBarOnTop()
-        ? host.safeAreaInsets.top + BCBarHeight() + 16
-        : host.bounds.size.height - host.safeAreaInsets.bottom
-            - BCBarHeight() - 64;
-    self.storeButton.frame = CGRectMake(
-        host.bounds.size.width - width - 16, y, width, 40);
-    self.storeButton.hidden = NO;
-    [host bringSubviewToFront:self.storeButton];
+    self.storeButton.hidden = YES;
 }
 
 - (NSString *)storeSlugForAddress:(NSString *)address marker:(NSString *)marker {
@@ -7392,7 +8438,7 @@ static void BCHaptic(void) {
         return;
     }
     __weak BCOverlay *weak = self;
-    NSURLSession *session = BCTorEnabled() ? BCTorSession()
+    NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
         : [NSURLSession sharedSession];
     NSURLSessionDataTask *task = [session
         dataTaskWithURL:url
@@ -7467,7 +8513,7 @@ static void BCHaptic(void) {
             [slug stringByAddingPercentEncodingWithAllowedCharacters:
                 NSCharacterSet.URLPathAllowedCharacterSet]];
         __weak BCOverlay *weak = self;
-        NSURLSession *session = BCTorEnabled() ? BCTorSession()
+        NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
             : [NSURLSession sharedSession];
         NSURLSessionDataTask *task = [session
             dataTaskWithURL:[NSURL URLWithString:api]
@@ -8284,14 +9330,12 @@ static void BCHaptic(void) {
 - (void)outsideTapped {
     [self.addressField resignFirstResponder];
     [self.findField resignFirstResponder];
-    [self.browser.view endEditing:YES];
 }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gr
     shouldReceiveTouch:(UITouch *)touch {
     if (gr != self.outsideTap) return YES;
     if (!self.addressField.isFirstResponder
-        && !self.findField.isFirstResponder
-        && self.keyboardHeight <= 0) return NO;
+        && !self.findField.isFirstResponder) return NO;
     for (UIView *view = touch.view; view; view = view.superview) {
         if (view == self.bar || view == self.findBar
             || view == self.sidebar) return NO;
@@ -8523,50 +9567,69 @@ static void BCHaptic(void) {
 }
 
 - (void)loadFaviconForHost:(NSString *)host imageView:(UIImageView *)imageView {
-    if (!host.length) {
+    [self loadFaviconURLString:nil host:host imageView:imageView];
+}
+- (void)loadFaviconURLString:(NSString *)faviconURL
+    host:(NSString *)host imageView:(UIImageView *)imageView {
+    if (!host.length && !faviconURL.length) {
         imageView.image = BCIcon(@"globe", 20);
         imageView.tintColor = BCMutedC();
         return;
     }
-    imageView.accessibilityIdentifier = host;
-    UIImage *cached = BCFaviconCache()[host];
+    NSString *key = host.length ? host : faviconURL;
+    imageView.accessibilityIdentifier = key;
+    UIImage *cached = BCFaviconCache()[key];
     if (cached) {
         imageView.image = cached;
         return;
     }
+    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+    if (faviconURL.length) [candidates addObject:faviconURL];
+    if (host.length) {
+        [candidates addObject:[NSString stringWithFormat:
+            @"https://%@/favicon.ico", host]];
+        [candidates addObject:[NSString stringWithFormat:
+            @"https://%@/apple-touch-icon.png", host]];
+        [candidates addObject:[NSString stringWithFormat:
+            @"https://www.google.com/s2/favicons?domain=%@&sz=128", host]];
+        [candidates addObject:[NSString stringWithFormat:
+            @"http://%@/favicon.ico", host]];
+    }
     __weak UIImageView *weakImage = imageView;
-    __weak BCOverlay *weak = self;
-    __block void (^load)(NSString *, BOOL) = nil;
-    __block __weak void (^weakLoad)(NSString *, BOOL) = nil;
-    load = ^(NSString *scheme, BOOL retry) {
-        NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:
-            @"%@://%@/favicon.ico", scheme, host]];
-        if (!url) return;
-        NSURLSession *session = BCTorEnabled() ? BCTorSession()
+    __block void (^load)(NSUInteger) = nil;
+    __block __weak void (^weakLoad)(NSUInteger) = nil;
+    load = ^(NSUInteger index) {
+        if (index >= candidates.count) return;
+        NSURL *url = [NSURL URLWithString:candidates[index]];
+        if (!url) { if (weakLoad) weakLoad(index + 1); return; }
+        NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
             : [NSURLSession sharedSession];
-        [[session dataTaskWithURL:url
+        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+        req.timeoutInterval = 10;
+        [[session dataTaskWithRequest:req
             completionHandler:^(NSData *data, NSURLResponse *response,
                                 NSError *error) {
-                UIImage *image = !error && data.length
-                        && data.length <= 256 * 1024
-                    ? [UIImage imageWithData:data] : nil;
+                NSInteger status = [response
+                    isKindOfClass:[NSHTTPURLResponse class]]
+                    ? [(NSHTTPURLResponse *)response statusCode] : 200;
+                UIImage *image = (!error && status < 400)
+                    ? BCFaviconImageFromData(data) : nil;
                 if (!image) {
-                    if (retry && weakLoad) weakLoad(@"http", NO);
+                    if (weakLoad) weakLoad(index + 1);
                     return;
                 }
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if (BCFaviconCache().count > 64)
+                    if (BCFaviconCache().count > 128)
                         [BCFaviconCache() removeAllObjects];
-                    BCFaviconCache()[host] = image;
+                    BCFaviconCache()[key] = image;
                     if ([weakImage.accessibilityIdentifier
-                            isEqualToString:host])
+                            isEqualToString:key])
                         weakImage.image = image;
                 });
             }] resume];
     };
-    (void)weak;
     weakLoad = load;
-    load(@"https", YES);
+    load(0);
 }
 
 - (UIButton *)tabCardForEntry:(NSDictionary *)tab width:(CGFloat)width {
@@ -8627,7 +9690,8 @@ static void BCHaptic(void) {
         favicon.image = [UIImage imageWithContentsOfFile:iconPath]
             ?: [UIImage imageNamed:@"AppIconWhite60x60@3x"];
     } else if ([url hasPrefix:@"http://"] || [url hasPrefix:@"https://"])
-        [self loadFaviconForHost:host imageView:favicon];
+        [self loadFaviconURLString:tab[@"favicon"] host:host
+            imageView:favicon];
     CGFloat badgeW = suspended ? 42 : 0;
     UILabel *title = [[UILabel alloc] initWithFrame:
         CGRectMake(46, 4, width - 46 - 34 - badgeW, 19)];
@@ -9222,7 +10286,7 @@ static void BCHaptic(void) {
         BCNum(@"baccus.my.iconSize", iconSize)));
     UIImageView *myIcon = [[UIImageView alloc] initWithFrame:
         CGRectMake((52 - myIconSize) / 2,
-            [labelMode isEqualToString:@"アイコンのみ"]
+            [labelMode isEqualToString:@"アイコンのみ"] || myIconSize > 30
                 ? (54 - myIconSize) / 2
                 : MAX(0, (30 - myIconSize) / 2),
             myIconSize, myIconSize)];
@@ -9239,7 +10303,8 @@ static void BCHaptic(void) {
     myLabel.font = [UIFont systemFontOfSize:10
         weight:myActive ? UIFontWeightSemibold : UIFontWeightRegular];
     myLabel.userInteractionEnabled = NO;
-    myLabel.hidden = [labelMode isEqualToString:@"アイコンのみ"];
+    myLabel.hidden = [labelMode isEqualToString:@"アイコンのみ"]
+        || myIconSize > 30;
     [myButton addSubview:myLabel];
     [self.sidebar addSubview:myButton];
     UIView *divider = [[UIView alloc]
@@ -9268,8 +10333,7 @@ static void BCHaptic(void) {
             : total + 12;
     }
     CGFloat contentH = MAX(viewportH, total + 12);
-    BOOL bottomAnchor = !top
-        && [self.sidebarSection isEqualToString:@"tabs"];
+    BOOL bottomAnchor = !top;
     CGFloat y = bottomAnchor ? contentH - 6 - total : 6;
     for (UIView *block in blocks) {
         CGRect frame = block.frame;
@@ -9346,7 +10410,6 @@ static void BCHaptic(void) {
 }
 
 - (void)addressPan:(UIPanGestureRecognizer *)gr {
-    if (![self tabSwipeEnabled]) return;
     CGPoint translation = [gr translationInView:self.addressField];
     CGFloat dx = translation.x;
     if (gr.state == UIGestureRecognizerStateChanged) {
@@ -9362,6 +10425,10 @@ static void BCHaptic(void) {
         self.addressField.transform = CGAffineTransformIdentity;
     }];
     if (gr.state != UIGestureRecognizerStateEnded) return;
+    if (![self tabSwipeEnabled]) {
+        if (fabs(dx) < 56) [self addressTapped];
+        return;
+    }
     if (dx < -180) {
         [self.browser newTab];
     } else if (dx <= -56) {
@@ -9524,7 +10591,7 @@ static void BCHaptic(void) {
         back.tag = 101;
         UIButton *forward = BCIconButton(@"chevron.right", self, @selector(forwardTapped));
         forward.tag = 102;
-        self.addressField = [[UITextField alloc] init];
+        self.addressField = [[BCCaretField alloc] init];
         self.addressField.font = [UIFont systemFontOfSize:15];
         self.addressField.textAlignment = NSTextAlignmentCenter;
         self.addressField.delegate = self;
@@ -9535,6 +10602,8 @@ static void BCHaptic(void) {
         self.addressField.returnKeyType = UIReturnKeyGo;
         self.addressField.clearButtonMode = UITextFieldViewModeWhileEditing;
         self.addressField.clipsToBounds = YES;
+        self.addressField.enabled = YES;
+        self.addressField.userInteractionEnabled = YES;
         UIButton *reload = BCIconButton(@"arrow.clockwise", self,
             @selector(reloadTapped));
         reload.tag = 103;
@@ -9609,6 +10678,13 @@ static void BCHaptic(void) {
         self.addressPan.cancelsTouchesInView = YES;
         self.addressPan.maximumNumberOfTouches = 1;
         [self.addressField addGestureRecognizer:self.addressPan];
+        self.addressTap = [[UITapGestureRecognizer alloc]
+            initWithTarget:self action:@selector(addressFieldTapped)];
+        self.addressTap.delegate = self;
+        self.addressTap.cancelsTouchesInView = NO;
+        self.addressTap.delaysTouchesBegan = NO;
+        self.addressTap.delaysTouchesEnded = NO;
+        [self.addressField addGestureRecognizer:self.addressTap];
         self.sidebarSection = @"tabs";
     }
     if (!self.dim) {
@@ -9675,6 +10751,9 @@ static void BCHaptic(void) {
     [[NSNotificationCenter defaultCenter] addObserver:self
         selector:@selector(keyboardWillHide:)
         name:UIKeyboardWillHideNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+        selector:@selector(extensionsChanged:)
+        name:@"BaccusExtensionsChanged" object:nil];
     [self applyStyle];
     [self refresh];
     if (!self.featureTimer) {
@@ -9695,6 +10774,12 @@ static void BCHaptic(void) {
     [self showWelcomeIfFirstLaunch];
     [[BCSyncManager shared] start];
     BCRegisterCredentialIdentities();
+}
+
+- (void)extensionsChanged:(NSNotification *)note {
+    BCInvalidateExtensionsCache();
+    if (self.sidebarOpen) [self rebuildSidebar];
+    [self refresh];
 }
 
 - (void)keyboardWillChange:(NSNotification *)note {
@@ -9724,7 +10809,9 @@ static void BCHaptic(void) {
     if ([gr isKindOfClass:[UIPanGestureRecognizer class]]
         && (gr == self.addressPan
             || [gr.view isKindOfClass:[UIButton class]])) {
-        if (gr == self.addressPan && self.addressField.isFirstResponder)
+        if (gr == self.addressPan
+            && (self.addressField.isFirstResponder
+                || ![self tabSwipeEnabled]))
             return NO;
         CGPoint translation = [(UIPanGestureRecognizer *)gr
             translationInView:gr.view];
@@ -9736,6 +10823,7 @@ static void BCHaptic(void) {
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gr
     shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+    if (gr == self.addressTap || other == self.addressTap) return YES;
     if (gr == self.addressPan || other == self.addressPan) return NO;
     if ([gr isKindOfClass:[UIPanGestureRecognizer class]]
         && [gr.view isKindOfClass:[UIButton class]]) return NO;
@@ -9750,7 +10838,9 @@ static void BCHaptic(void) {
     BCEngineSessionDelegate>
 @property (nonatomic) BOOL fallbackShown;
 @property (nonatomic) BOOL pageFinished;
+@property (nonatomic) BOOL finished;
 @property (nonatomic, strong) BCEngineSession *session;
+- (void)startTapped;
 @end
 
 @implementation BCWelcomeVC
@@ -9787,8 +10877,12 @@ static void BCHaptic(void) {
 }
 
 - (void)showFallbackOnce {
-    if (self.fallbackShown) return;
+    if (self.fallbackShown || self.pageFinished || self.finished)
+        return;
     self.fallbackShown = YES;
+    [self.session.contentView removeFromSuperview];
+    [self.session close];
+    self.session = nil;
     [self showFallback];
 }
 
@@ -9798,8 +10892,17 @@ static void BCHaptic(void) {
 
 - (void)engineSession:(BCEngineSession *)session
     didFailWithError:(NSError *)error {
-    [self.session.contentView removeFromSuperview];
-    [self showFallbackOnce];
+    NSString *failing = error.userInfo[NSURLErrorFailingURLStringErrorKey];
+    if ([failing hasPrefix:@"baccus://start"]) {
+        [self startTapped];
+        return;
+    }
+    if (!self.pageFinished) [self showFallbackOnce];
+}
+
+- (void)engineSession:(BCEngineSession *)session
+    didReceiveScriptMessageWithName:(NSString *)name body:(id)body {
+    if ([name isEqualToString:@"baccusStart"]) [self startTapped];
 }
 
 - (void)showFallback {
@@ -9838,11 +10941,15 @@ static void BCHaptic(void) {
 }
 
 - (void)closeTapped {
+    if (self.finished) return;
+    self.finished = YES;
     [self.session close];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)startTapped {
+    if (self.finished) return;
+    self.finished = YES;
     [self.session close];
     [self dismissViewControllerAnimated:YES completion:^{
         [BCSharedOverlay() welcomeFinished];
@@ -10112,7 +11219,8 @@ static void BCHaptic(void) {
             stringByAppendingPathComponent:@"AppIconWhite60x60@3x.png"];
         favicon.image = [UIImage imageWithContentsOfFile:iconPath]
             ?: [UIImage imageNamed:@"AppIconWhite60x60@3x"];
-    } else if (host.length) [BCSharedOverlay() loadFaviconForHost:host
+    } else if (host.length) [BCSharedOverlay()
+        loadFaviconURLString:tab[@"favicon"] host:host
         imageView:favicon];
     UILabel *title = [[UILabel alloc] initWithFrame:
         CGRectMake(46, 4, cell.bounds.size.width - 46 - 40, 19)];
@@ -10281,8 +11389,9 @@ static void BCHaptic(void) {
               item[@"version"] ?: @"",
               [item[@"active"] boolValue] ? @"有効" : @"無効"];
     cell.detailTextLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    cell.imageView.image = BCIcon(@"puzzlepiece", 22);
-    cell.imageView.tintColor = BCAccentC();
+    UIImage *extIcon = BCExtensionIconImage(item);
+    cell.imageView.image = extIcon ?: BCIcon(@"puzzlepiece", 22);
+    cell.imageView.tintColor = extIcon ? nil : BCAccentC();
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     return cell;
 }
@@ -10326,8 +11435,7 @@ static void BCHaptic(void) {
         } else {
             UIDocumentPickerViewController *picker =
                 [[UIDocumentPickerViewController alloc]
-                    initWithDocumentTypes:@[@"org.mozilla.xpi-extension",
-                        @"org.mozilla.xpi", @"public.zip-archive",
+                    initWithDocumentTypes:@[@"public.zip-archive",
                         @"public.data"]
                     inMode:UIDocumentPickerModeImport];
             picker.delegate = self;
@@ -10347,8 +11455,11 @@ static void BCHaptic(void) {
         NSString *name = source.lastPathComponent.length
             ? source.lastPathComponent : @"extension.xpi";
         NSString *dest = BCUniquePath(dir, name);
-        if ([[NSFileManager defaultManager] copyItemAtPath:source.path
-                toPath:dest error:nil]) {
+        BOOL scoped = [source startAccessingSecurityScopedResource];
+        BOOL copied = [[NSFileManager defaultManager]
+            copyItemAtPath:source.path toPath:dest error:nil];
+        if (scoped) [source stopAccessingSecurityScopedResource];
+        if (copied) {
             [BCSharedOverlay() installExtensionFile:dest];
         }
     }
@@ -11033,6 +12144,7 @@ static NSDictionary *BCSyncPayload(void) {
         for (NSString *key in all)
             if (([key hasPrefix:@"baccus."] || [key hasPrefix:@"rf.f."])
                 && ![key hasPrefix:@"baccus.sync."]
+                && ![key hasPrefix:@"baccus.migration."]
                 && ![key isEqualToString:@"baccus.passwords.fallback"]
                 && ![key hasPrefix:@"baccus.tor.httpsProxy"]
                 && ![key isEqualToString:@"baccus.lock.until"]
@@ -11086,6 +12198,7 @@ static void BCSyncApply(NSDictionary *p) {
         for (NSString *key in p[@"settings"])
             if (([key hasPrefix:@"baccus."] || [key hasPrefix:@"rf.f."])
                 && ![key hasPrefix:@"baccus.sync."]
+                && ![key hasPrefix:@"baccus.migration."]
                 && ![key isEqualToString:@"baccus.passwords.fallback"]
                 && ![key hasPrefix:@"baccus.tor.httpsProxy"])
                 [[NSUserDefaults standardUserDefaults]
@@ -12083,9 +13196,22 @@ static NSString *BCAnonReport(void) {
     [[[NSURLSession sharedSession] dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (err || !data) {
+            NSInteger httpStatus = [resp
+                isKindOfClass:[NSHTTPURLResponse class]]
+                ? [(NSHTTPURLResponse *)resp statusCode] : 0;
+            if (err || !data || httpStatus >= 400) {
                 weak.status = @"確認できませんでした";
                 [weak.tableView reloadData];
+                NSInteger code = 3020;
+                NSString *message = @"The update check failed.";
+                if (httpStatus >= 400) {
+                    code = httpStatus;
+                    message = BCHTTPErrorMessage(httpStatus);
+                } else if (err) {
+                    BCClassifyNSError(err, &code, &message);
+                }
+                BCShowErrorGame(weak, code, message,
+                    ^{ [weak check]; });
                 return;
             }
             id json = [NSJSONSerialization JSONObjectWithData:data
@@ -12139,6 +13265,11 @@ static NSString *BCAnonReport(void) {
             if (err || !loc) {
                 weak.status = @"ダウンロード失敗";
                 [weak.tableView reloadData];
+                NSInteger code = 3019;
+                NSString *message = @"The download failed.";
+                if (err) BCClassifyNSError(err, &code, &message);
+                BCShowErrorGame(weak, code, message,
+                    ^{ [weak downloadAndApply]; });
                 return;
             }
             NSString *dest = [BCUpdateDir()
@@ -12159,6 +13290,9 @@ static NSString *BCAnonReport(void) {
                 weak.status = @"署名検証失敗（sha256不一致）";
                 [fm removeItemAtPath:dest error:nil];
                 [weak.tableView reloadData];
+                BCShowErrorGame(weak, 3021,
+                    @"Signature verification failed.",
+                    ^{ [weak downloadAndApply]; });
                 return;
             }
             weak.status = [NSString stringWithFormat:
@@ -12252,12 +13386,125 @@ static NSString *BCAnonReport(void) {
 }
 @end
 
+
+@interface BCAdFreeVC ()
+@property (nonatomic, strong) UITextField *nameField;
+@property (nonatomic, strong) UITextField *secretField;
+@property (nonatomic, strong) UILabel *statusLabel;
+@end
+
+@implementation BCAdFreeVC
+
+- (UITextField *)fieldAtY:(CGFloat)y placeholder:(NSString *)placeholder
+                    secure:(BOOL)secure {
+    UITextField *field = [[UITextField alloc] initWithFrame:
+        CGRectMake(20, y, self.view.bounds.size.width - 40, 44)];
+    field.placeholder = placeholder;
+    field.secureTextEntry = secure;
+    field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    field.autocorrectionType = UITextAutocorrectionTypeNo;
+    field.borderStyle = UITextBorderStyleRoundedRect;
+    field.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [self.view addSubview:field];
+    return field;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"広告を消す";
+    self.view.backgroundColor = BCBgC();
+    CGFloat top = 110;
+    self.nameField = [self fieldAtY:top placeholder:@"名前" secure:NO];
+    self.secretField = [self fieldAtY:top + 56 placeholder:@"シークレット"
+        secure:YES];
+    UIButton *ok = [UIButton buttonWithType:UIButtonTypeSystem];
+    ok.frame = CGRectMake(20, top + 116,
+        self.view.bounds.size.width - 40, 46);
+    ok.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [ok setTitle:@"OK" forState:UIControlStateNormal];
+    [ok setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    ok.titleLabel.font = [UIFont systemFontOfSize:16
+        weight:UIFontWeightSemibold];
+    ok.backgroundColor = BCAccentC();
+    ok.layer.cornerRadius = 10;
+    [ok addTarget:self action:@selector(okTapped)
+        forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:ok];
+    UIButton *clear = [UIButton buttonWithType:UIButtonTypeSystem];
+    clear.frame = CGRectMake(20, top + 172,
+        self.view.bounds.size.width - 40, 44);
+    clear.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [clear setTitle:@"解除する" forState:UIControlStateNormal];
+    [clear addTarget:self action:@selector(clearTapped)
+        forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:clear];
+    self.statusLabel = [[UILabel alloc] initWithFrame:
+        CGRectMake(20, top + 226, self.view.bounds.size.width - 40, 60)];
+    self.statusLabel.numberOfLines = 0;
+    self.statusLabel.textAlignment = NSTextAlignmentCenter;
+    self.statusLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [self.view addSubview:self.statusLabel];
+    [self refreshStatus];
+}
+
+- (void)refreshStatus {
+    NSString *name = [[NSUserDefaults standardUserDefaults]
+        stringForKey:@"baccus.adfree.name"];
+    if (BCAdFreeActive()) {
+        self.statusLabel.text = [NSString stringWithFormat:
+            @"有効（%@）", name ?: @""];
+        if (name.length) self.nameField.text = name;
+    } else {
+        self.statusLabel.text = @"無効";
+    }
+}
+
+- (void)okTapped {
+    NSString *name = [self.nameField.text
+        stringByTrimmingCharactersInSet:
+            NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *secret = [self.secretField.text
+        stringByTrimmingCharactersInSet:
+            NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!name.length || !secret.length) {
+        self.statusLabel.text = @"名前とシークレットを入力してください";
+        return;
+    }
+    self.statusLabel.text = @"確認中…";
+    __weak BCAdFreeVC *weak = self;
+    BCAdKeyVerify(name, secret, ^(BOOL ok, BOOL fetched) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!fetched) {
+                weak.statusLabel.text = @"確認できませんでした（取得失敗）";
+                return;
+            }
+            if (!ok) {
+                weak.statusLabel.text = @"合っていません";
+                return;
+            }
+            BCAdKeySave(name, secret);
+            [[NSUserDefaults standardUserDefaults] setBool:YES
+                forKey:@"baccus.adfree.active"];
+            weak.secretField.text = @"";
+            [weak refreshStatus];
+        });
+    });
+}
+
+- (void)clearTapped {
+    BCAdKeyClear();
+    self.secretField.text = @"";
+    [self refreshStatus];
+}
+
+@end
+
 @implementation BCSettingsVC
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"設定";
-    self.openSections = [NSMutableSet set];
+    self.title = BCSettingsTitle();
+    self.openSections = [NSMutableSet setWithObject:@0];
     BCApplyThemeToVC(self);
     self.tableView.backgroundColor = BCBgC();
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
@@ -12339,6 +13586,11 @@ static NSString *BCAnonReport(void) {
             [[NSUserDefaults standardUserDefaults]
                 setObject:defaults[key] forKey:key];
     }
+    if (!defaults[@"baccus.migration.blurThemeStandard"]) {
+        [[NSUserDefaults standardUserDefaults]
+            removeObjectForKey:@"baccus.migration.blurThemeStandard"];
+        BCMigrateBlurTheme();
+    }
     NSData *photo = BCZipEntry(url.path, @"theme-photo.jpg");
     if (photo) [photo writeToFile:BCPhotoThemePath() atomically:YES];
     NSData *myIcon = BCZipEntry(url.path, @"my-icon.png");
@@ -12374,9 +13626,27 @@ static NSString *BCAnonReport(void) {
 }
 
 - (NSArray<NSString *> *)sectionTitles {
-    return @[@"プライバシー", @"DNS設定", @"PDF", @"性能", @"基本",
-             @"拡張機能", @"カスタム", @"見た目", @"ホームページ",
-             @"スクリプト", @"エンジン", @"同期・入力", @"About"];
+    return BCSettingsSectionTitles();
+}
+
+- (NSInteger)logicalSection:(NSInteger)section {
+    NSArray<NSNumber *> *order = @[@4, @7, @8, @0, @5, @11, @3, @2,
+                                   @1, @9, @6, @10, @12];
+    if (section < 0 || section >= (NSInteger)order.count) return section;
+    return order[section].integerValue;
+}
+
+- (NSInteger)logicalRow:(NSInteger)row section:(NSInteger)section {
+    NSArray<NSNumber *> *order = nil;
+    if (section == 7)
+        order = @[@21, @35, @37, @36, @22, @3, @0, @1, @2, @15, @23, @38,
+                  @4, @5, @11, @24, @6, @25, @26, @7, @8, @9, @10, @28,
+                  @27, @12, @13, @14, @29, @30, @31, @16, @32, @17, @18,
+                  @19, @20, @33, @34];
+    else if (section == 11)
+        order = @[@2, @3, @0, @1, @5, @4, @6, @7];
+    if (!order || row < 0 || row >= (NSInteger)order.count) return row;
+    return order[row].integerValue;
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -12386,20 +13656,20 @@ static NSString *BCAnonReport(void) {
 - (NSInteger)tableView:(UITableView *)tableView
     numberOfRowsInSection:(NSInteger)section {
     if (![self.openSections containsObject:@(section)]) return 0;
-    switch (section) {
-        case 0: return 3;
+    switch ([self logicalSection:section]) {
+        case 0: return 4;
         case 1: return 5;
         case 2: return 1;
         case 3: return 7;
-        case 4: return 8;
+        case 4: return 9;
         case 5: return 1;
         case 6: return 1;
-        case 7: return 38;
+        case 7: return 39;
         case 8: return 1;
         case 9: return 1;
         case 10: return 6;
         case 11: return 8;
-        default: return 3;
+        default: return 4;
     }
 }
 
@@ -12456,6 +13726,7 @@ static NSString *BCAnonReport(void) {
 - (NSString *)tableView:(UITableView *)tableView
     titleForFooterInSection:(NSInteger)section {
     if (![self.openSections containsObject:@(section)]) return nil;
+    section = [self logicalSection:section];
     if (section == 0)
         return @"Tor本体を同梱し、ONでSOCKS5（127.0.0.1:9050）が起動します。"
             @"Geckoのプロキシ設定でページ通信と.onion表示も"
@@ -12499,8 +13770,7 @@ static NSString *BCAnonReport(void) {
         BCApplyGeckoPrefs();
     }
     if ([sender.accessibilityIdentifier hasPrefix:@"baccus.dns."]
-        || [sender.accessibilityIdentifier isEqualToString:@"baccus.pdf.scripting"]
-        || [sender.accessibilityIdentifier isEqualToString:@"baccus.jit.off"])
+        || [sender.accessibilityIdentifier isEqualToString:@"baccus.pdf.scripting"])
         BCApplyGeckoPrefs();
     if ([sender.accessibilityIdentifier hasPrefix:@"baccus.perf."])
         [BCSharedOverlay().browser applyPerformanceSettings];
@@ -12511,7 +13781,7 @@ static NSString *BCAnonReport(void) {
             isEqualToString:@"baccus.perf.imageLight"] && sender.on) {
         BCEngineSession *session =
             [BCSharedOverlay().browser currentSession];
-        [session evaluateJavaScript:BCFeatureInjectionJS() completion:nil];
+        BCInjectFeatures(session);
     }
     [BCSharedOverlay() applyStyle];
     [self.tableView reloadData];
@@ -12654,8 +13924,8 @@ static NSString *BCAnonReport(void) {
 }
 
 - (UITableViewCell *)settingsCellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    NSInteger section = indexPath.section;
-    NSInteger row = indexPath.row;
+    NSInteger section = [self logicalSection:indexPath.section];
+    NSInteger row = [self logicalRow:indexPath.row section:section];
     if (section == 0) {
         if (row == 0) {
             UITableViewCell *cell = [self switchCell:@"Tor"
@@ -12667,11 +13937,14 @@ static NSString *BCAnonReport(void) {
         if (row == 1) {
             UITableViewCell *cell = [self switchCell:@"JITオフ"
                 key:@"baccus.jit.off"
-                detail:@"ONで新ノーJIT層で実行（再起動後に反映）"];
+                detail:@"ONでsm-nojit、OFFで通常JIT（TrollStore/デバッガ接続を自動判定・再起動後に反映）"];
             cell.imageView.image = BCIcon(@"bolt.slash", 22);
             cell.imageView.tintColor = BCAccentC();
             return cell;
         }
+        if (row == 2)
+            return [self rowCell:@"JIT状態" detail:BCJitStatusText()
+                icon:nil];
         return [self rowCell:@"Tor状態" detail:BCTorStatusText() icon:nil];
     }
     if (section == 1) {
@@ -12732,8 +14005,15 @@ static NSString *BCAnonReport(void) {
             @"trackerBlock", @"addressBarPosition", @"clearOnExit",
             @"clearCache"];
         if (row < 7) return [self featureCellForKey:keys[row]];
-        return [self rowCell:@"カスタム検索エンジン"
-            detail:BCStr(@"baccus.search.customTemplate", @"") icon:@"magnifyingglass"];
+        if (row == 7)
+            return [self rowCell:@"カスタム検索エンジン"
+                detail:BCStr(@"baccus.search.customTemplate", @"") icon:@"magnifyingglass"];
+        return [self rowCell:@"言語"
+            detail:[NSString stringWithFormat:@"%@・Web %@",
+                BCLanguageName(BCUILanguage()),
+                BCWebLanguage().length
+                    ? BCLanguageName(BCWebLanguage()) : @"表示言語と同じ"]
+            icon:@"globe"];
     }
     if (section == 5) {
         NSUInteger count = BCInstalledExtensions().count;
@@ -12916,6 +14196,10 @@ static NSString *BCAnonReport(void) {
                     key:@"baccus.my.iconSize" min:16 max:48
                     value:BCNum(@"baccus.my.iconSize", 22)
                     format:@"%.0f"];
+            case 38:
+                return [self rowCell:@"カーソル"
+                    detail:BCCursorHex().length ? BCCursorHex()
+                        : @"アクセントカラー" icon:nil];
             default: {
                 NSString *accent = [[NSUserDefaults standardUserDefaults]
                     stringForKey:@"baccus.style.accent"];
@@ -12980,6 +14264,9 @@ static NSString *BCAnonReport(void) {
             icon:@"globe"];
     if (row == 1)
         return [self rowCell:@"GitHub" detail:nil icon:@"globe"];
+    if (row == 2)
+        return [self rowCell:@"広告を消す"
+            detail:BCAdFreeActive() ? @"有効" : @"無効" icon:@"eye.slash"];
     return [self rowCell:@"ログをコピー" detail:nil icon:@"doc.on.doc"];
 }
 
@@ -13045,10 +14332,10 @@ static NSString *BCAnonReport(void) {
 - (void)tableView:(UITableView *)tableView
     didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    NSInteger section = indexPath.section;
-    NSInteger row = indexPath.row;
+    NSInteger section = [self logicalSection:indexPath.section];
+    NSInteger row = [self logicalRow:indexPath.row section:section];
     __weak BCSettingsVC *weak = self;
-    if (section == 0 && row == 2) {
+    if (section == 0 && row == 3) {
         if ([[NSUserDefaults standardUserDefaults]
                 boolForKey:@"baccus.tor.enabled"]) BCTorStart();
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
@@ -13097,6 +14384,14 @@ static NSString *BCAnonReport(void) {
         [ac addAction:[UIAlertAction actionWithTitle:@"キャンセル"
             style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:ac animated:YES completion:nil];
+    } else if (section == 4 && row == 8) {
+        BCLanguageVC *vc = [[BCLanguageVC alloc]
+            initWithStyle:UITableViewStyleInsetGrouped];
+        [self.navigationController pushViewController:vc animated:YES];
+    } else if (section == 7 && row == 38) {
+        BCCursorVC *vc = [[BCCursorVC alloc]
+            initWithStyle:UITableViewStyleInsetGrouped];
+        [self.navigationController pushViewController:vc animated:YES];
     } else if (section == 5) {
         BCExtensionsVC *vc = [[BCExtensionsVC alloc]
             initWithStyle:UITableViewStyleInsetGrouped];
@@ -13283,9 +14578,12 @@ static NSString *BCAnonReport(void) {
             [self.tableView reloadData];
         }
         if (vc) [self.navigationController pushViewController:vc animated:YES];
-    } else if (section == 12 && row == 2) {
+    } else if (section == 12 && row == 3) {
         [UIPasteboard generalPasteboard].string = BCLogReport();
         BCStartupLog(@"log copied from settings");
+    } else if (section == 12 && row == 2) {
+        BCAdFreeVC *vc = [[BCAdFreeVC alloc] init];
+        [self.navigationController pushViewController:vc animated:YES];
     } else if (section == 12 && row == 1) {
         [self githubTapped];
     } else if (section == 12 && row == 0) {
@@ -13342,6 +14640,7 @@ static NSString *BCAnonReport(void) {
     [self.tableView reloadData];
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    self.pickingMyIcon = NO;
     [picker dismissViewControllerAnimated:YES completion:nil];
 }
 - (void)pickAlternateIcon {
@@ -13358,7 +14657,7 @@ static NSString *BCAnonReport(void) {
         alertControllerWithTitle:@"アプリアイコン" message:nil
         preferredStyle:UIAlertControllerStyleActionSheet];
     NSArray *icons = @[
-        @[@"ホワイト", [NSNull null]],
+        @[@"ホワイト", @"White"],
         @[@"ブルー", @"Blue"],
         @[@"ダーク", @"Dark"],
         @[@"モノクロ", @"Mono"],
@@ -13487,6 +14786,313 @@ static NSString *BCAnonReport(void) {
             [weak.tableView reloadData];
         });
     }
+}
+
+@end
+
+@implementation BCCursorVC
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"カーソル";
+    BCApplyThemeToVC(self);
+    self.tableView.backgroundColor = BCBgC();
+    CGFloat hue = 0, sat = 0, bright = 0, alpha = 0;
+    [BCCursorC() getHue:&hue saturation:&sat brightness:&bright
+        alpha:&alpha];
+    self.hue = hue * 360;
+    self.saturation = sat * 100;
+    self.brightness = bright * 100;
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return 3;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView
+    numberOfRowsInSection:(NSInteger)section {
+    return section == 0 ? 1 : section == 1 ? 4 : 2;
+}
+
+- (NSString *)tableView:(UITableView *)tableView
+    titleForHeaderInSection:(NSInteger)section {
+    return section == 0 ? @"プレビュー"
+        : section == 1 ? @"色と太さ" : @"カラーコード";
+}
+
+- (NSString *)hexString {
+    UIColor *color = [UIColor colorWithHue:self.hue / 360.0
+        saturation:self.saturation / 100.0
+        brightness:self.brightness / 100.0 alpha:1];
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    [color getRed:&r green:&g blue:&b alpha:&a];
+    return [NSString stringWithFormat:@"#%02x%02x%02x",
+        (int)round(r * 255), (int)round(g * 255), (int)round(b * 255)];
+}
+
+- (void)applyCursor {
+    BCStore(@"baccus.cursor.color", [self hexString]);
+    self.preview.tintColor = BCCursorC();
+    [self.preview refreshCaret];
+    [BCSharedOverlay() applyStyle];
+}
+
+- (UITableViewCell *)sliderCell:(NSString *)title tag:(NSInteger)tag
+    min:(float)min max:(float)max value:(double)value
+    format:(NSString *)format {
+    UITableViewCell *cell = BCBaseCell(UITableViewCellStyleValue1);
+    cell.textLabel.text = title;
+    cell.detailTextLabel.text = [NSString stringWithFormat:format, value];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    UISlider *slider = [[UISlider alloc]
+        initWithFrame:CGRectMake(0, 0, 150, 32)];
+    slider.minimumValue = min;
+    slider.maximumValue = max;
+    slider.value = (float)value;
+    slider.tag = tag;
+    slider.minimumTrackTintColor = BCCursorC();
+    [slider addTarget:self action:@selector(cursorSliderChanged:)
+        forControlEvents:UIControlEventValueChanged];
+    cell.accessoryView = slider;
+    return cell;
+}
+
+- (void)cursorSliderChanged:(UISlider *)sender {
+    if (sender.tag == 0) self.hue = sender.value;
+    else if (sender.tag == 1) self.saturation = sender.value;
+    else if (sender.tag == 2) self.brightness = sender.value;
+    else BCStore(@"baccus.cursor.width", @(sender.value));
+    UIView *view = sender.superview;
+    while (view && ![view isKindOfClass:[UITableViewCell class]])
+        view = view.superview;
+    UITableViewCell *cell = (UITableViewCell *)view;
+    cell.detailTextLabel.text = sender.tag == 3
+        ? [NSString stringWithFormat:@"%.1f", sender.value]
+        : [NSString stringWithFormat:@"%.0f", sender.value];
+    [self applyCursor];
+    self.hexLabel.text = [self hexString];
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView
+         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section == 0) {
+        UITableViewCell *cell = BCBaseCell(UITableViewCellStyleDefault);
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        if (!self.preview) {
+            self.preview = [[BCCaretField alloc] initWithFrame:
+                CGRectMake(16, 4, tableView.bounds.size.width - 32, 36)];
+            self.preview.text = @"カーソル";
+            self.preview.font = [UIFont systemFontOfSize:17];
+            self.preview.textColor = BCTextC();
+            self.preview.autoresizingMask =
+                UIViewAutoresizingFlexibleWidth;
+        }
+        self.preview.tintColor = BCCursorC();
+        [cell.contentView addSubview:self.preview];
+        return cell;
+    }
+    if (indexPath.section == 1) {
+        switch (indexPath.row) {
+            case 0:
+                return [self sliderCell:@"色相" tag:0 min:0 max:360
+                    value:self.hue format:@"%.0f"];
+            case 1:
+                return [self sliderCell:@"鮮やかさ" tag:1 min:0 max:100
+                    value:self.saturation format:@"%.0f"];
+            case 2:
+                return [self sliderCell:@"明るさ" tag:2 min:0 max:100
+                    value:self.brightness format:@"%.0f"];
+            default:
+                return [self sliderCell:@"太さ" tag:3 min:1 max:8
+                    value:BCNum(@"baccus.cursor.width", 2)
+                    format:@"%.1f"];
+        }
+    }
+    UITableViewCell *cell = BCBaseCell(UITableViewCellStyleValue1);
+    if (indexPath.row == 0) {
+        cell.textLabel.text = @"カラーコード";
+        cell.detailTextLabel.text = BCCursorHex().length
+            ? BCCursorHex() : [self hexString];
+        self.hexLabel = cell.detailTextLabel;
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    } else {
+        cell.textLabel.text = @"標準に戻す";
+        cell.detailTextLabel.text = @"アクセントカラー・太さ2";
+    }
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView
+    didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section != 2) return;
+    if (indexPath.row == 1) {
+        BCStore(@"baccus.cursor.color", nil);
+        BCStore(@"baccus.cursor.width", nil);
+        [BCSharedOverlay() applyStyle];
+        [self viewDidLoad];
+        [self.tableView reloadData];
+        return;
+    }
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:@"カラーコード"
+        message:@"#rrggbb の形で入力"
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak BCCursorVC *weak = self;
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = BCCursorHex().length ? BCCursorHex() : [weak hexString];
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+    }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"保存"
+        style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            NSString *value = [ac.textFields.firstObject.text
+                stringByTrimmingCharactersInSet:
+                    NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            if (!BCValidHexColor(value)) return;
+            if (![value hasPrefix:@"#"]) value = [@"#" stringByAppendingString:value];
+            BCStore(@"baccus.cursor.color", value.lowercaseString);
+            [weak viewDidLoad];
+            [BCSharedOverlay() applyStyle];
+            [weak.tableView reloadData];
+        }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"キャンセル"
+        style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+@end
+
+@implementation BCLanguageVC
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.mode == 1 ? @"表示言語"
+        : self.mode == 2 ? @"Web言語" : @"言語";
+    BCApplyThemeToVC(self);
+    self.tableView.backgroundColor = BCBgC();
+    self.query = @"";
+    if (self.mode) {
+        UISearchBar *search = [[UISearchBar alloc]
+            initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 52)];
+        search.placeholder = @"検索";
+        search.delegate = self;
+        search.searchBarStyle = UISearchBarStyleMinimal;
+        search.barTintColor = BCBgC();
+        search.tintColor = BCAccentC();
+        search.backgroundColor = BCBgC();
+        self.tableView.tableHeaderView = search;
+    }
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)text {
+    self.query = text ?: @"";
+    [self.tableView reloadData];
+}
+
+- (NSArray<NSArray<NSString *> *> *)visibleLanguages {
+    if (!self.query.length) return BCLanguages();
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSArray<NSString *> *row in BCLanguages())
+        if ([row[0] localizedCaseInsensitiveContainsString:self.query]
+            || [row[1] localizedCaseInsensitiveContainsString:self.query]
+            || [row[2] localizedCaseInsensitiveContainsString:self.query])
+            [out addObject:row];
+    return out;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView
+    numberOfRowsInSection:(NSInteger)section {
+    if (!self.mode) return 3;
+    return (NSInteger)[self visibleLanguages].count + 1;
+}
+
+- (NSString *)tableView:(UITableView *)tableView
+    titleForFooterInSection:(NSInteger)section {
+    if (self.mode == 1)
+        return @"表示言語はアプリの再起動後に全体へ反映されます。"
+            @"Web言語を未設定の場合は表示言語をサイトにも使います。";
+    if (self.mode == 2)
+        return @"サイトへ送る言語（Accept-Language）と"
+            @"翻訳先言語に使います。";
+    return nil;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView
+         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = BCBaseCell(UITableViewCellStyleSubtitle);
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if (!self.mode) {
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        if (indexPath.row == 0) {
+            cell.textLabel.text = @"表示言語";
+            NSString *stored = [defaults stringForKey:@"baccus.language.ui"];
+            cell.detailTextLabel.text = stored.length
+                ? [NSString stringWithFormat:@"%@（%@）",
+                    BCLanguageName(stored), stored]
+                : [NSString stringWithFormat:@"システム（%@）",
+                    BCUILanguage()];
+        } else if (indexPath.row == 1) {
+            cell.textLabel.text = @"Web言語";
+            NSString *stored = [defaults stringForKey:@"baccus.language.web"];
+            cell.detailTextLabel.text = stored.length
+                ? [NSString stringWithFormat:@"%@（%@）",
+                    BCLanguageName(stored), stored]
+                : @"表示言語と同じ";
+        } else {
+            cell.textLabel.text = @"サイトへ送る言語";
+            cell.detailTextLabel.text = BCAcceptLanguages();
+            cell.accessoryType = UITableViewCellAccessoryNone;
+            cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        }
+        return cell;
+    }
+    NSString *key = self.mode == 1
+        ? @"baccus.language.ui" : @"baccus.language.web";
+    NSString *stored = [defaults stringForKey:key] ?: @"";
+    if (indexPath.row == 0) {
+        cell.textLabel.text = self.mode == 1 ? @"システム" : @"表示言語と同じ";
+        cell.detailTextLabel.text = self.mode == 1
+            ? [NSLocale preferredLanguages].firstObject : BCUILanguage();
+        cell.accessoryType = stored.length
+            ? UITableViewCellAccessoryNone : UITableViewCellAccessoryCheckmark;
+        return cell;
+    }
+    NSArray<NSString *> *row =
+        [self visibleLanguages][indexPath.row - 1];
+    cell.textLabel.text = row[2];
+    cell.detailTextLabel.text =
+        [NSString stringWithFormat:@"%@・%@", row[1], row[0]];
+    cell.accessoryType = [stored isEqualToString:row[0]]
+        ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView
+    didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (!self.mode) {
+        if (indexPath.row > 1) return;
+        BCLanguageVC *vc = [[BCLanguageVC alloc]
+            initWithStyle:UITableViewStyleInsetGrouped];
+        vc.mode = indexPath.row + 1;
+        [self.navigationController pushViewController:vc animated:YES];
+        return;
+    }
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSString *key = self.mode == 1
+        ? @"baccus.language.ui" : @"baccus.language.web";
+    if (indexPath.row == 0) {
+        [defaults removeObjectForKey:key];
+        if (self.mode == 1) [defaults removeObjectForKey:@"AppleLanguages"];
+    } else {
+        NSString *code = [self visibleLanguages][indexPath.row - 1][0];
+        [defaults setObject:code forKey:key];
+        if (self.mode == 1)
+            [defaults setObject:@[code] forKey:@"AppleLanguages"];
+    }
+    BCApplyGeckoPrefs();
+    [self.tableView reloadData];
 }
 
 @end
@@ -13993,7 +15599,7 @@ static NSString *BCAnonReport(void) {
         [self.tableView reloadData];
         return;
     }
-    NSURLSession *session = BCTorEnabled() ? BCTorSession()
+    NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
         : [NSURLSession sharedSession];
     __weak BCRssVC *weak = self;
     [[session dataTaskWithURL:url
@@ -14164,6 +15770,7 @@ static NSString *BCAnonReport(void) {
     self.categories = categories;
     self.byCategory = byCategory;
     self.openCategories = [NSMutableSet set];
+    self.openGroups = [NSMutableSet set];
     self.query = @"";
     self.tableView.rowHeight = 44;
     self.tableView.separatorColor =
@@ -14226,31 +15833,107 @@ static NSString *BCAnonReport(void) {
     return out;
 }
 
+- (NSArray<NSDictionary *> *)categoryGroups {
+    NSArray<NSArray *> *defs = @[
+        @[@"表示・見た目", @[@"表示", @"読書・表示", @"フォント・文字",
+            @"レイアウト", @"カスタマイズ", @"アニメーション", @"画像",
+            @"ウィジェット"]],
+        @[@"タブ・ウィンドウ", @[@"タブ動作", @"タブ表示",
+            @"ウィンドウ・分割", @"ワークスペース", @"サイドバー・パネル",
+            @"スタートページ"]],
+        @[@"検索・共有", @[@"検索", @"リンク・共有",
+            @"ブックマーク・履歴", @"翻訳・言語"]],
+        @[@"プライバシー・安全", @[@"プライバシー", @"セキュリティ",
+            @"パスワード", @"ネットワーク", @"決済", @"位置情報"]],
+        @[@"メディア・入力", @[@"音声・動画", @"読み上げ",
+            @"入力・キーボード", @"ジェスチャ", @"カメラ",
+            @"画面録画・撮影", @"ゲーム"]],
+        @[@"データ・ファイル", @[@"ファイル管理", @"データ管理",
+            @"同期・バックアップ", @"オフライン", @"印刷・PDF", @"PWA"]],
+        @[@"通知・自動化・AI", @[@"通知", @"自動化", @"AI連携",
+            @"外部連携"]],
+        @[@"軽量化・開発", @[@"軽量化・アクセシビリティ", @"開発者",
+            @"実験機能"]],
+    ];
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    NSMutableSet<NSString *> *placed = [NSMutableSet set];
+    for (NSArray *def in defs) {
+        NSMutableArray<NSString *> *cats = [NSMutableArray array];
+        for (NSString *cat in def[1]) {
+            if ([self.categories containsObject:cat]) {
+                [cats addObject:cat];
+                [placed addObject:cat];
+            }
+        }
+        if (cats.count)
+            [out addObject:@{@"name": def[0], @"categories": cats}];
+    }
+    NSMutableArray<NSString *> *rest = [NSMutableArray array];
+    for (NSString *cat in self.categories)
+        if (![placed containsObject:cat]) [rest addObject:cat];
+    if (rest.count)
+        [out addObject:@{@"name": @"その他", @"categories": rest}];
+    return out;
+}
+
+- (NSArray<NSDictionary *> *)sectionItems {
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    if (self.query.length) {
+        for (NSString *cat in [self visibleCategories])
+            [out addObject:@{@"kind": @"cat", @"name": cat}];
+        return out;
+    }
+    for (NSDictionary *group in [self categoryGroups]) {
+        [out addObject:@{@"kind": @"group", @"name": group[@"name"],
+                         @"categories": group[@"categories"]}];
+        if (![self.openGroups containsObject:group[@"name"]]) continue;
+        for (NSString *cat in group[@"categories"])
+            [out addObject:@{@"kind": @"cat", @"name": cat}];
+    }
+    return out;
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return MAX(1, (NSInteger)[self visibleCategories].count);
+    return MAX(1, (NSInteger)[self sectionItems].count);
 }
 
 - (NSInteger)tableView:(UITableView *)tableView
     numberOfRowsInSection:(NSInteger)section {
-    if (![self visibleCategories].count) return 1;
-    NSString *cat = [self visibleCategories][section];
-    if (!self.query.length && ![self.openCategories containsObject:cat]) return 0;
+    NSArray<NSDictionary *> *items = [self sectionItems];
+    if (!items.count) return 1;
+    NSDictionary *item = items[section];
+    if ([item[@"kind"] isEqualToString:@"group"]) return 0;
+    NSString *cat = item[@"name"];
+    if (!self.query.length && ![self.openCategories containsObject:cat])
+        return 0;
     return (NSInteger)[self visibleFeaturesIn:cat].count;
 }
 
 - (UIView *)tableView:(UITableView *)tableView
     viewForHeaderInSection:(NSInteger)section {
-    if (![self visibleCategories].count) return [[UIView alloc] init];
-    NSString *cat = [self visibleCategories][section];
-    BOOL open = self.query.length > 0 || [self.openCategories containsObject:cat];
+    NSArray<NSDictionary *> *items = [self sectionItems];
+    if (!items.count) return [[UIView alloc] init];
+    NSDictionary *item = items[section];
+    BOOL isGroup = [item[@"kind"] isEqualToString:@"group"];
+    NSString *name = item[@"name"];
+    BOOL open = isGroup ? [self.openGroups containsObject:name]
+        : self.query.length > 0 || [self.openCategories containsObject:name];
+    NSUInteger count = 0;
+    if (isGroup) {
+        for (NSString *cat in item[@"categories"])
+            count += [self visibleFeaturesIn:cat].count;
+    } else {
+        count = [self visibleFeaturesIn:name].count;
+    }
     BCCustomHeaderView *header = [[BCCustomHeaderView alloc] initWithFrame:
         CGRectMake(0, 0, tableView.bounds.size.width, 36)];
     header.backgroundColor = [UIColor clearColor];
     UILabel *label = [[UILabel alloc] init];
-    label.text = [NSString stringWithFormat:@"%@  %lu", cat,
-        (unsigned long)[self visibleFeaturesIn:cat].count];
-    label.textColor = BCMutedC();
-    label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    label.text = [NSString stringWithFormat:@"%@  %lu", name,
+        (unsigned long)count];
+    label.textColor = isGroup ? BCTextC() : BCMutedC();
+    label.font = [UIFont systemFontOfSize:isGroup ? 15 : 13
+        weight:UIFontWeightSemibold];
     label.lineBreakMode = NSLineBreakByTruncatingTail;
     header.label = label;
     [header addSubview:label];
@@ -14261,8 +15944,9 @@ static NSString *BCAnonReport(void) {
     header.chevron = chevron;
     [header addSubview:chevron];
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    b.accessibilityIdentifier = cat;
-    b.accessibilityLabel = cat;
+    b.accessibilityIdentifier = [NSString stringWithFormat:@"%@:%@",
+        item[@"kind"], name];
+    b.accessibilityLabel = name;
     [b addTarget:self action:@selector(headerTapped:)
         forControlEvents:UIControlEventTouchUpInside];
     header.button = b;
@@ -14277,17 +15961,27 @@ static NSString *BCAnonReport(void) {
 }
 
 - (void)headerTapped:(UIButton *)sender {
-    NSString *cat = sender.accessibilityIdentifier;
-    if ([self.openCategories containsObject:cat])
-        [self.openCategories removeObject:cat];
-    else [self.openCategories addObject:cat];
+    NSString *ident = sender.accessibilityIdentifier ?: @"";
+    BOOL isGroup = [ident hasPrefix:@"group:"];
+    NSString *name = [ident substringFromIndex:isGroup ? 6 : 4];
+    NSMutableSet<NSString *> *open = isGroup
+        ? self.openGroups : self.openCategories;
+    if ([open containsObject:name]) [open removeObject:name];
+    else [open addObject:name];
     [self.tableView reloadData];
 }
 
 - (NSDictionary *)featureAt:(NSIndexPath *)indexPath {
-    if (![self visibleCategories].count) return nil;
-    NSString *cat = [self visibleCategories][indexPath.section];
-    return [self visibleFeaturesIn:cat][indexPath.row];
+    NSArray<NSDictionary *> *items = [self sectionItems];
+    if (indexPath.section < 0
+        || indexPath.section >= (NSInteger)items.count) return nil;
+    NSDictionary *item = items[indexPath.section];
+    if (![item[@"kind"] isEqualToString:@"cat"]) return nil;
+    NSArray<NSDictionary *> *features =
+        [self visibleFeaturesIn:item[@"name"]];
+    if (indexPath.row < 0 || indexPath.row >= (NSInteger)features.count)
+        return nil;
+    return features[indexPath.row];
 }
 
 - (id)safeValueForFeature:(NSDictionary *)f {
@@ -14463,8 +16157,31 @@ static NSString *BCAnonReport(void) {
             ? BCFtpFetch(urlString) : BCGopherFetch(urlString);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (result[@"error"]) {
-                self.statusText = result[@"error"];
+                NSString *reason = result[@"error"];
+                NSInteger code = 1019;
+                NSString *message = @"The remote server returned an error.";
+                if ([reason containsString:@"URL"]) {
+                    code = 1011;
+                    message = @"The address is not a valid URL.";
+                } else if ([reason containsString:@"ログイン"]) {
+                    code = 1023;
+                    message = @"FTP login failed.";
+                } else if ([reason containsString:@"接続"]) {
+                    code = 1002;
+                    message = @"Connection refused by the server.";
+                } else if ([reason containsString:@"ダウンロード"]) {
+                    code = 3019;
+                    message = @"The download failed.";
+                } else if ([reason containsString:@"フォルダ"]
+                    || [reason containsString:@"開けません"]) {
+                    code = 2008;
+                    message = @"The file could not be opened.";
+                }
+                self.statusText = @"Failed open pages!";
                 [self.tableView reloadData];
+                __weak BCRemoteVC *weak = self;
+                BCShowErrorGame(self, code, message,
+                    ^{ [weak loadURLString:urlString]; });
             } else if (result[@"search"]) {
                 [self promptSearchForURLString:urlString];
             } else if (result[@"text"]) {
@@ -14650,6 +16367,8 @@ static NSString *BCAnonReport(void) {
 @property (nonatomic, strong) UIView *crashView;
 @property (nonatomic) BOOL crashViewShown;
 @property (nonatomic) BOOL firstTabShown;
+@property (nonatomic) BOOL engineErrorGameShown;
+@property (nonatomic, copy) NSString *lastHTTPErrorKey;
 - (void)showCurrentTab;
 - (void)showEngineBanner:(NSString *)reason;
 - (void)hideEngineBanner;
@@ -14657,6 +16376,1431 @@ static NSString *BCAnonReport(void) {
 - (void)applyUserAgentForTab:(BCTab *)tab urlString:(NSString *)urlString;
 - (void)releaseSessionOfTab:(BCTab *)tab;
 @end
+
+static const char *BCDotGlyph(unichar c) {
+    switch (c) {
+        case 'A': return "01110100011000111111100011000110001";
+        case 'B': return "11110100011000111110100011000111110";
+        case 'C': return "01110100011000010000100001000101110";
+        case 'D': return "11110100011000110001100011000111110";
+        case 'E': return "11111100001000011110100001000011111";
+        case 'F': return "11111100001000011110100001000010000";
+        case 'G': return "01110100011000010111100011000101111";
+        case 'H': return "10001100011000111111100011000110001";
+        case 'I': return "01110001000010000100001000010001110";
+        case 'J': return "00111000100001000010000101001001100";
+        case 'K': return "10001100101010011000101001001010001";
+        case 'L': return "10000100001000010000100001000011111";
+        case 'M': return "10001110111010110101100011000110001";
+        case 'N': return "10001110011010110011100011000110001";
+        case 'O': return "01110100011000110001100011000101110";
+        case 'P': return "11110100011000111110100001000010000";
+        case 'Q': return "01110100011000110001101011001001101";
+        case 'R': return "11110100011000111110101001001010001";
+        case 'S': return "01111100001000001110000010000111110";
+        case 'T': return "11111001000010000100001000010000100";
+        case 'U': return "10001100011000110001100011000101110";
+        case 'V': return "10001100011000110001100010101000100";
+        case 'W': return "10001100011000110101101011101110001";
+        case 'X': return "10001010100010000100001000101010001";
+        case 'Y': return "10001100010101000100001000010000100";
+        case 'Z': return "11111000010001000100010001000011111";
+        case '0': return "01110100011001110101110011000101110";
+        case '1': return "00100011000010000100001000010001110";
+        case '2': return "01110100010000100010001000100011111";
+        case '3': return "11111000100010000010000011000101110";
+        case '4': return "00010001100101010010111110001000010";
+        case '5': return "11111100001111000001000011000101110";
+        case '6': return "00110010001000011110100011000101110";
+        case '7': return "11111000010001000100010000100001000";
+        case '8': return "01110100011000101110100011000101110";
+        case '9': return "01110100011000101111000010001001100";
+        case '!': return "00100001000010000100001000000000100";
+        case '.': return "00000000000000000000000000000000100";
+        case ':': return "00000001000000000000000000010000000";
+        case '-': return "00000000000000011111000000000000000";
+        case '/': return "00001000100001000100010000100010000";
+        case '*': return "00100101010111000100011101010100100";
+        case '+': return "00000001000010001110001000010000000";
+        case '\'': return "00100001000100000000000000000000000";
+        case '?': return "01110100010000100010001000000000100";
+        case '(': return "00010001000100001000010000010000010";
+        case ')': return "01000001000001000010000100001000100";
+        case ',': return "00000000000000000000001000010001000";
+        default: return "00000000000000000000000000000000000";
+    }
+}
+
+static const char *BCDotSymbolRow(NSInteger symbol, NSInteger row) {
+    static const char *rows[7][7] = {
+        {"1111111", "0000011", "0000110", "0001100",
+         "0011000", "0011000", "0011000"},
+        {"0001000", "0011100", "0011100", "0111110",
+         "0111110", "1111111", "0001000"},
+        {"0000110", "0001100", "0010000", "0110011",
+         "1110111", "1110111", "0110011"},
+        {"1111111", "1000001", "1011101", "1011101",
+         "1011101", "1000001", "1111111"},
+        {"0001000", "0001000", "1111111", "0111110",
+         "0011100", "0110110", "1100011"},
+        {"0011100", "0100010", "1000100", "1001001",
+         "0010001", "0100010", "0011100"},
+        {"0001000", "0011100", "0111110", "1111111",
+         "0111110", "0011100", "0001000"},
+    };
+    return rows[MAX(0, MIN(6, symbol))][MAX(0, MIN(6, row))];
+}
+
+@interface BCDotPen : NSObject {
+    CGMutablePathRef _paths[4];
+}
+- (void)dotAt:(CGPoint)p radius:(CGFloat)r bucket:(NSInteger)b;
+- (void)lineFrom:(CGPoint)a to:(CGPoint)b pitch:(CGFloat)pitch
+    radius:(CGFloat)r bucket:(NSInteger)bucket;
+- (void)borderRect:(CGRect)rect pitch:(CGFloat)pitch radius:(CGFloat)r
+    bucket:(NSInteger)bucket phase:(NSInteger)phase;
+- (void)borderRoundedRect:(CGRect)rect corner:(CGFloat)corner
+    pitch:(CGFloat)pitch radius:(CGFloat)r bucket:(NSInteger)bucket;
+- (void)fillRoundedRect:(CGRect)rect corner:(CGFloat)corner
+    pitch:(CGFloat)pitch radius:(CGFloat)r bucket:(NSInteger)bucket;
+- (void)borderCircle:(CGPoint)center radius:(CGFloat)radius
+    pitch:(CGFloat)pitch dot:(CGFloat)r bucket:(NSInteger)bucket;
+- (void)fillCircle:(CGPoint)center radius:(CGFloat)radius
+    pitch:(CGFloat)pitch dot:(CGFloat)r bucket:(NSInteger)bucket;
+- (CGFloat)textWidth:(NSString *)text pitch:(CGFloat)pitch;
+- (void)text:(NSString *)text center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket;
+- (void)text:(NSString *)text center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket dotScale:(CGFloat)dotScale;
+- (void)symbol:(NSInteger)symbol center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket clip:(CGRect)clip;
+- (void)symbol:(NSInteger)symbol center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket clip:(CGRect)clip dotScale:(CGFloat)dotScale;
+- (void)flush:(CGContextRef)ctx inverted:(BOOL)inverted;
+@end
+
+@implementation BCDotPen
+- (instancetype)init {
+    if ((self = [super init]))
+        for (NSInteger i = 0; i < 4; i++) _paths[i] = CGPathCreateMutable();
+    return self;
+}
+- (void)dealloc {
+    for (NSInteger i = 0; i < 4; i++) CGPathRelease(_paths[i]);
+}
+- (void)dotAt:(CGPoint)p radius:(CGFloat)r bucket:(NSInteger)b {
+    CGPathAddEllipseInRect(_paths[MAX(0, MIN(3, b))],
+        NULL, CGRectMake(p.x - r, p.y - r, r * 2, r * 2));
+}
+- (void)lineFrom:(CGPoint)a to:(CGPoint)b pitch:(CGFloat)pitch
+    radius:(CGFloat)r bucket:(NSInteger)bucket {
+    CGFloat dx = b.x - a.x;
+    CGFloat dy = b.y - a.y;
+    CGFloat length = sqrt(dx * dx + dy * dy);
+    NSInteger steps = MAX(1, (NSInteger)ceil(length / pitch));
+    for (NSInteger i = 0; i <= steps; i++) {
+        CGFloat t = (CGFloat)i / steps;
+        [self dotAt:CGPointMake(a.x + dx * t, a.y + dy * t)
+            radius:r bucket:bucket];
+    }
+}
+- (void)borderRect:(CGRect)rect pitch:(CGFloat)pitch radius:(CGFloat)r
+    bucket:(NSInteger)bucket phase:(NSInteger)phase {
+    CGFloat w = rect.size.width;
+    CGFloat h = rect.size.height;
+    NSInteger nx = MAX(1, (NSInteger)round(w / pitch));
+    NSInteger ny = MAX(1, (NSInteger)round(h / pitch));
+    NSInteger index = 0;
+    for (NSInteger i = 0; i <= nx; i++, index++) {
+        CGFloat x = rect.origin.x + w * i / nx;
+        NSInteger b = phase < 0 ? bucket
+            : ((index + phase) % 3 == 0 ? 0 : 2);
+        [self dotAt:CGPointMake(x, rect.origin.y) radius:r bucket:b];
+        [self dotAt:CGPointMake(x, rect.origin.y + h) radius:r bucket:b];
+    }
+    for (NSInteger i = 1; i < ny; i++, index++) {
+        CGFloat y = rect.origin.y + h * i / ny;
+        NSInteger b = phase < 0 ? bucket
+            : ((index + phase) % 3 == 0 ? 0 : 2);
+        [self dotAt:CGPointMake(rect.origin.x, y) radius:r bucket:b];
+        [self dotAt:CGPointMake(rect.origin.x + w, y) radius:r bucket:b];
+    }
+}
+- (BOOL)insideRoundedRect:(CGPoint)p rect:(CGRect)rect
+    corner:(CGFloat)corner {
+    if (!CGRectContainsPoint(rect, p)) return NO;
+    CGFloat cx = MIN(MAX(p.x, rect.origin.x + corner),
+        rect.origin.x + rect.size.width - corner);
+    CGFloat cy = MIN(MAX(p.y, rect.origin.y + corner),
+        rect.origin.y + rect.size.height - corner);
+    CGFloat dx = p.x - cx;
+    CGFloat dy = p.y - cy;
+    return dx * dx + dy * dy <= corner * corner;
+}
+- (void)borderRoundedRect:(CGRect)rect corner:(CGFloat)corner
+    pitch:(CGFloat)pitch radius:(CGFloat)r bucket:(NSInteger)bucket {
+    CGFloat x0 = rect.origin.x;
+    CGFloat y0 = rect.origin.y;
+    CGFloat x1 = x0 + rect.size.width;
+    CGFloat y1 = y0 + rect.size.height;
+    [self lineFrom:CGPointMake(x0 + corner, y0)
+        to:CGPointMake(x1 - corner, y0) pitch:pitch radius:r bucket:bucket];
+    [self lineFrom:CGPointMake(x0 + corner, y1)
+        to:CGPointMake(x1 - corner, y1) pitch:pitch radius:r bucket:bucket];
+    [self lineFrom:CGPointMake(x0, y0 + corner)
+        to:CGPointMake(x0, y1 - corner) pitch:pitch radius:r bucket:bucket];
+    [self lineFrom:CGPointMake(x1, y0 + corner)
+        to:CGPointMake(x1, y1 - corner) pitch:pitch radius:r bucket:bucket];
+    CGPoint centers[4] = {
+        CGPointMake(x0 + corner, y0 + corner),
+        CGPointMake(x1 - corner, y0 + corner),
+        CGPointMake(x1 - corner, y1 - corner),
+        CGPointMake(x0 + corner, y1 - corner),
+    };
+    CGFloat starts[4] = {M_PI, -M_PI / 2, 0, M_PI / 2};
+    NSInteger steps = MAX(2, (NSInteger)round(corner * M_PI / 2 / pitch));
+    for (NSInteger c = 0; c < 4; c++)
+        for (NSInteger i = 0; i <= steps; i++) {
+            CGFloat a = starts[c] + (M_PI / 2) * i / steps;
+            [self dotAt:CGPointMake(centers[c].x + cos(a) * corner,
+                centers[c].y + sin(a) * corner) radius:r bucket:bucket];
+        }
+}
+- (void)fillRoundedRect:(CGRect)rect corner:(CGFloat)corner
+    pitch:(CGFloat)pitch radius:(CGFloat)r bucket:(NSInteger)bucket {
+    for (CGFloat y = rect.origin.y + pitch / 2;
+         y < rect.origin.y + rect.size.height; y += pitch)
+        for (CGFloat x = rect.origin.x + pitch / 2;
+             x < rect.origin.x + rect.size.width; x += pitch)
+            if ([self insideRoundedRect:CGPointMake(x, y) rect:rect
+                corner:corner])
+                [self dotAt:CGPointMake(x, y) radius:r bucket:bucket];
+}
+- (void)borderCircle:(CGPoint)center radius:(CGFloat)radius
+    pitch:(CGFloat)pitch dot:(CGFloat)r bucket:(NSInteger)bucket {
+    NSInteger steps = MAX(8,
+        (NSInteger)round(2 * M_PI * radius / pitch));
+    for (NSInteger i = 0; i < steps; i++) {
+        CGFloat a = 2 * M_PI * i / steps;
+        [self dotAt:CGPointMake(center.x + cos(a) * radius,
+            center.y + sin(a) * radius) radius:r bucket:bucket];
+    }
+}
+- (void)fillCircle:(CGPoint)center radius:(CGFloat)radius
+    pitch:(CGFloat)pitch dot:(CGFloat)r bucket:(NSInteger)bucket {
+    for (CGFloat y = center.y - radius; y <= center.y + radius; y += pitch)
+        for (CGFloat x = center.x - radius; x <= center.x + radius;
+             x += pitch) {
+            CGFloat dx = x - center.x;
+            CGFloat dy = y - center.y;
+            if (dx * dx + dy * dy <= radius * radius)
+                [self dotAt:CGPointMake(x, y) radius:r bucket:bucket];
+        }
+}
+- (CGFloat)textWidth:(NSString *)text pitch:(CGFloat)pitch {
+    if (!text.length) return 0;
+    return text.length * 6 * pitch - pitch;
+}
+- (void)text:(NSString *)text center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket {
+    [self text:text center:center pitch:pitch bucket:bucket dotScale:0.42];
+}
+- (void)text:(NSString *)text center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket dotScale:(CGFloat)dotScale {
+    CGFloat x = center.x - [self textWidth:text pitch:pitch] / 2;
+    CGFloat y = center.y - 3 * pitch;
+    for (NSUInteger i = 0; i < text.length; i++) {
+        unichar ch = [text characterAtIndex:i];
+        if (ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
+        const char *glyph = BCDotGlyph(ch);
+        for (NSInteger row = 0; row < 7; row++)
+            for (NSInteger col = 0; col < 5; col++)
+                if (glyph[row * 5 + col] == '1')
+                    [self dotAt:CGPointMake(x + col * pitch,
+                        y + row * pitch) radius:pitch * dotScale bucket:bucket];
+        x += 6 * pitch;
+    }
+}
+- (void)symbol:(NSInteger)symbol center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket clip:(CGRect)clip {
+    [self symbol:symbol center:center pitch:pitch bucket:bucket
+        clip:clip dotScale:0.44];
+}
+- (void)symbol:(NSInteger)symbol center:(CGPoint)center pitch:(CGFloat)pitch
+    bucket:(NSInteger)bucket clip:(CGRect)clip dotScale:(CGFloat)dotScale {
+    for (NSInteger row = 0; row < 7; row++) {
+        const char *line = BCDotSymbolRow(symbol, row);
+        for (NSInteger col = 0; col < 7; col++) {
+            if (line[col] != '1') continue;
+            CGPoint p = CGPointMake(center.x + (col - 3) * pitch,
+                center.y + (row - 3) * pitch);
+            if (!CGRectContainsPoint(CGRectInset(clip, -2, -2), p)) continue;
+            [self dotAt:p radius:pitch * dotScale bucket:bucket];
+        }
+    }
+}
+- (void)flush:(CGContextRef)ctx inverted:(BOOL)inverted {
+    CGFloat grays[4];
+    grays[0] = inverted ? 0.0 : 1.0;
+    grays[1] = inverted ? 0.45 : 0.55;
+    grays[2] = inverted ? 0.78 : 0.22;
+    grays[3] = inverted ? 1.0 : 0.0;
+    for (NSInteger i = 0; i < 4; i++) {
+        CGContextSetGrayFillColor(ctx, grays[i], 1.0);
+        CGContextAddPath(ctx, _paths[i]);
+        CGContextFillPath(ctx);
+    }
+}
+@end
+
+@interface BCDotMachineView : UIView {
+    double _pos[3];
+    double _speed[3];
+    double _stopFrom[3];
+    double _stopTo[3];
+    double _stopT[3];
+    double _reelFlashUntil[3];
+    NSInteger _reelState[3];
+    NSInteger _target[3];
+    double _time;
+    double _bonusUntil;
+    double _shakeUntil;
+    double _leverUntil;
+    double _lampFlashUntil;
+    NSInteger _plays;
+    NSInteger _wins;
+    NSInteger _bonus;
+    NSInteger _flag;
+    NSInteger _role;
+    NSInteger _credit;
+    NSInteger _payout;
+    NSInteger _payoutShown;
+    NSInteger _pressed;
+    NSInteger _whyStage;
+    BOOL _lampOn;
+    BOOL _lampPre;
+    NSString *_status;
+    NSMutableArray<NSMutableDictionary *> *_particles;
+    NSTimer *_timer;
+}
+@property (nonatomic) NSInteger errorCode;
+@property (nonatomic, copy) NSString *errorMessage;
+@property (nonatomic, copy) void (^onRetry)(void);
+@property (nonatomic, copy) void (^onClose)(void);
+- (void)stopTimer;
+@end
+
+static const NSInteger BCReelStrip[3][21] = {
+    {2, 1, 6, 5, 1, 2, 4, 6, 5, 1, 0, 6, 2, 5, 1, 6, 3, 5, 2, 1, 6},
+    {6, 5, 1, 2, 6, 4, 5, 1, 6, 2, 5, 0, 6, 1, 5, 2, 6, 3, 5, 1, 6},
+    {5, 6, 1, 4, 2, 6, 5, 1, 6, 2, 5, 6, 1, 0, 5, 6, 2, 3, 1, 5, 6},
+};
+
+@implementation BCDotMachineView
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        self.backgroundColor = [UIColor blackColor];
+        self.contentMode = UIViewContentModeRedraw;
+        self.multipleTouchEnabled = NO;
+        _pos[0] = 10;
+        _pos[1] = 11;
+        _pos[2] = 13;
+        _status = @"PAGE ERROR";
+        _credit = 50;
+        _target[0] = _target[1] = _target[2] = -1;
+        _particles = [NSMutableArray array];
+        self.isAccessibilityElement = YES;
+        self.accessibilityLabel = @"LUCKY SEVEN. PAGE ERROR.";
+        self.accessibilityCustomActions = @[
+            [[UIAccessibilityCustomAction alloc] initWithName:@"WHY"
+                target:self selector:@selector(accessibilityWhy)],
+            [[UIAccessibilityCustomAction alloc] initWithName:@"SPIN"
+                target:self selector:@selector(accessibilitySpin)],
+            [[UIAccessibilityCustomAction alloc] initWithName:@"STOP 1"
+                target:self selector:@selector(accessibilityStop0)],
+            [[UIAccessibilityCustomAction alloc] initWithName:@"STOP 2"
+                target:self selector:@selector(accessibilityStop1)],
+            [[UIAccessibilityCustomAction alloc] initWithName:@"STOP 3"
+                target:self selector:@selector(accessibilityStop2)],
+            [[UIAccessibilityCustomAction alloc] initWithName:@"RETRY"
+                target:self selector:@selector(accessibilityRetry)],
+            [[UIAccessibilityCustomAction alloc] initWithName:@"CLOSE"
+                target:self selector:@selector(accessibilityClose)],
+        ];
+    }
+    return self;
+}
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window && !_timer)
+        _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 30.0
+            target:self selector:@selector(tick) userInfo:nil repeats:YES];
+    if (!self.window) [self stopTimer];
+}
+- (void)stopTimer {
+    [_timer invalidate];
+    _timer = nil;
+}
+- (BOOL)allStopped {
+    return _reelState[0] == 0 && _reelState[1] == 0 && _reelState[2] == 0;
+}
+- (void)haptic:(NSInteger)style {
+    if (@available(iOS 10.0, *)) {
+        UIImpactFeedbackGenerator *generator =
+            [[UIImpactFeedbackGenerator alloc]
+                initWithStyle:(UIImpactFeedbackStyle)style];
+        [generator prepare];
+        [generator impactOccurred];
+    }
+}
+- (NSInteger)symbolAt:(NSInteger)reel position:(NSInteger)position {
+    NSInteger k = ((position % 21) + 21) % 21;
+    return BCReelStrip[reel][k];
+}
+- (NSInteger)centerSymbol:(NSInteger)index {
+    return [self symbolAt:index position:(NSInteger)llround(_pos[index])];
+}
+- (void)drawLottery {
+    _role = 0;
+    if (_flag) return;
+    NSInteger roll = arc4random_uniform(1000);
+    if (roll < 4) _flag = 1;
+    else if (roll < 10) _flag = 2;
+    else if (roll < 90) _role = 2;
+    else if (roll < 210) _role = 5;
+    else if (roll < 330) _role = 6;
+    else if (roll < 390) _role = 1;
+    else if (roll < 420) _role = 4;
+    _lampPre = _flag && arc4random_uniform(2) == 0;
+}
+- (void)spin {
+    if (![self allStopped]) return;
+    if (_credit < 3) _credit += 50;
+    _credit -= 3;
+    _payout = 0;
+    _payoutShown = 0;
+    _bonus = 0;
+    [self drawLottery];
+    _lampOn = _flag && _lampPre;
+    _status = _lampOn ? @"BONUS CHANCE" : @"GOOD LUCK";
+    _plays += 1;
+    _leverUntil = _time + 0.35;
+    [_particles removeAllObjects];
+    double base[3] = {10.5, 11.5, 12.5};
+    for (NSInteger i = 0; i < 3; i++) {
+        _reelState[i] = 1;
+        _target[i] = -1;
+        _speed[i] = base[i] + arc4random_uniform(60) / 100.0;
+    }
+    [self haptic:1];
+    [self setNeedsDisplay];
+}
+- (NSInteger)desiredSymbol:(NSInteger)index {
+    if (_flag == 1) return 0;
+    if (_flag == 2) return 3;
+    if (_role == 2) return index == 0 ? 2 : -1;
+    if (_role) return _role;
+    return -1;
+}
+- (void)stopReel:(NSInteger)index {
+    if (_reelState[index] != 1) return;
+    NSInteger base = (NSInteger)ceil(_pos[index] + 0.2);
+    NSInteger want = [self desiredSymbol:index];
+    NSInteger chosen = -1;
+    if (want >= 0) {
+        for (NSInteger slip = 0; slip <= 4; slip++) {
+            if ([self symbolAt:index position:base + slip] == want) {
+                chosen = base + slip;
+                break;
+            }
+        }
+    }
+    if (chosen < 0) {
+        chosen = base;
+        NSInteger avoid = -1;
+        if (!_flag && !_role && index == 0) avoid = 2;
+        if (!_flag && index == 2 && _reelState[0] == 0
+            && _reelState[1] == 0
+            && [self centerSymbol:0] == [self centerSymbol:1])
+            avoid = [self centerSymbol:0];
+        if (avoid >= 0) {
+            for (NSInteger slip = 0; slip <= 4; slip++) {
+                if ([self symbolAt:index position:base + slip] != avoid) {
+                    chosen = base + slip;
+                    break;
+                }
+            }
+        }
+    }
+    _target[index] = chosen;
+    _reelState[index] = 2;
+    _stopFrom[index] = _pos[index];
+    _stopTo[index] = chosen;
+    _stopT[index] = 0;
+    _reelFlashUntil[index] = _time + 0.3;
+    [self haptic:0];
+    [self setNeedsDisplay];
+}
+- (void)spawnParticles:(NSInteger)count {
+    for (NSInteger i = 0; i < count; i++) {
+        [_particles addObject:[@{
+            @"x": @(20 + arc4random_uniform(315)),
+            @"y": @(-(double)arc4random_uniform(220)),
+            @"vx": @((arc4random_uniform(41) - 20) / 10.0),
+            @"vy": @(90 + arc4random_uniform(130)),
+            @"kind": @(arc4random_uniform(2)),
+        } mutableCopy]];
+    }
+}
+- (void)finish {
+    NSInteger a = [self centerSymbol:0];
+    NSInteger b = [self centerSymbol:1];
+    NSInteger c = [self centerSymbol:2];
+    _bonus = 0;
+    if (a == 0 && b == 0 && c == 0) {
+        _bonus = 3;
+        _payout = 300;
+        _status = @"BIG BONUS!";
+    } else if (a == 3 && b == 3 && c == 3) {
+        _bonus = 2;
+        _payout = 120;
+        _status = @"REG BONUS!";
+    } else if (a == b && b == c && a == 1) {
+        _bonus = 1;
+        _payout = 14;
+        _status = @"BELL BONUS";
+    } else if (a == b && b == c && a == 4) {
+        _bonus = 1;
+        _payout = 20;
+        _status = @"STAR BONUS";
+    } else if (a == b && b == c && a == 6) {
+        _bonus = 1;
+        _payout = 8;
+        _status = @"GRAPE BONUS";
+    } else if (a == b && b == c && a == 5) {
+        _bonus = 1;
+        _payout = 3;
+        _status = @"REPLAY";
+    } else if (a == 2) {
+        _bonus = 1;
+        _payout = 4;
+        _status = @"CHERRY BONUS";
+    } else if (_flag) {
+        _status = @"BONUS CHANCE";
+    } else {
+        _status = @"TRY AGAIN";
+    }
+    if (_bonus >= 2) {
+        _flag = 0;
+        _lampOn = YES;
+        _lampFlashUntil = _time + 4.5;
+    } else if (_flag && !_lampOn) {
+        _lampOn = YES;
+        _lampFlashUntil = _time + 1.2;
+    }
+    if (_bonus > 0) {
+        _wins += 1;
+        _credit += _payout;
+        _bonusUntil = _time + (_bonus == 1 ? 2.6 : 4.5);
+        [self spawnParticles:_bonus == 3 ? 90 : _bonus == 2 ? 60 : 32];
+        if (_bonus >= 2) _shakeUntil = _time + 0.5;
+        [self haptic:2];
+        __weak BCDotMachineView *weak = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+            (int64_t)(0.28 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [weak haptic:2];
+        });
+    }
+    self.accessibilityLabel =
+        [NSString stringWithFormat:@"LUCKY SEVEN. %@.", _status];
+}
+- (void)tick {
+    double dt = 1.0 / 30.0;
+    _time += dt;
+    BOOL finished = NO;
+    for (NSInteger i = 0; i < 3; i++) {
+        if (_reelState[i] == 1) {
+            _pos[i] += _speed[i] * dt;
+            if (_pos[i] > 2100) _pos[i] -= 2100;
+        } else if (_reelState[i] == 2) {
+            _stopT[i] += dt / 0.38;
+            if (_stopT[i] >= 1) {
+                _pos[i] = _stopTo[i];
+                _reelState[i] = 0;
+                finished = YES;
+            } else {
+                double t = _stopT[i] - 1;
+                double ease = 1 + 2.2 * t * t * t + 1.2 * t * t;
+                _pos[i] = _stopFrom[i]
+                    + (_stopTo[i] - _stopFrom[i]) * ease;
+            }
+        }
+    }
+    if (finished && [self allStopped]) [self finish];
+    if (_payoutShown < _payout && [self allStopped])
+        _payoutShown = MIN(_payout, _payoutShown + 2);
+    NSMutableArray *dead = [NSMutableArray array];
+    for (NSMutableDictionary *p in _particles) {
+        p[@"x"] = @([p[@"x"] doubleValue] + [p[@"vx"] doubleValue] * dt);
+        p[@"y"] = @([p[@"y"] doubleValue] + [p[@"vy"] doubleValue] * dt);
+        if ([p[@"y"] doubleValue] > 650) [dead addObject:p];
+    }
+    [_particles removeObjectsInArray:dead];
+    if (_bonus > 0 && _time > _bonusUntil) _bonus = 0;
+    [self setNeedsDisplay];
+}
+- (CGRect)reelRect:(NSInteger)index {
+    return CGRectMake(36 + index * 98, 216, 87, 172);
+}
+- (CGPoint)stopCenter:(NSInteger)index {
+    return CGPointMake(79.5 + index * 98, 434);
+}
+- (CGRect)spinRect {
+    return CGRectMake(78, 470, 199, 44);
+}
+- (CGRect)retryRect {
+    return CGRectMake(36, 576, 138, 44);
+}
+- (CGRect)closeRect {
+    return CGRectMake(181, 576, 138, 44);
+}
+- (NSString *)errorSuffix {
+    if (_whyStage == 1)
+        return [NSString stringWithFormat:@"%ld", (long)self.errorCode];
+    if (_whyStage == 2) return self.errorMessage ?: @"Unknown error.";
+    return @"Why?";
+}
+- (NSArray<NSString *> *)errorLines {
+    NSString *full = [@"Failed open pages! "
+        stringByAppendingString:[self errorSuffix]];
+    if (_whyStage != 2) return @[full];
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    NSString *line = @"";
+    for (NSString *word in [full componentsSeparatedByString:@" "]) {
+        NSString *next = line.length
+            ? [line stringByAppendingFormat:@" %@", word] : word;
+        if (next.length > 27 && line.length) {
+            [lines addObject:line];
+            line = word;
+        } else line = next;
+    }
+    if (line.length) [lines addObject:line];
+    while (lines.count > 3) [lines removeLastObject];
+    return lines;
+}
+- (void)drawErrorLine:(BCDotPen *)pen {
+    NSArray<NSString *> *lines = [self errorLines];
+    if (lines.count == 1) {
+        [pen text:lines[0] center:CGPointMake(177.5, 552)
+            pitch:2.05 bucket:0];
+        return;
+    }
+    CGFloat y = 552 - (lines.count - 1) * 7;
+    for (NSString *line in lines) {
+        [pen text:line center:CGPointMake(177.5, y)
+            pitch:1.75 bucket:0];
+        y += 14;
+    }
+}
+- (CGRect)whyRect {
+    if (_whyStage == 2) return CGRectMake(28, 530, 299, 42);
+    NSString *full = [self errorLines][0];
+    BCDotPen *pen = [[BCDotPen alloc] init];
+    CGFloat width = [pen textWidth:full pitch:2.05];
+    CGFloat prefix = [pen textWidth:@"Failed open pages! " pitch:2.05];
+    CGFloat x = 177.5 - width / 2 + prefix;
+    CGFloat suffix = MAX(44, width - prefix + 12);
+    return CGRectMake(x - 6, 536, suffix, 32);
+}
+- (void)advanceWhy {
+    if (_whyStage == 0) {
+        _whyStage = 1;
+    } else if (_whyStage == 1) {
+        _whyStage = 2;
+    } else {
+        [UIPasteboard generalPasteboard].string =
+            [NSString stringWithFormat:@"%ld %@",
+                (long)self.errorCode,
+                self.errorMessage ?: @"Unknown error."];
+        _whyStage = 0;
+    }
+    [self haptic:0];
+    [self setNeedsDisplay];
+}
+- (void)drawRect:(CGRect)rect {
+    BOOL bonusActive = _bonus > 0 && _time < _bonusUntil;
+    BOOL inverted = bonusActive && _bonus >= 2
+        && _time < _bonusUntil - 3.3
+        && (NSInteger)(_time * 7) % 2 == 0;
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    CGContextSetGrayFillColor(ctx, inverted ? 1.0 : 0.0, 1.0);
+    CGContextFillRect(ctx, rect);
+    CGFloat scale = MIN(rect.size.width / 355.0, rect.size.height / 640.0);
+    CGContextTranslateCTM(ctx,
+        (rect.size.width - 355 * scale) / 2,
+        (rect.size.height - 640 * scale) / 2);
+    CGContextScaleCTM(ctx, scale, scale);
+    if (_time < _shakeUntil) {
+        double decay = (_shakeUntil - _time) / 0.5;
+        CGContextTranslateCTM(ctx, sin(_time * 95) * 3.5 * decay,
+            cos(_time * 83) * 2.0 * decay);
+    }
+    BCDotPen *pen = [[BCDotPen alloc] init];
+    BOOL spinning = ![self allStopped];
+    NSInteger chaseSpeed = bonusActive ? 14 : spinning ? 8 : 3;
+    NSInteger phase = (NSInteger)(_time * chaseSpeed);
+    [pen borderRect:CGRectMake(8, 8, 339, 624) pitch:9 radius:2.7
+        bucket:0 phase:-1];
+    [pen borderRect:CGRectMake(17, 17, 321, 606) pitch:9 radius:2.2
+        bucket:2 phase:phase];
+    [pen borderRect:CGRectMake(28, 28, 299, 46) pitch:8 radius:2.3
+        bucket:0 phase:-1];
+    [pen text:@"* LUCKY SEVEN *" center:CGPointMake(177.5, 51)
+        pitch:3.0 bucket:0];
+    BOOL lampLit = _lampOn;
+    if (_time < _lampFlashUntil)
+        lampLit = (NSInteger)(_time * 10) % 2 == 0;
+    else if (bonusActive)
+        lampLit = (NSInteger)(_time * (_bonus == 1 ? 4 : 8)) % 2 == 0;
+    else if (_flag && spinning)
+        lampLit = (NSInteger)(_time * 2) % 2 == 0;
+    CGRect lamp = CGRectMake(63, 84, 229, 84);
+    if (lampLit) {
+        [pen fillRoundedRect:CGRectMake(63, 84, 229, 58) corner:18
+            pitch:6 radius:3.0 bucket:0];
+        [pen borderRoundedRect:lamp corner:20 pitch:7 radius:2.4 bucket:0];
+        [pen text:@"Let's Go!!" center:CGPointMake(177.5, 113)
+            pitch:3.6 bucket:3 dotScale:0.66];
+        [pen text:@"CHANCE" center:CGPointMake(177.5, 155)
+            pitch:2.6 bucket:0];
+        for (NSInteger i = 0; i < 12; i++) {
+            CGFloat a = M_PI * 2 * i / 12 + _time * 2.5;
+            CGPoint inner = CGPointMake(177.5 + cos(a) * 128,
+                126 + sin(a) * 52);
+            CGPoint outer = CGPointMake(177.5 + cos(a) * 146,
+                126 + sin(a) * 62);
+            if (outer.x > 24 && outer.x < 331
+                && outer.y > 78 && outer.y < 176)
+                [pen lineFrom:inner to:outer pitch:7 radius:2.4 bucket:0];
+        }
+    } else {
+        NSInteger bucket = (NSInteger)(_time * 1.5) % 2 == 0 ? 1 : 2;
+        [pen borderRoundedRect:lamp corner:20 pitch:7 radius:2.4
+            bucket:bucket];
+        [pen text:@"Let's Go!!" center:CGPointMake(177.5, 113)
+            pitch:3.6 bucket:bucket];
+        [pen text:@"CHANCE" center:CGPointMake(177.5, 155)
+            pitch:2.6 bucket:2];
+    }
+    NSString *status = _status;
+    if (spinning) {
+        NSInteger dots = (NSInteger)(_time * 3) % 4;
+        status = [_status stringByAppendingString:
+            [@"" stringByPaddingToLength:dots withString:@"."
+                startingAtIndex:0]];
+    }
+    NSInteger statusBucket = bonusActive
+        && (NSInteger)(_time * 5) % 2 == 1 ? 1 : 0;
+    [pen text:status center:CGPointMake(177.5, 189) pitch:3.3
+        bucket:statusBucket];
+    [pen borderRect:CGRectMake(28, 208, 299, 188) pitch:8 radius:2.4
+        bucket:0 phase:bonusActive ? phase : -1];
+    [pen lineFrom:CGPointMake(32, 302) to:CGPointMake(323, 302)
+        pitch:9 radius:1.5 bucket:2];
+    [pen dotAt:CGPointMake(28, 302) radius:4.2 bucket:0];
+    [pen dotAt:CGPointMake(327, 302) radius:4.2 bucket:0];
+    [pen dotAt:CGPointMake(37, 302) radius:2.6 bucket:0];
+    [pen dotAt:CGPointMake(318, 302) radius:2.6 bucket:0];
+    for (NSInteger i = 0; i < 3; i++) {
+        CGRect reel = [self reelRect:i];
+        BOOL flash = _time < _reelFlashUntil[i];
+        [pen borderRect:reel pitch:8 radius:flash ? 2.8 : 1.8
+            bucket:flash ? 0 : 2 phase:-1];
+        if (flash)
+            [pen borderRect:CGRectInset(reel, 6, 6) pitch:8 radius:2.0
+                bucket:0 phase:-1];
+        NSInteger center = [self centerSymbol:i];
+        BOOL winning = bonusActive && _reelState[i] == 0
+            && ((_bonus >= 2 && center == [self centerSymbol:0])
+                || (_bonus == 1 && (center == [self centerSymbol:0]
+                    || (i == 0 && center == 2))));
+        if (winning && (NSInteger)(_time * 6) % 2 == 0)
+            [pen fillRoundedRect:CGRectMake(reel.origin.x + 8, 262, 71, 80)
+                corner:10 pitch:6 radius:3.0 bucket:0];
+        NSInteger base = (NSInteger)floor(_pos[i]);
+        for (NSInteger k = base - 2; k <= base + 2; k++) {
+            CGFloat y = 302 + (_pos[i] - k) * 76;
+            if (fabs(y - 302) > 112) continue;
+            NSInteger symbol = [self symbolAt:i position:k];
+            BOOL isCenter = k == (NSInteger)llround(_pos[i]);
+            NSInteger bucket = 1;
+            if (isCenter && _reelState[i] != 1) bucket = 0;
+            if (winning && isCenter
+                && (NSInteger)(_time * 6) % 2 == 0) bucket = 3;
+            CGPoint centerPoint = CGPointMake(
+                reel.origin.x + reel.size.width / 2, y);
+            if (_reelState[i] == 1) {
+                [pen symbol:symbol
+                    center:CGPointMake(centerPoint.x, y - 17) pitch:9.5
+                    bucket:2 clip:reel];
+                [pen symbol:symbol
+                    center:CGPointMake(centerPoint.x, y + 17) pitch:9.5
+                    bucket:2 clip:reel];
+            }
+            [pen symbol:symbol center:centerPoint pitch:9.5
+                bucket:bucket clip:reel
+                dotScale:bucket == 3 ? 0.62 : 0.44];
+            if (symbol == 3 && y > reel.origin.y + 30
+                && y < reel.origin.y + reel.size.height - 30)
+                [pen text:@"BAR" center:centerPoint pitch:2.8
+                    bucket:bucket];
+        }
+    }
+    for (NSInteger i = 0; i < 3; i++) {
+        CGPoint center = [self stopCenter:i];
+        BOOL enabled = _reelState[i] == 1;
+        BOOL pressed = _pressed == i + 1;
+        if (enabled && (NSInteger)(_time * 4) % 2 == 0)
+            [pen borderCircle:center radius:36 pitch:8 dot:2.2 bucket:1];
+        if (pressed)
+            [pen fillCircle:center radius:30 pitch:7 dot:3.4 bucket:0];
+        [pen borderCircle:center radius:30 pitch:7 dot:2.5
+            bucket:enabled || pressed ? 0 : 2];
+        [pen text:@"STOP" center:center pitch:2.3
+            bucket:pressed ? 3 : enabled ? 0 : 1
+            dotScale:pressed ? 0.62 : 0.42];
+        if (enabled)
+            [pen dotAt:CGPointMake(center.x, center.y - 42) radius:3.2
+                bucket:(NSInteger)(_time * 5) % 2 == 0 ? 0 : 2];
+    }
+    BOOL spinEnabled = [self allStopped];
+    BOOL spinPressed = _pressed == 4;
+    CGFloat knobY = _time < _leverUntil ? 522 : 490;
+    [pen lineFrom:CGPointMake(48, 526) to:CGPointMake(48, knobY)
+        pitch:7 radius:2.2 bucket:spinEnabled ? 0 : 2];
+    [pen borderCircle:CGPointMake(48, 530) radius:6 pitch:6 dot:2.0
+        bucket:spinEnabled ? 0 : 2];
+    if (spinPressed || _time < _leverUntil)
+        [pen fillCircle:CGPointMake(48, knobY) radius:12 pitch:6
+            dot:3.0 bucket:0];
+    [pen borderCircle:CGPointMake(48, knobY) radius:12 pitch:6.5 dot:2.4
+        bucket:spinEnabled ? 0 : 2];
+    if (spinPressed)
+        [pen fillRoundedRect:[self spinRect] corner:14 pitch:7 radius:3.4
+            bucket:0];
+    [pen borderRoundedRect:[self spinRect] corner:14 pitch:7 radius:2.5
+        bucket:spinEnabled ? 0 : 2];
+    [pen text:@"SPIN" center:CGPointMake(177.5, 492) pitch:4.2
+        bucket:spinPressed ? 3 : spinEnabled ? 0 : 2
+        dotScale:spinPressed ? 0.62 : 0.42];
+    [pen borderRect:CGRectMake(302, 476, 20, 36) pitch:7 radius:1.9
+        bucket:1 phase:-1];
+    [pen lineFrom:CGPointMake(312, 484) to:CGPointMake(312, 496)
+        pitch:5 radius:2.0 bucket:0];
+    [pen text:@"3" center:CGPointMake(312, 506) pitch:2.0 bucket:1];
+    NSString *credit = [NSString stringWithFormat:
+        @"CREDIT %03ld  PAY %03ld  WIN %03ld",
+        (long)_credit, (long)_payoutShown, (long)_wins];
+    [pen text:credit center:CGPointMake(188, 530) pitch:1.65 bucket:1];
+    [self drawErrorLine:pen];
+    NSArray<NSString *> *labels = @[@"RETRY", @"CLOSE"];
+    for (NSInteger i = 0; i < 2; i++) {
+        CGRect button = i == 0 ? [self retryRect] : [self closeRect];
+        BOOL pressed = _pressed == 5 + i;
+        if (pressed)
+            [pen fillRoundedRect:button corner:12 pitch:7 radius:3.4
+                bucket:0];
+        [pen borderRoundedRect:button corner:12 pitch:7 radius:2.4
+            bucket:0];
+        [pen text:labels[i]
+            center:CGPointMake(button.origin.x + button.size.width / 2,
+                button.origin.y + button.size.height / 2)
+            pitch:3.0 bucket:pressed ? 3 : 0
+            dotScale:pressed ? 0.62 : 0.42];
+    }
+    for (NSMutableDictionary *p in _particles) {
+        CGFloat x = [p[@"x"] doubleValue];
+        CGFloat y = [p[@"y"] doubleValue];
+        if ([p[@"kind"] integerValue] == 0) {
+            [pen borderCircle:CGPointMake(x, y) radius:6 pitch:5 dot:2.0
+                bucket:0];
+            [pen dotAt:CGPointMake(x, y) radius:1.8 bucket:1];
+        } else {
+            [pen dotAt:CGPointMake(x, y) radius:2.6 bucket:0];
+            [pen dotAt:CGPointMake(x - 6, y) radius:1.9 bucket:1];
+            [pen dotAt:CGPointMake(x + 6, y) radius:1.9 bucket:1];
+            [pen dotAt:CGPointMake(x, y - 6) radius:1.9 bucket:1];
+            [pen dotAt:CGPointMake(x, y + 6) radius:1.9 bucket:1];
+        }
+    }
+    [pen flush:ctx inverted:inverted];
+}
+- (CGPoint)designPoint:(UITouch *)touch {
+    CGPoint p = [touch locationInView:self];
+    CGFloat scale = MIN(self.bounds.size.width / 355.0,
+        self.bounds.size.height / 640.0);
+    return CGPointMake(
+        (p.x - (self.bounds.size.width - 355 * scale) / 2) / scale,
+        (p.y - (self.bounds.size.height - 640 * scale) / 2) / scale);
+}
+- (NSInteger)hitCode:(CGPoint)p {
+    if (CGRectContainsPoint([self whyRect], p)) return 7;
+    for (NSInteger i = 0; i < 3; i++) {
+        CGPoint center = [self stopCenter:i];
+        CGFloat dx = p.x - center.x;
+        CGFloat dy = p.y - center.y;
+        if (dx * dx + dy * dy <= 40 * 40 && _reelState[i] == 1)
+            return i + 1;
+    }
+    if (CGRectContainsPoint(CGRectInset([self spinRect], -6, -6), p)
+        && [self allStopped]) return 4;
+    if (CGRectContainsPoint(CGRectInset([self retryRect], -4, -4), p))
+        return 5;
+    if (CGRectContainsPoint(CGRectInset([self closeRect], -4, -4), p))
+        return 6;
+    return 0;
+}
+- (void)performCode:(NSInteger)code {
+    if (code >= 1 && code <= 3) [self stopReel:code - 1];
+    else if (code == 4) [self spin];
+    else if (code == 5) { if (self.onRetry) self.onRetry(); }
+    else if (code == 6) { if (self.onClose) self.onClose(); }
+    else if (code == 7) [self advanceWhy];
+}
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    _pressed = [self hitCode:[self designPoint:touches.anyObject]];
+    [self setNeedsDisplay];
+}
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    if (_pressed
+        && [self hitCode:[self designPoint:touches.anyObject]] != _pressed)
+        _pressed = 0;
+    [self setNeedsDisplay];
+}
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    NSInteger code = _pressed;
+    _pressed = 0;
+    if (code && [self hitCode:[self designPoint:touches.anyObject]] == code)
+        [self performCode:code];
+    [self setNeedsDisplay];
+}
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches
+    withEvent:(UIEvent *)event {
+    _pressed = 0;
+    [self setNeedsDisplay];
+}
+- (BOOL)accessibilityWhy { [self advanceWhy]; return YES; }
+- (BOOL)accessibilitySpin { [self spin]; return YES; }
+- (BOOL)accessibilityStop0 { [self stopReel:0]; return YES; }
+- (BOOL)accessibilityStop1 { [self stopReel:1]; return YES; }
+- (BOOL)accessibilityStop2 { [self stopReel:2]; return YES; }
+- (BOOL)accessibilityRetry { [self performCode:5]; return YES; }
+- (BOOL)accessibilityClose { [self performCode:6]; return YES; }
+@end
+
+static void BCSetErrorInfo(NSInteger code, NSString *message,
+    NSInteger *outCode, NSString **outMessage) {
+    if (outCode) *outCode = code;
+    if (outMessage) *outMessage = message;
+}
+
+static NSString *BCHTTPErrorMessage(NSInteger status) {
+    NSDictionary<NSNumber *, NSString *> *reasons = @{
+        @400: @"Bad Request.", @401: @"Unauthorized.",
+        @402: @"Payment Required.", @403: @"Forbidden.",
+        @404: @"Not Found.", @405: @"Method Not Allowed.",
+        @406: @"Not Acceptable.", @407: @"Proxy Authentication Required.",
+        @408: @"Request Timeout.", @409: @"Conflict.",
+        @410: @"Gone.", @411: @"Length Required.",
+        @412: @"Precondition Failed.", @413: @"Content Too Large.",
+        @414: @"URI Too Long.", @415: @"Unsupported Media Type.",
+        @416: @"Range Not Satisfiable.",
+        @417: @"Expectation Failed.", @418: @"I am a teapot.",
+        @421: @"Misdirected Request.",
+        @422: @"Unprocessable Content.", @423: @"Locked.",
+        @424: @"Failed Dependency.", @425: @"Too Early.",
+        @426: @"Upgrade Required.", @428: @"Precondition Required.",
+        @429: @"Too Many Requests.",
+        @431: @"Request Header Fields Too Large.",
+        @451: @"Unavailable For Legal Reasons.",
+        @500: @"Internal Server Error.", @501: @"Not Implemented.",
+        @502: @"Bad Gateway.", @503: @"Service Unavailable.",
+        @504: @"Gateway Timeout.", @505: @"HTTP Version Not Supported.",
+        @507: @"Insufficient Storage.", @508: @"Loop Detected.",
+        @511: @"Network Authentication Required.",
+    };
+    return reasons[@(status)]
+        ?: @"The server returned an HTTP error response.";
+}
+
+static void BCClassifyGeckoError(unsigned long long result,
+    NSInteger errorClass, NSInteger *outCode, NSString **outMessage) {
+    unsigned long long module = (result >> 16) & 0x7FFF;
+    unsigned long long detail = result & 0xFFFF;
+    if (module == 0x4B) {
+        switch (detail) {
+            case 0x0A:
+                BCSetErrorInfo(1011,
+                    @"The address is not a valid URL.", outCode, outMessage);
+                return;
+            case 0x0C:
+                BCSetErrorInfo(1018,
+                    @"The connection does not exist.", outCode, outMessage);
+                return;
+            case 0x0D:
+                BCSetErrorInfo(1002,
+                    @"Connection refused by the server.",
+                    outCode, outMessage);
+                return;
+            case 0x0E:
+                BCSetErrorInfo(1003,
+                    @"The connection timed out.", outCode, outMessage);
+                return;
+            case 0x10:
+                BCSetErrorInfo(1006,
+                    @"The device is offline.", outCode, outMessage);
+                return;
+            case 0x12:
+                BCSetErrorInfo(1010,
+                    @"Unknown protocol in the address.",
+                    outCode, outMessage);
+                return;
+            case 0x13:
+                BCSetErrorInfo(1014,
+                    @"The port is blocked.", outCode, outMessage);
+                return;
+            case 0x14:
+                BCSetErrorInfo(1007,
+                    @"The connection was reset by the server.",
+                    outCode, outMessage);
+                return;
+            case 0x15: case 0x16: case 0x17: case 0x18: case 0x1C:
+                BCSetErrorInfo(1019,
+                    @"The FTP server returned an error.",
+                    outCode, outMessage);
+                return;
+            case 0x1B:
+                BCSetErrorInfo(2003,
+                    @"The page content has an invalid encoding.",
+                    outCode, outMessage);
+                return;
+            case 0x1D:
+                BCSetErrorInfo(2004,
+                    @"The page content was corrupted.",
+                    outCode, outMessage);
+                return;
+            case 0x1E:
+                BCSetErrorInfo(1001,
+                    @"DNS error. The host name could not be resolved.",
+                    outCode, outMessage);
+                return;
+            case 0x1F:
+                BCSetErrorInfo(1009,
+                    @"Too many redirects. A redirect loop was detected.",
+                    outCode, outMessage);
+                return;
+            case 0x2A:
+                BCSetErrorInfo(1012,
+                    @"DNS error. The proxy host name could not be resolved.",
+                    outCode, outMessage);
+                return;
+            case 0x33:
+                BCSetErrorInfo(1017,
+                    @"Unknown socket type.", outCode, outMessage);
+                return;
+            case 0x47:
+                BCSetErrorInfo(1008,
+                    @"The connection was interrupted.",
+                    outCode, outMessage);
+                return;
+            case 0x48:
+                BCSetErrorInfo(1013,
+                    @"Connection refused by the proxy server.",
+                    outCode, outMessage);
+                return;
+            case 0x56:
+                BCSetErrorInfo(1015,
+                    @"HTTPS-only mode could not load this page.",
+                    outCode, outMessage);
+                return;
+            default:
+                break;
+        }
+    }
+    if (module == 0x52) {
+        if (detail == 0x12) {
+            BCSetErrorInfo(2001, @"The file was not found.",
+                outCode, outMessage);
+            return;
+        }
+        if (detail == 0x15) {
+            BCSetErrorInfo(2002,
+                @"Permission denied. The file could not be accessed.",
+                outCode, outMessage);
+            return;
+        }
+    }
+    if (errorClass == 2) {
+        BCSetErrorInfo(1005,
+            @"The site certificate is invalid or not trusted.",
+            outCode, outMessage);
+        return;
+    }
+    if (errorClass == 1) {
+        BCSetErrorInfo(1004,
+            @"TLS error. The secure connection failed.",
+            outCode, outMessage);
+        return;
+    }
+    BCSetErrorInfo(9000,
+        [NSString stringWithFormat:
+            @"Unknown load error (0x%08llX).", result],
+        outCode, outMessage);
+}
+
+static void BCClassifyNSError(NSError *error,
+    NSInteger *outCode, NSString **outMessage) {
+    NSDictionary *info = error.userInfo ?: @{};
+    NSNumber *explicitCode = [info[@"baccus.errorCode"]
+        isKindOfClass:[NSNumber class]] ? info[@"baccus.errorCode"] : nil;
+    if (explicitCode) {
+        NSString *explicitMessage =
+            [info[@"baccus.errorMessage"] isKindOfClass:[NSString class]]
+            ? info[@"baccus.errorMessage"] : @"Unknown error.";
+        BCSetErrorInfo(explicitCode.integerValue, explicitMessage,
+            outCode, outMessage);
+        return;
+    }
+    NSNumber *status = [info[@"baccus.httpStatus"]
+        isKindOfClass:[NSNumber class]] ? info[@"baccus.httpStatus"] : nil;
+    if (status.integerValue >= 400) {
+        BCSetErrorInfo(status.integerValue,
+            BCHTTPErrorMessage(status.integerValue), outCode, outMessage);
+        return;
+    }
+    NSNumber *result = [info[@"baccus.geckoResult"]
+        isKindOfClass:[NSNumber class]] ? info[@"baccus.geckoResult"] : nil;
+    if (result) {
+        NSNumber *errorClass = [info[@"baccus.geckoErrorClass"]
+            isKindOfClass:[NSNumber class]]
+            ? info[@"baccus.geckoErrorClass"] : @0;
+        BCClassifyGeckoError(result.unsignedLongLongValue,
+            errorClass.integerValue, outCode, outMessage);
+        return;
+    }
+    if ([error.domain isEqualToString:NSURLErrorDomain]) {
+        switch (error.code) {
+            case NSURLErrorTimedOut:
+                BCSetErrorInfo(1003, @"The connection timed out.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorCannotFindHost:
+            case NSURLErrorDNSLookupFailed:
+                BCSetErrorInfo(1001,
+                    @"DNS error. The host name could not be resolved.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorCannotConnectToHost:
+                BCSetErrorInfo(1002,
+                    @"Connection refused by the server.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorNetworkConnectionLost:
+                BCSetErrorInfo(1008,
+                    @"The connection was interrupted.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorHTTPTooManyRedirects:
+                BCSetErrorInfo(1009,
+                    @"Too many redirects. A redirect loop was detected.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorNotConnectedToInternet:
+            case NSURLErrorInternationalRoamingOff:
+            case NSURLErrorCallIsActive:
+            case NSURLErrorDataNotAllowed:
+                BCSetErrorInfo(1006, @"The device is offline.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorUnsupportedURL:
+                BCSetErrorInfo(1010,
+                    @"Unknown protocol in the address.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorBadURL:
+                BCSetErrorInfo(1011,
+                    @"The address is not a valid URL.", outCode, outMessage);
+                return;
+            case NSURLErrorSecureConnectionFailed:
+            case NSURLErrorClientCertificateRequired:
+            case NSURLErrorClientCertificateRejected:
+                BCSetErrorInfo(1004,
+                    @"TLS error. The secure connection failed.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorServerCertificateHasBadDate:
+            case NSURLErrorServerCertificateUntrusted:
+            case NSURLErrorServerCertificateHasUnknownRoot:
+            case NSURLErrorServerCertificateNotYetValid:
+                BCSetErrorInfo(1005,
+                    @"The site certificate is invalid or not trusted.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorFileDoesNotExist:
+                BCSetErrorInfo(2001, @"The file was not found.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorNoPermissionsToReadFile:
+                BCSetErrorInfo(2002,
+                    @"Permission denied. The file could not be accessed.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorCannotDecodeContentData:
+            case NSURLErrorCannotDecodeRawData:
+            case NSURLErrorCannotParseResponse:
+                BCSetErrorInfo(2004,
+                    @"The page content was corrupted.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorBadServerResponse:
+            case NSURLErrorZeroByteResource:
+                BCSetErrorInfo(1021,
+                    @"The server returned an invalid response.",
+                    outCode, outMessage);
+                return;
+            case NSURLErrorResourceUnavailable:
+            case NSURLErrorRedirectToNonExistentLocation:
+                BCSetErrorInfo(1022,
+                    @"The requested resource is not available.",
+                    outCode, outMessage);
+                return;
+            default:
+                break;
+        }
+    }
+    if ([error.domain isEqualToString:NSCocoaErrorDomain]) {
+        if (error.code == NSFileReadNoSuchFileError
+            || error.code == NSFileNoSuchFileError) {
+            BCSetErrorInfo(2001, @"The file was not found.",
+                outCode, outMessage);
+            return;
+        }
+        if (error.code == NSFileReadNoPermissionError
+            || error.code == NSFileWriteNoPermissionError) {
+            BCSetErrorInfo(2002,
+                @"Permission denied. The file could not be accessed.",
+                outCode, outMessage);
+            return;
+        }
+    }
+    BCSetErrorInfo(9000, @"Unknown error.", outCode, outMessage);
+}
+
+static BOOL BCErrorInfoForAlert(NSString *title, NSString *message,
+    NSInteger *outCode, NSString **outMessage) {
+    if (!title.length) return NO;
+    if ([title containsString:@"拡張機能"]) {
+        NSRegularExpression *regex = [NSRegularExpression
+            regularExpressionWithPattern:@"\\(([0-9]{3})\\)"
+            options:0 error:nil];
+        NSTextCheckingResult *match = message.length
+            ? [regex firstMatchInString:message options:0
+                range:NSMakeRange(0, message.length)] : nil;
+        NSInteger status = match
+            ? [message substringWithRange:[match rangeAtIndex:1]].integerValue
+            : 0;
+        if (status >= 400) {
+            BCSetErrorInfo(status, BCHTTPErrorMessage(status),
+                outCode, outMessage);
+        } else {
+            BCSetErrorInfo(3004,
+                @"The extension could not be installed.",
+                outCode, outMessage);
+        }
+        return YES;
+    }
+    struct { NSString *title; NSInteger code; NSString *message; } rows[] = {
+        {@"PDFを開けませんでした", 2008,
+            @"The PDF file could not be opened."},
+        {@"保存できませんでした", 2009,
+            @"The file could not be saved."},
+        {@"撮影できませんでした", 3010,
+            @"The capture failed."},
+        {@"カメラを使えません", 4002,
+            @"The camera is not available. Check the permission."},
+        {@"開けるアプリがありません", 3012,
+            @"No app can open this address."},
+        {@"ページとして開けません", 1010,
+            @"Unknown protocol in the address."},
+        {@"このページは共有できません", 3013,
+            @"This page cannot be shared."},
+        {@"このページは翻訳できません", 3014,
+            @"This page cannot be translated."},
+        {@"ブックマークできません", 3015,
+            @"The bookmark could not be added."},
+        {@"追加できません", 3016,
+            @"The item could not be added."},
+        {@"アプリアイコンを変更できません", 3017,
+            @"The app icon could not be changed."},
+    };
+    for (NSUInteger i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+        if ([title isEqualToString:rows[i].title]) {
+            BCSetErrorInfo(rows[i].code, rows[i].message,
+                outCode, outMessage);
+            return YES;
+        }
+    }
+    if ([title containsString:@"できませんでした"]
+        || [title containsString:@"できません"]
+        || [title containsString:@"使えません"]
+        || [title containsString:@"開けません"]
+        || [title containsString:@"失敗"]) {
+        BCSetErrorInfo(3018, @"The operation could not be completed.",
+            outCode, outMessage);
+        return YES;
+    }
+    return NO;
+}
+
+@interface BCErrorGameVC : UIViewController <UIGestureRecognizerDelegate>
+@property (nonatomic) NSInteger errorCode;
+@property (nonatomic, copy) NSString *errorMessage;
+@property (nonatomic, copy) void (^onReload)(void);
+@property (nonatomic, strong) BCDotMachineView *machine;
+- (instancetype)initWithErrorCode:(NSInteger)code
+    message:(NSString *)message;
+@end
+
+@implementation BCErrorGameVC
+- (instancetype)initWithErrorCode:(NSInteger)code
+    message:(NSString *)message {
+    if ((self = [super init])) {
+        _errorCode = code;
+        _errorMessage = [message copy];
+        self.modalPresentationStyle =
+            UIModalPresentationOverFullScreen;
+        self.modalTransitionStyle =
+            UIModalTransitionStyleCrossDissolve;
+    }
+    return self;
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor =
+        [UIColor colorWithWhite:0 alpha:0.25];
+    CGRect bounds = self.view.bounds;
+    CGFloat cardW = MIN(bounds.size.width - 48, 360);
+    CGFloat cardH = MIN(bounds.size.height - 160, 520);
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(
+        (bounds.size.width - cardW) / 2,
+        (bounds.size.height - cardH) / 2, cardW, cardH)];
+    card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
+        | UIViewAutoresizingFlexibleRightMargin
+        | UIViewAutoresizingFlexibleTopMargin
+        | UIViewAutoresizingFlexibleBottomMargin;
+    card.backgroundColor = [UIColor whiteColor];
+    card.layer.cornerRadius = 16;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor =
+        [UIColor colorWithWhite:0.85 alpha:1].CGColor;
+    card.layer.shadowColor = [UIColor blackColor].CGColor;
+    card.layer.shadowOpacity = 0.18;
+    card.layer.shadowRadius = 24;
+    card.layer.shadowOffset = CGSizeMake(0, 8);
+    card.clipsToBounds = YES;
+    [self.view addSubview:card];
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(
+        20, 16, cardW - 40, 24)];
+    title.text = @"Failed open pages!";
+    title.font = [UIFont systemFontOfSize:17
+        weight:UIFontWeightSemibold];
+    title.textColor = [UIColor blackColor];
+    [card addSubview:title];
+    self.machine = [[BCDotMachineView alloc] initWithFrame:
+        CGRectMake(20, 48, cardW - 40, 190)];
+    self.machine.layer.cornerRadius = 10;
+    self.machine.clipsToBounds = YES;
+    self.machine.errorCode = self.errorCode;
+    self.machine.errorMessage = self.errorMessage;
+    __weak BCErrorGameVC *weak = self;
+    self.machine.onRetry = ^{
+        void (^onReload)(void) = weak.onReload;
+        [weak dismissViewControllerAnimated:YES completion:onReload];
+    };
+    self.machine.onClose = ^{
+        [weak dismissViewControllerAnimated:YES completion:nil];
+    };
+    [card addSubview:self.machine];
+    UILabel *detail = [[UILabel alloc] initWithFrame:CGRectMake(
+        20, 250, cardW - 40, cardH - 330)];
+    detail.numberOfLines = 0;
+    detail.font = [UIFont systemFontOfSize:14];
+    detail.textColor = [UIColor blackColor];
+    detail.text = [NSString stringWithFormat:@"%ld %@",
+        (long)self.errorCode, self.errorMessage ?: @""];
+    [card addSubview:detail];
+    NSArray *titles = @[@"コピー", @"再読み込み", @"閉じる"];
+    NSArray *actions = @[@"copyTapped", @"retryTapped",
+        @"closeTapped"];
+    CGFloat bw = (cardW - 40 - 16) / 3;
+    for (NSInteger i = 0; i < 3; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.frame = CGRectMake(20 + i * (bw + 8), cardH - 64, bw, 44);
+        [b setTitle:titles[i] forState:UIControlStateNormal];
+        [b setTitleColor:i == 1 ? [UIColor whiteColor]
+            : [UIColor blackColor] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:14
+            weight:UIFontWeightSemibold];
+        b.backgroundColor = i == 1 ? [UIColor blackColor]
+            : [UIColor colorWithWhite:0.95 alpha:1];
+        b.layer.cornerRadius = 10;
+        [b addTarget:self action:NSSelectorFromString(actions[i])
+            forControlEvents:UIControlEventTouchUpInside];
+        [card addSubview:b];
+    }
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc]
+        initWithTarget:self action:@selector(closeTapped)];
+    tap.delegate = self;
+    [self.view addGestureRecognizer:tap];
+}
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gr
+    shouldReceiveTouch:(UITouch *)touch {
+    return touch.view == self.view;
+}
+- (void)copyTapped {
+    [UIPasteboard generalPasteboard].string =
+        [NSString stringWithFormat:@"%ld %@",
+            (long)self.errorCode, self.errorMessage ?: @""];
+}
+- (void)retryTapped {
+    void (^onReload)(void) = self.onReload;
+    [self dismissViewControllerAnimated:YES completion:onReload];
+}
+- (void)closeTapped {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [self.machine stopTimer];
+}
+@end
+
+static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
+    NSString *message, void (^onRetry)(void)) {
+    if (!presenter || !presenter.view.window) return NO;
+    UIViewController *top = presenter;
+    while (top.presentedViewController)
+        top = top.presentedViewController;
+    if ([top isKindOfClass:[BCErrorGameVC class]]) return YES;
+    if ([top isKindOfClass:[UIAlertController class]]
+        || top.isBeingDismissed || top.isBeingPresented) return NO;
+    BCErrorGameVC *vc = [[BCErrorGameVC alloc]
+        initWithErrorCode:code
+        message:message.length ? message : @"Unknown error."];
+    vc.onReload = onRetry;
+    [top presentViewController:vc animated:YES completion:nil];
+    return YES;
+}
 
 @implementation BCBrowserVC
 
@@ -14834,10 +17978,26 @@ static NSString *BCAnonReport(void) {
     [self.view setNeedsLayout];
     BCStartupLog([NSString stringWithFormat:
         @"engine banner shown reason=%@", text]);
+    if (self.engineErrorGameShown) return;
+    __weak BCBrowserVC *weak = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+        (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!weak || weak.engineErrorGameShown
+            || !weak.engineBanner || weak.engineBanner.hidden
+            || !weak.view.window) return;
+        BOOL crashed = [text containsString:@"クラッシュ"];
+        BOOL shown = BCShowErrorGame([weak topPresenterForEngine],
+            crashed ? 3001 : 3002,
+            crashed ? @"The tab crashed."
+                : @"The browser engine could not start.",
+            ^{ [weak engineRetryTapped]; });
+        if (shown) weak.engineErrorGameShown = YES;
+    });
 }
 
 - (void)hideEngineBanner {
     self.engineBanner.hidden = YES;
+    self.engineErrorGameShown = NO;
 }
 
 - (void)engineFailureNotified:(NSNotification *)note {
@@ -15010,7 +18170,8 @@ static NSString *BCAnonReport(void) {
     [super viewDidLayoutSubviews];
     BCEngineSession *session = [self currentSession];
     if (session) {
-        session.contentView.frame = [self mainContentFrame];
+        BCSetFrameIfNeeded(session.contentView,
+            [self mainContentFrame]);
         CGFloat barH = BCBarHeight() + BCBarMargin();
         UIEdgeInsets safe = self.view.safeAreaInsets;
         UIEdgeInsets inset = BCBarOnTop()
@@ -15105,6 +18266,7 @@ static NSString *BCAnonReport(void) {
     }
 }
 - (void)appDidBecomeActive {
+    BCHomeMaybeUpdate();
     for (UIView *sub in [self.view.subviews copy])
         if (sub.tag == 9943) [sub removeFromSuperview];
     [BCSharedOverlay() applyStyle];
@@ -15115,7 +18277,9 @@ static NSString *BCAnonReport(void) {
     return UIInterfaceOrientationMaskAllButUpsideDown;
 }
 - (void)memoryWarning {
-    BCStartupLog(@"memory warning");
+    BCStartupLog([NSString stringWithFormat:
+        @"memory warning tabs=%lu %@", (unsigned long)_tabs.count,
+        BCMonitorSummary()]);
     for (BCTab *tab in _tabs)
         if (tab != [self currentTab]) [self suspendTab:tab];
     if ([[NSUserDefaults standardUserDefaults]
@@ -15164,6 +18328,13 @@ static NSString *BCAnonReport(void) {
 }
 
 - (void)injectHomeWidgetsIntoTab:(BCTab *)tab {
+    NSString *logoPath = [[NSBundle mainBundle].bundlePath
+        stringByAppendingPathComponent:@"home/logo.png"];
+    NSString *logoURL = [NSURL fileURLWithPath:logoPath].absoluteString;
+    [tab.session evaluateJavaScript:[NSString stringWithFormat:
+        @"(function(){var i=document.getElementById('baccus-logo');"
+        @"if(i)i.src=%@;})()",
+        [NSString stringWithFormat:@"'%@'", logoURL]] completion:nil];
     NSDictionary *data = @{
         @"bookmarks": BCPlacesEntries(@"bookmarks", @""),
         @"history": BCPlacesEntries(@"history", @""),
@@ -15194,34 +18365,24 @@ static NSString *BCAnonReport(void) {
         || [urlString containsString:@"apps.apple.com"];
 }
 
-- (void)applyUserAgentForTab:(BCTab *)tab urlString:(NSString *)urlString {
-    if ([urlString containsString:@"chromewebstore.google.com"]
-        || [urlString containsString:@"chrome.google.com/webstore"]
-        || [urlString containsString:@"addons.opera.com"]) {
-        tab.session.userAgentOverride =
-            [BCEngineRuntime chromeDesktopUserAgent];
-        return;
-    }
+- (NSString *)userAgentForURLString:(NSString *)urlString {
     BOOL desktop = [[NSUserDefaults standardUserDefaults]
         boolForKey:@"baccus.desktop.enabled"];
-    if (desktop) {
-        tab.session.userAgentOverride =
-            [BCEngineRuntime desktopUserAgent];
-        return;
-    }
+    if (!desktop && [urlString containsString:@"addons.mozilla.org"])
+        return @"Mozilla/5.0 (Android 16; Mobile; rv:162.0) "
+            @"Gecko/162.0 Firefox/162.0 Baccus/1.0";
+    if (desktop) return [BCEngineRuntime desktopUserAgent];
     NSString *ua = BCFeatureNamedValue(@"userAgent");
     if ([ua isEqualToString:@"Android"])
-        tab.session.userAgentOverride =
-            @"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
-    else if ([ua isEqualToString:@"Firefox"])
-        tab.session.userAgentOverride =
-            @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
-    else if ([ua isEqualToString:@"デスクトップ"])
-        tab.session.userAgentOverride =
-            [BCEngineRuntime desktopUserAgent];
-    else
-        tab.session.userAgentOverride =
-            @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
+        return @"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+    if ([ua isEqualToString:@"デスクトップ"])
+        return [BCEngineRuntime desktopUserAgent];
+    return @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
+}
+
+- (void)applyUserAgentForTab:(BCTab *)tab urlString:(NSString *)urlString {
+    tab.session.userAgentOverride =
+        [self userAgentForURLString:urlString ?: @""];
 }
 
 - (BCEngineSession *)makeSessionForTab:(BCTab *)tab {
@@ -15339,9 +18500,29 @@ static NSString *BCAnonReport(void) {
     [tab.session setJavaScriptEnabled:!(BCIsPdfUrl(url) && !pdfScripting)];
     if ([url isEqualToString:@"home://page"]) {
         tab.title = @"Home Page";
-        NSString *path = [[NSBundle mainBundle].bundlePath
-            stringByAppendingPathComponent:@"home/home.html"];
-        if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        BCHomeMaybeUpdate();
+        NSString *path = BCHomeDisplayPath();
+        if (BCAdsHidden()
+            && [[NSFileManager defaultManager] fileExistsAtPath:path]) {
+            NSString *html = [NSString stringWithContentsOfFile:path
+                encoding:NSUTF8StringEncoding error:nil];
+            if (html.length) {
+                NSRegularExpression *re = [NSRegularExpression
+                    regularExpressionWithPattern:
+                    @"<div class=\"ad-(card|300|bottom)\"[^>]*>.*?</iframe></div>"
+                    options:NSRegularExpressionDotMatchesLineSeparators
+                    error:nil];
+                html = [re stringByReplacingMatchesInString:html options:0
+                    range:NSMakeRange(0, html.length) withTemplate:@""];
+                [tab.session loadHTMLString:html baseURLString:
+                    [NSURL fileURLWithPath:
+                        [path stringByDeletingLastPathComponent]]
+                        .absoluteString];
+            } else {
+                [tab.session loadURLString:
+                    [NSURL fileURLWithPath:path].absoluteString];
+            }
+        } else if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
             [tab.session loadURLString:
                 [NSURL fileURLWithPath:path].absoluteString];
         } else {
@@ -15526,18 +18707,51 @@ static NSString *BCAnonReport(void) {
             suggestedFilename.length ? suggestedFilename
                 : url.lastPathComponent.length ? url.lastPathComponent
                 : @"download");
-        [[NSFileManager defaultManager] copyItemAtPath:url.path
-            toPath:dest error:nil];
+        NSError *copyError = nil;
+        if (![[NSFileManager defaultManager] copyItemAtPath:url.path
+                toPath:dest error:&copyError]) {
+            NSInteger code = 2008;
+            NSString *message = nil;
+            BCClassifyNSError(copyError, &code, &message);
+            if (code == 9000) {
+                code = 2008;
+                message = @"The file could not be opened.";
+            }
+            __weak BCBrowserVC *weak = self;
+            BCShowErrorGame([self topPresenterForEngine], code, message,
+                ^{ [weak downloadURLString:urlString
+                    suggestedFilename:suggestedFilename]; });
+            return;
+        }
         [self finishDownloadAtPath:dest sourceURLString:urlString];
         return;
     }
-    NSURLSession *session = BCTorEnabled() ? BCTorSession()
+    NSURLSession *session = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
         : [NSURLSession sharedSession];
     __weak BCBrowserVC *weak = self;
     [[session dataTaskWithURL:url
         completionHandler:^(NSData *data, NSURLResponse *response,
                             NSError *error) {
-            if (!data.length || error) return;
+            if (!data.length || error) {
+                NSInteger status = [response
+                    isKindOfClass:[NSHTTPURLResponse class]]
+                    ? [(NSHTTPURLResponse *)response statusCode] : 0;
+                NSInteger code = 3019;
+                NSString *message = @"The download failed.";
+                if (status >= 400) {
+                    code = status;
+                    message = BCHTTPErrorMessage(status);
+                } else if (error) {
+                    BCClassifyNSError(error, &code, &message);
+                }
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    BCShowErrorGame([weak topPresenterForEngine],
+                        code, message,
+                        ^{ [weak downloadURLString:urlString
+                            suggestedFilename:suggestedFilename]; });
+                });
+                return;
+            }
             NSString *name = suggestedFilename.length ? suggestedFilename
                 : response.suggestedFilename.length
                     ? response.suggestedFilename
@@ -15545,7 +18759,15 @@ static NSString *BCAnonReport(void) {
                         ? url.lastPathComponent : @"download";
             NSString *dest = BCUniquePath(
                 BCDocumentsDir(@"BaccusDownloads"), name);
-            if (![data writeToFile:dest atomically:YES]) return;
+            if (![data writeToFile:dest atomically:YES]) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    BCShowErrorGame([weak topPresenterForEngine], 2009,
+                        @"The file could not be saved.",
+                        ^{ [weak downloadURLString:urlString
+                            suggestedFilename:suggestedFilename]; });
+                });
+                return;
+            }
             dispatch_async(dispatch_get_main_queue(), ^{
                 [weak finishDownloadAtPath:dest sourceURLString:urlString];
             });
@@ -15683,7 +18905,18 @@ static NSString *BCAnonReport(void) {
     }
     if ([scheme isEqualToString:@"baccus"]
         || [scheme isEqualToString:@"home"]) {
-        if ([urlString hasPrefix:@"baccus://start"])
+        if ([urlString hasPrefix:@"baccus://adclick"]) {
+            BCAdClicked();
+        } else if ([urlString hasPrefix:@"baccus://search"]) {
+            NSString *query = @"";
+            for (NSURLQueryItem *item in
+                 [NSURLComponents componentsWithString:urlString]
+                     .queryItems)
+                if ([item.name isEqualToString:@"q"])
+                    query = item.value ?: @"";
+            if (query.length)
+                [BCSharedOverlay() handleInputURLString:query];
+        } else if ([urlString hasPrefix:@"baccus://start"])
             [self loadURLString:@"home://page"];
         else if ([urlString isEqualToString:@"home://page"]
             || [urlString isEqualToString:@"baccus://home"])
@@ -15718,7 +18951,10 @@ static NSString *BCAnonReport(void) {
 }
 
 - (void)engineSessionDidStartLoad:(BCEngineSession *)session {
-    [BCSharedOverlay() refresh];
+    if (session == [self currentSession]) {
+        self.lastHTTPErrorKey = nil;
+        [BCSharedOverlay() refresh];
+    }
 }
 
 - (void)engineSession:(BCEngineSession *)session
@@ -15726,10 +18962,11 @@ static NSString *BCAnonReport(void) {
     BCTab *tab = [self tabForSession:session];
     BOOL leavesHome = [urlString hasPrefix:@"http://"]
         || [urlString hasPrefix:@"https://"]
-        || [urlString hasPrefix:@"about:"]
-        || [urlString hasPrefix:@"data:"]
-        || [urlString hasPrefix:@"blob:"]
-        || [urlString hasPrefix:@"moz-extension:"];
+        || (![tab.urlString isEqualToString:@"home://page"]
+            && ([urlString hasPrefix:@"about:"]
+                || [urlString hasPrefix:@"data:"]
+                || [urlString hasPrefix:@"blob:"]
+                || [urlString hasPrefix:@"moz-extension:"]));
     if (tab && urlString.length && ![urlString hasPrefix:@"file://"]
         && (leavesHome
             || ![tab.urlString isEqualToString:@"home://page"]))
@@ -15741,10 +18978,7 @@ static NSString *BCAnonReport(void) {
     BCTab *tab = [self tabForSession:session];
     NSString *url = session.urlString;
     BOOL isHome = [tab.urlString isEqualToString:@"home://page"]
-        && ![url hasPrefix:@"http://"] && ![url hasPrefix:@"https://"]
-        && ![url hasPrefix:@"about:"] && ![url hasPrefix:@"data:"]
-        && ![url hasPrefix:@"blob:"]
-        && ![url hasPrefix:@"moz-extension:"];
+        && ![url hasPrefix:@"http://"] && ![url hasPrefix:@"https://"];
     if (tab && url.length && ![url hasPrefix:@"file://"] && !isHome) {
         tab.urlString = url;
         if (session.title.length) tab.title = session.title;
@@ -15759,12 +18993,44 @@ static NSString *BCAnonReport(void) {
         return;
     }
     if ([url hasPrefix:@"http://"] || [url hasPrefix:@"https://"]) {
-        [session evaluateJavaScript:BCFeatureInjectionJS() completion:nil];
+        __weak BCBrowserVC *weakFav = self;
+        [session evaluateJavaScript:
+            @"(function(){var l=document.querySelector("
+            @"'link[rel~=icon]');return l?l.href:'';})()"
+            completion:^(id result, NSError *error) {
+                if ([result isKindOfClass:[NSString class]]
+                    && [result length] && tab
+                    && ![result isEqualToString:tab.faviconURLString]) {
+                    tab.faviconURLString = result;
+                    [BCSharedOverlay() refresh];
+                }
+                (void)weakFav;
+            }];
+        BCInjectFeatures(session);
         if ([self isStoreURLString:url] && BCBundledStoreJS().length)
             [session evaluateJavaScript:BCBundledStoreJS() completion:nil];
         [BCSharedOverlay() runUserscriptsForAddress:url manual:NO];
         BCCompatCheck(url, self);
         [[BCSyncManager shared] sendNow];
+        __weak BCBrowserVC *weak = self;
+        [session evaluateJavaScript:
+            @"(function(){try{var n=performance"
+            @".getEntriesByType('navigation')[0];"
+            @"return n&&n.responseStatus?n.responseStatus:0;}"
+            @"catch(e){return 0;}})()"
+            completion:^(id result, NSError *error) {
+                NSInteger status = [result isKindOfClass:[NSNumber class]]
+                    ? [result integerValue] : 0;
+                if (status < 400 || !weak
+                    || session != [weak currentSession]) return;
+                NSString *key = [NSString stringWithFormat:
+                    @"%@|%ld", url, (long)status];
+                if ([weak.lastHTTPErrorKey isEqualToString:key]) return;
+                weak.lastHTTPErrorKey = key;
+                BCShowErrorGame([weak topPresenterForEngine], status,
+                    BCHTTPErrorMessage(status),
+                    ^{ [weak loadURLString:url]; });
+            }];
     }
 }
 
@@ -15774,23 +19040,23 @@ static NSString *BCAnonReport(void) {
     if (BCGeckoDisabled() || BCStartupSessionHeld()) return;
     if (!session.backendAttached) return;
     if (error.code == NSURLErrorCancelled) return;
-    if (session != [self currentSession]) return;
+    if (session != [self currentSession]
+        && session != BCSharedOverlay().splitSession
+        && session != BCSharedOverlay().pipSession) return;
     NSString *url = error.userInfo[NSURLErrorFailingURLStringErrorKey]
         ?: session.urlString;
-    if (![url hasPrefix:@"http"]) return;
-    UIAlertController *ac = [UIAlertController
-        alertControllerWithTitle:@"ページを開けませんでした"
-        message:error.localizedDescription
-        preferredStyle:UIAlertControllerStyleAlert];
+    if ([url hasPrefix:@"about:neterror"]
+        || [url hasPrefix:@"about:certerror"]) return;
+    NSInteger code = 9000;
+    NSString *message = nil;
+    BCClassifyNSError(error, &code, &message);
     __weak BCBrowserVC *weak = self;
-    [ac addAction:[UIAlertAction actionWithTitle:@"再読み込み"
-        style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    BCShowErrorGame([self topPresenterForEngine], code, message, ^{
+        if (!url.length) [weak reloadPage];
+        else if (session == [weak currentSession])
             [weak loadURLString:url];
-        }]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"閉じる"
-        style:UIAlertActionStyleCancel handler:nil]];
-    [[self topPresenterForEngine] presentViewController:ac animated:YES
-        completion:nil];
+        else [session loadURLString:url];
+    });
 }
 
 - (void)engineSession:(BCEngineSession *)session
@@ -15798,9 +19064,11 @@ static NSString *BCAnonReport(void) {
     BCTab *tab = [self tabForSession:session];
     NSString *url = session.urlString ?: @"";
     BOOL leavesHome = [url hasPrefix:@"http://"]
-        || [url hasPrefix:@"https://"] || [url hasPrefix:@"about:"]
-        || [url hasPrefix:@"data:"] || [url hasPrefix:@"blob:"]
-        || [url hasPrefix:@"moz-extension:"];
+        || [url hasPrefix:@"https://"]
+        || (![tab.urlString isEqualToString:@"home://page"]
+            && ([url hasPrefix:@"about:"] || [url hasPrefix:@"data:"]
+                || [url hasPrefix:@"blob:"]
+                || [url hasPrefix:@"moz-extension:"]));
     if (tab && title.length
         && (leavesHome
             || ![tab.urlString isEqualToString:@"home://page"]))
@@ -15813,20 +19081,36 @@ static NSString *BCAnonReport(void) {
     BCTab *tab = [self tabForSession:session];
     BOOL leavesHome = [urlString hasPrefix:@"http://"]
         || [urlString hasPrefix:@"https://"]
-        || [urlString hasPrefix:@"about:"]
-        || [urlString hasPrefix:@"data:"]
-        || [urlString hasPrefix:@"blob:"]
-        || [urlString hasPrefix:@"moz-extension:"];
+        || (![tab.urlString isEqualToString:@"home://page"]
+            && ([urlString hasPrefix:@"about:"]
+                || [urlString hasPrefix:@"data:"]
+                || [urlString hasPrefix:@"blob:"]
+                || [urlString hasPrefix:@"moz-extension:"]));
     if (tab && urlString.length && ![urlString hasPrefix:@"file://"]
         && (leavesHome
             || ![tab.urlString isEqualToString:@"home://page"]))
         tab.urlString = urlString;
+    if (tab && [self isStoreURLString:urlString ?: @""]) {
+        NSString *desired = [self userAgentForURLString:urlString];
+        static NSString *lastStoreReloadURL = nil;
+        if (![desired isEqualToString:session.userAgentOverride ?: @""]
+            && ![urlString isEqualToString:lastStoreReloadURL]) {
+            lastStoreReloadURL = [urlString copy];
+            session.userAgentOverride = desired;
+            [session reload];
+        }
+    } else if (tab && leavesHome && session.userAgentOverride.length) {
+        NSString *desired = [self userAgentForURLString:urlString ?: @""];
+        if (![desired isEqualToString:session.userAgentOverride])
+            session.userAgentOverride = desired;
+    }
     [BCSharedOverlay() refresh];
 }
 
 - (void)engineSession:(BCEngineSession *)session
     didChangeProgress:(double)progress {
-    [BCSharedOverlay() refresh];
+    if (session == [self currentSession])
+        [BCSharedOverlay() refresh];
 }
 
 - (void)engineSession:(BCEngineSession *)session
@@ -15876,6 +19160,13 @@ static NSString *BCAnonReport(void) {
                 forKey:@"baccus.home.widgets"];
         return;
     }
+    if ([body[@"kind"] isEqualToString:@"adClick"]) {
+        BCAdClicked();
+        [session evaluateJavaScript:
+            @"document.querySelectorAll('[data-baccus-ad]')"
+            @".forEach(function(e){e.remove();})" completion:nil];
+        return;
+    }
     if (![body[@"kind"] isEqualToString:@"feed"]) return;
     NSString *rawId = [body[@"id"] isKindOfClass:[NSString class]]
         ? body[@"id"] : @"";
@@ -15915,7 +19206,7 @@ static NSString *BCAnonReport(void) {
         finish(nil);
         return;
     }
-    NSURLSession *urlSession = BCTorEnabled() ? BCTorSession()
+    NSURLSession *urlSession = (BCTorEnabled() && [BCTorStatusText() isEqualToString:@"接続済み"]) ? BCTorSession()
         : [NSURLSession sharedSession];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.timeoutInterval = 20;
@@ -16506,14 +19797,19 @@ int main(int argc, char *argv[]) {
             @"main startup mode=%ld", (long)mode]);
         BCRegisterDefaults();
         BCStartupLog(@"main defaults registered");
+        BCResolveJit();
         BCPrepareGeckoProfile();
-        BOOL jitOff = [[NSUserDefaults standardUserDefaults]
-            boolForKey:@"baccus.jit.off"];
-        if (jitOff) setenv("MOZ_JS_NOJIT_TIER", "1", 1);
+        BOOL jitOff = BCJitOff();
+        NSUserDefaults *jitDefaults = [NSUserDefaults standardUserDefaults];
         BCStartupLog([NSString stringWithFormat:
             @"profile prepared jitOff=%d disable_jit=%d "
-            @"main_process_disable_jit=iOS-default-true "
-            @"sm-nojit=portable-baseline", jitOff, jitOff]);
+            @"main_process_disable_jit=%d other_processes_disable_jit=%d "
+            @"method=%@ execProbe=%@ fallback=%d cs=%@",
+            jitOff, jitOff, jitOff, jitOff,
+            [jitDefaults stringForKey:@"baccus.jit.method"] ?: @"",
+            [jitDefaults stringForKey:@"baccus.jit.execProbe"] ?: @"",
+            [jitDefaults boolForKey:@"baccus.jit.fallback"],
+            BCCodeSignFlags()]);
         if (mode == BCStartupModeGeckoDisabled) {
             BCStartupLog(@"main shell only gecko disabled");
             return UIApplicationMain(argc, argv, nil, @"BCAppDelegate");

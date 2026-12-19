@@ -15,6 +15,12 @@ and every CPU architecture those run on.
   HMAC-SHA256 (RFC 2104).
 - `baccus_gmp_cdm.h` / `baccus_gmp_cdm.c` — GMP CDM session layer
   (interface version 10 semantics) over the core.
+- `gmp_shim/baccus_cdm_abi.h` — CDM interface version 10 ABI definitions
+  (enum values, struct layout, virtual function order) written for this
+  module; no Mozilla header is included or copied.
+- `gmp_shim/baccus_cdm_shim.cpp` — exported `InitializeCdmModule_4`,
+  `CreateCdmInstance`, `DeinitializeCdmModule` and `GetCdmVersion`, plus
+  the C++ vtable wrapper forwarding to the session layer.
 - `baccus-drm-manifest.json` — GMP module manifest template.
 
 No existing in-tree crypto is linkable from the core on every target
@@ -185,10 +191,38 @@ this module never claims Widevine/PlayReady/FairPlay. Decoder
 initialization (`InitializeVideoDecoder` and friends) stays with Gecko;
 this module is decrypt-only, like ClearKey.
 
-Remaining shim work, outside this directory: the exported
-`InitializeCdmModule_4` / `CreateCdmInstance` / `DeinitializeCdmModule`
-entry points and the C++ vtable wrapper, plus registering the module
-directory with the GMP service on each platform shell.
+The shim in `gmp_shim/` implements the module entry points and the
+interface version 10 vtable. It is decrypt-only: decoder initialization
+returns `kInitializationError` and decrypt-and-decode returns
+`kDecodeError`, so Gecko decrypts through `Decrypt` and decodes with its
+own decoders. Session events are ordered the way the host expects: the
+new-session promise resolves before the license request message, and key
+changes and expiration are delivered before the update promise resolves.
+`LoadSession` and `SetServerCertificate` are rejected as not supported;
+persistent sessions live in memory only. `GetStatusForPolicy` resolves
+usable only when no HDCP version is required.
+
+Wrapped-license key material reaches the shim through the software
+device only when `BACCUS_DRM_KEK_HEX` (16 bytes hex),
+`BACCUS_DRM_ISSUER_KEY_HEX` (32 bytes hex) and optionally
+`BACCUS_DRM_DEVICE_ID_HEX` (16 bytes hex) are set in the process
+environment. Without them the module has no trust anchor and
+wrapped-license updates fail, while ClearKey still works. OS key store
+provisioning (Keychain, Android KeyStore) is not wired up yet.
+
+The iOS build (`scripts/build_ios.sh`) compiles the core and shim into
+`gmp-baccus-drm/1.0/libbaccus-drm.dylib` next to the bundled ClearKey
+module, with the manifest alongside, and applies the same rpath, strip,
+signing and permission steps. Registration with the GMP service is not
+done yet: stock Gecko 162 only recognizes the manifest names
+`WidevineCdm`, `clearkey` and `fake` as CDM plugin types
+(`GMPParent::UpdatePluginType`), exposes no `app.kyrokageame.baccus.drm`
+or ChinaDRM key system configuration in the EME layer, and discovers GMP
+directories through the `MOZ_GMP_PATH` environment variable, which the
+shell does not set. Until an engine patch adds the `baccus-drm` plugin
+type and key system configurations and the shell points `MOZ_GMP_PATH`
+at the bundled modules, the module is present in the IPA but not loaded
+by Gecko.
 
 ## Tests
 
@@ -199,4 +233,9 @@ tamper, revocation, policy, device binding and wrong-key rejection;
 ClearKey parsing; PSSH parsing; registry negotiation; GMP session
 flow for ClearKey and Baccus DRM) and then
 cross-compiles the four core sources for every target triple the host
-clang accepts.
+clang accepts. `scripts/drm_shim_test.sh` builds the shim as a host
+shared library and drives it through `dlopen` with a mock CDM host:
+export surface, bridge-only key system refusal, ClearKey session
+roundtrip with JWK update and cenc/cbcs decrypt, Baccus DRM wrapped
+license roundtrip with cbcs pattern and subsamples, provisioning absent
+and tampered license rejection, and decrypt-only decoder refusal.

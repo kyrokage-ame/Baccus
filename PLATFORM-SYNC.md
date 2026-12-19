@@ -14,7 +14,7 @@
 - 白ベース、浮いてる感じ、Safari並みコンパクト。検索バー影なし・「検索または…」なし・高さ低め・横の青丸なし。サイト表示中はタップまでドメインのみ。進捗バーはツールバー範囲内。
 - ボタン色: サイドバー・戻る・進む・再読み込み・タブ・固定ボタン全て同じ灰色が既定（baccus.style.buttonColor、未設定=灰色）。設定「見た目＞ボタン色」で全ボタン色変更可（灰色/黒/青/緑/オレンジ/紫/ピンク/赤）。
 - バー上下配置（baccus.style.position top/bottom）。細かいカスタム: 高さ38-56、角丸0-28、余白0-20、不透明度0.6-1.0、枠線ON/OFF、枠線太さ0-4（baccus.style.borderWidth）、バー幅50-100%（baccus.style.width）、バー形 丸/ピル/四角/直角（baccus.style.shape）、影0-20（baccus.style.shadow、既定0）、アイコンサイズ18-28、アイコンの線 細い/標準/太い、密度 コンパクト/標準/大きめ、アクセントカラー、スタイルプリセット（フローティング/フラット/コンパクト/下部バー/上部バー/Orion風/Firefox風/Cake風）、スタイルテンプレート。
-- サイドバー: ロゴ・アプリ名・バージョンなし、横スクロールなし縦積み、一番下My、灰色縦線なし、ツールバー重なりなし、キーボード表示中は位置を上げる。幅240-380（baccus.sidebar.width）、角丸0-32（baccus.sidebar.radius）、不透明度30-100（baccus.sidebar.opacity）。項目の表示・並び順設定可。Myスクロール: 下端アンカーはタブ一覧のみ、My/ブックマーク/履歴/拡張機能/ダウンロードは先頭表示、再タップで位置保持、キーボード出入りで飛ばない。
+- サイドバー: ロゴ・アプリ名・バージョンなし、横スクロールなし縦積み、一番下My、灰色縦線なし、ツールバー重なりなし、キーボード表示中は位置を上げる。幅240-380（baccus.sidebar.width）、角丸0-32（baccus.sidebar.radius）、不透明度30-100（baccus.sidebar.opacity）。項目の表示・並び順設定可。Myスクロール: バー下配置時は全セクション下端アンカー（内容が短ければ下寄せ、タブ/拡張機能/Myは初期位置も下端、ブックマーク/履歴/ダウンロードは初期位置先頭）、バー上配置時は上寄せ。拡張機能だけ上に行くのは不具合。再タップで位置保持、キーボード出入りで飛ばない。
 - 3点ボタン廃止（設定も削除）。My（YouTube初期アイコン風文字アイコン）に好きな機能を追加・削除・並び替え、タブ一覧機能も可。空いたバー場所はRSS/好きなサイト固定表示（固定ボタン最大4件、設定画面で設定）。
 - タブ一覧: Onion Browser式横長棒（ファビコン実読み込み、タイトル、×）、「表示中」なし、開いているタブ太枠、一定数超でスクロール、右→左削除、左→右バックグラウンド停止、「新しいタブ」最下部。タブ一覧ボタン既定非配置。検索部分スワイプでタブ切替・新規タブ。ツールバー位置に合わせてサイドバー・My並びも上下反転。
 - 設定: 基本と「カスタム」分離、全機能はカスタムへ。カスタム機能はジャンル別折りたたみ＋検索、出典名・番号なし。一覧時の矢印位置=タップ時。日本語かなキーボードが英語フリックにならない。ツールバー以外タップでキーボードを閉じる。起動ロゴ縦長拡大なし。
@@ -56,10 +56,11 @@
 - 残り: 選択型81件の選択肢一部未結線、アラート/一覧のみ（pw16/pw17、pw05漏洩確認、print16、pay04、shot05等）、ページJSライブ更新、Gecko pref到達確認。全444件をsimulator目視→修正→再目視で潰す（進行中、未完了と正直に報告）。
 
 ## 拡張機能
-- Firefox・Chrome・Opera・Safari全対応。ファイル追加とサイト/ストア追加の両対応。各ストア詳細ページで「Baccusに追加」表示（ネイティブ浮遊ボタン＋ページ内ボタン書き換え）→裏でダウンロード→インストール→有効化まで完結。ストア導線表示はFirefoxのみ（Chrome/Opera/Safariは手動遷移時のみボタン）。
+- Firefox・Chrome・Opera・Safari全対応。ファイル追加とサイト/ストア追加の両対応。各ストア詳細ページの既存追加ボタン（「Firefoxをダウンロードして拡張機能を入手」「パソコンでのみ利用可能」等の案内要素含む）を「Baccusに追加」に書き換える（新規ボタン・浮遊ボタン追加禁止、href除去で長押しリンクシートも出さない）→裏でダウンロード→インストール→有効化まで完結。ストア導線表示はFirefoxのみ（Chrome/Opera/Safariは手動遷移時のみボタン）。ストア別UA: AMO=Android Firefox、Chrome Web Store=Windows Chrome、Opera=Windows Chrome+OPR。ページ内遷移でストアに入ったらUA差し替え＋1回再読み込み、離れたら通常UAへ戻す。注入は読み込み完了時＋URL変化時（SPA対応、再注入は再書き換えのみ）。
 - 取得: Firefox=AMO API v5、Chrome=clients2 crx、Opera=addons.opera.com download。Safariは注意書きなし・ファイルベース（ストア取得は未実装、ファイルピッカー）。
 - インストール即時有効化: 配置後、稼働中Geckoへ GeckoView:WebExtension:Install を送りEnableまで行う（配置のみで有効化済みと表示しない）。manifest変換: MV3 service_worker→background.scripts、action正規化、options_page→options_ui、DNR上限、権限ホワイトリスト、gecko ID生成、safari設定削除。AdGuard含め実際に効くこと（未検証）。
-- タップで設定ページ優先、なければポップアップ。長押しで設定/ポップアップ/有効無効/権限/削除。page_action・sidebar_actionは未対応。
+- タップで設定ページ優先、なければポップアップ（page_action含む）、なければsidebar_actionパネル。長押しで設定/ポップアップ/ページポップアップ/サイドバーパネル/有効無効/権限/削除。
+- ファイルピッカー: 未宣言UTI（org.mozilla.xpi等）をピッカーの型一覧に入れると開く時に落ちるため、ピッカーはpublic.zip-archive/public.dataのみ。UTI自体はInfo.plistのUTExportedTypeDeclarationsでpublic.zip-archive/public.dataへ適合宣言（xpi/crx/baccus-ext/zip）。提示はアラート表示中・遷移中を避けて再試行。選択ファイルはsecurity-scoped対応でコピー。
 - ダウンロード欄に拡張ファイルを入れない。拡張ファイルは内部（BaccusExtensions）で処理し、ダウンロード経由でも内部へ移動してからインストール。
 - ファイルアプリからBaccusフォルダに入れられる（Documents共有ON、LSSupportsOpeningDocumentsInPlace）。フォルダ: BaccusDownloads/Download/BaccusExtensions/BaccusPDFを起動時に作成。ダウンロードフォルダ閲覧・内部ファイル操作可。対応拡張子 .xpi/.crx/.zip/.baccus-ext/.nex、外部アプリから開く経路も同じ＋security-scoped対応。
 
@@ -175,3 +176,115 @@
 - ポップアップ確認: GeckoView:Prompt type=popup は確認ダイアログを出さず即許可し、新規タブで開く（target=_blank と同挙動）。redirect は従来通り確認。
 - sm-nojit: 単一プロセス＋iOS既定 main_process_disable_jit=true のため、JITオフ設定ON/OFFにかかわらず常時 portable baseline（sm-nojit）経路。トグルON時は javascript.options.disable_jit が user.js 経由で届き、MOZ_JS_NOJIT_TIER=1 も設定。起動ログに jitOff/disable_jit を記録。匿名レポートのキー誤り baccus.jit.disabled を baccus.jit.off に修正。
 - 軽量化: BCFeatureForKey を辞書索引化（444件線形探索→O(1)）、BCTheme キャッシュ、機能スライダー副作用を200msデバウンス集約（従来はドラッグ毎に prefs全再構築+user.js書込+57.8KB JS再注入）、user.js は内容不変なら書かない、features.js は style/dataset 差分更新と MutationObserver 関連ノード判定（a/input/video等を含む追加のみ applyAll）。
+
+## 2026-12-19 追加（blurTheme移行・アドレス欄フォーカス・注入ガード、iOS基準）
+
+### blurTheme保存済み値の一度きり移行
+- 背景: blurTheme既定値は「標準」に変更済みだが、旧既定「ブラー＋ネオン」や「ネオン」が保存済みの端末では色にじみが残っていた。手で戻す必要をなくすため一度きり移行を入れた。「ブラー」単独は意図的選択として残す。
+- iOS: `BCMigrateBlurTheme()`（Shell.m、`BCRegisterDefaults()`から起動毎に呼ぶ）。保存先はNSUserDefaults `rf.f.blurTheme`、移行フラグ `baccus.migration.blurThemeStandard`。フラグ未設定時のみ「ネオン」「ブラー＋ネオン」を「標準」に書き換えてフラグを立てる。以後ユーザーがネオンを選び直せばそのまま残る。同期ペイロード/適用からは `baccus.migration.` を除外（他端末の移行を飛ばさないため）。設定zip読み込みでは、zipにフラグが無い旧zipの場合だけ移行を再実行する（移行後に意図的にネオンを選んで書き出したzipはフラグ入りなので保持）。
+- Android: `FeatureStore.migrate()`。保存先はSharedPreferences `baccus` の `f.blurTheme`、フラグ `migration.blurThemeStandard`。同じ条件・同じ結果。
+- desktop拡張: `background.js` の `getState()` と `settings.js` の `load()`。保存先は `browser.storage.local` の `features.blurTheme`、フラグ `migrationBlurThemeStandard`。同じ条件・同じ結果。
+- core: 既定値は `core/src/features_table.c` で「標準」済み。共通ヘルパー `baccus_settings_migrate_blur_theme(s, already_migrated)` を追加（移行済みフラグは各プラットフォームの保存層が持つ）。Phosh/PocketMarketOS等coreを使う対象はこのヘルパー＋自前のフラグ保存で同等にすること。
+
+### アドレス欄タップでフォーカスが付かない問題（iOS）
+- 競合要因: アドレス欄上の `addressPan`（cancelsTouchesInView=YES）がタップのタッチをキャンセルし得たこと、タブスワイプOFF時もパンが開始してタッチを奪ったまま終了時に何もしない経路があったこと、画面端パン（特に下端、バーが下部にあるためアドレス欄下部が端判定域）がバー上のタッチを奪い得たこと、サイドバー表示中はdimがバーの前面にありアドレス欄タップがdimに吸われたこと。
+- 修正: アドレス欄に専用タップ認識 `addressTap`（cancelsTouchesInView=NO、delaysTouchesBegan/Ended=NO、他認識と同時認識可）を追加し、未フォーカス時のみ `focusAddress` する（編集中のカーソル移動タップは邪魔しない）。タブスワイプOFF・編集中は `addressPan` を開始させない。`addressPan` 終了時の小さい移動はスワイプ設定に関わらずフォーカスする。画面端パンはバー/検索バー上のタッチを受け取らない。前面順は dim→バー→サイドバー（サイドバー表示中もアドレス欄をタップできる）。`focusAddress` はスクロール非表示状態を解除してからフォーカスする。
+- 他プラットフォーム: アドレス欄のスワイプ認識がタップをキャンセルしないこと、端ジェスチャがツールバー上のタッチを奪わないこと、サイドバー表示中もアドレス欄がタップできることを同等に満たすこと。
+
+### ページJS注入の読込済みガード（iOS）
+- 従来iOSは再注入のたびに `baccus-features.js`（約50KB）全体を再評価し、misc区間のリスナー/ボタンが重複し得た（Android/desktopの `features-runtime.js` には `__baccusRuntime.apply()` ガードが既にあった）。
+- `baccus-features.js`: 読込済みなら冒頭で `window.__baccusFeaturesRefresh()` だけ実行して戻る。CSS生成区間を `applyCss()` にまとめ（misc区間に散っていた純CSSのadd、blurTheme/anim05/tts08/devx11/cam15/disp08/gestureConflictGuard/indev04/print11含む）、refreshは `applyCss()+applyAll()` でconfig最新値に追従する（ネオン→標準でCSSが消え、選び直せば戻る）。add()はapplyCss中バッチ化しstyle書き換えは1回だけ。読込完了時に `window.__baccusFeaturesLoaded=true`。
+- Shell.m: `BCInjectFeatures(session)` がまず小さいprobe（config更新＋refresh、戻り値true/false）を送り、読込済みなら本体を送らない。未読込/失敗時のみ従来通り本体を注入する。呼び出し3か所（読み込み完了・カスタム機能変更・画像軽量化トグル）を置換。
+- 他プラットフォーム: Android/desktopは既存ガード維持。coreの `baccus_build_page_injection` を使う対象も読込済みガード＋refresh相当を入れること。
+
+## 2026-12-19 Tor状態ポーリング延長
+- Tor bootstrap状態確認は2秒間隔×300回（最大600秒）。simulatorでONから100%まで約162秒かかり、従来の120秒打ち切りでは接続済みに更新されなかったため延長。全プラットフォーム同等。
+
+## 2026-12-19 UI不具合修正（iOS基準、全プラットフォーム適用）
+- リンク/画像長押しメニュー: 判定を単一タッチ追跡に変更。閾値は設定値にかかわらず600〜1000ms、touchend/touchcancel/10px超移動/スクロール/2本指/click/pagehide/非表示で取消し、タイマー上書き漏れを防止。発火時は押下継続・スクロール不変・要素接続を再確認し、押下時間をネイティブ側でも600ms未満は棄却。発火直後のclickは抑止して遷移しない。リンクはlongPressMenu、画像はlongPressMenuまたはimg01有効時のみ。
+- Google検索ボックス: 既定注入CSS・最小フォント12px・モバイルviewportは無関係と切り分け、Geckoのflex最小コンテンツ幅でレンズ側が折り返す対策として、google.*の検索フォームだけflex-wrap:nowrap、検索欄min-width:0/flex:1、svg flex:noneを注入。
+- ツールバーURL表示: domainHighlight既定ONによるSemiboldを廃止し常時Regular（Web表示と同じ太さ）。
+- 画面分割/PiP固まり: 真因はlayoutSplitが毎回[host setNeedsLayout]し、viewDidLayoutSubviews→refresh→layoutOverlay→layoutSplitで無限レイアウトループになっていたこと。setNeedsLayout削除、frameは差分時のみ設定、前面化は必要な時だけ。分割/PiPの初期読み込みは次runloopへ遅延し、明示読み込みを上書きしない。非表示タブ相当セッション（分割/PiP）の開始/進捗ではツールバー再描画しない。
+- Welcome二重: 既にWelcomeがpresent済みなら再presentしない。present/ dismiss遷移中は出さない。「始める！」は一度だけ処理し、HTML表示完了後のfallback（ネイティブ始める！）は出さず、fallback時はWebセッションを閉じて重ねない。
+
+## 2026-12-19 Tor実機クラッシュ対策・JIT切替・重いページ対策（iOS基準）
+- Tor: tor_run_mainをGCD（512KBスタック）から専用NSThread（8MBスタック、QoS utility、名前BaccusTor）へ移した。軽量設定を追加（DisableAllSwap 0、DisableDebuggerAttachment 0、HardwareAccel 0、MaxMemInQueues 16MB、ConstrainedSockets 1/ConstrainedSockSize 8192、NumEntryGuards 1、FetchDirInfoEarly/FetchUselessDescriptors/DownloadExtraInfo/DirCache 0、ClientUseIPv6/ClientPreferIPv6ORPort 0、NewCircuitPeriod 60、MaxCircuitDirtiness 600、CircuitBuildTimeout 60、SocksTimeout 45、KeepalivePeriod 60、OR/ExtOR/DNS/Trans/HTTPTunnelポート0、BridgeRelay/ExitRelay/PublishServerDescriptor 0）。DataDirectoryは0700。SHA512非対応CPU（A10等）ではOPENSSL_armcapを0x3d（CRC32対応時は0x7d）に固定し、SHA512/SHA3/EOR3/RNDR等の非対応命令経路を遮断。起動マーカー解除は120秒生存またはbootstrap100%（従来20秒）。Tor開始・bootstrap進捗変化・終了をメモリ数値付きでログ。
+- JIT: javascript.options.main_process_disable_jitとother_processes_disable_jitをbaccus.jit.offと同値でuser.jsへ書く（iOS既定trueが単一プロセスで常時sm-nojit化していた真因）。JITオフON=disable_jit true＋MOZ_JS_NOJIT_TIER=1でsm-nojit、OFF=全てfalse＋環境変数解除で通常JIT（実行可能メモリprobe失敗時はコア側でsm-nojitへ自動フォールバック）。反映は再起動後。起動時に実行可能メモリprobe（MAP_JIT→mprotect）と適用状態を記録し、設定に「JIT状態」行（実行中モード＋再起動後予定）を追加。子プロセス用ptrace JITはJITオフ時は実行しない。
+- 重いJS/Wasmページ（browserbench等）: 物理メモリ2GB以下でJSヒープ上限160MB、GC閾値引き下げ（allocation 8MB、malloc 12MB、urgent 8MB、成長率110/150/115%、helper thread 1）、Ion閾値20000、Wasm huge memory無効・コードキャッシュ無効・最適化JIT無効、画像デコード24MB/画像キャッシュ4MB、メディアメモリキャッシュ4MB、bfcache viewer 0、低メモリ時タブアンロード（非アクティブ60秒）を明示。メモリ警告時は裏タブ解放（既存）に加えタブ数とメモリ数値をログ。
+
+## 2026-12-19 設定再構成・初期量・エラーゲーム（iOS基準）
+- 設定順: 基本→見た目→ホームページ→プライバシー→拡張機能→同期・入力→性能→PDF→DNS→スクリプト→カスタム→エンジン→About。初期は基本のみ展開。見た目はMy/Myボタン画像/サイズ/削除/固定ボタン/サイドバー項目を先頭に。同期・入力は検索/使い方を先頭に。内容物は不変。
+- My初期値は6件（再読込・ページ内検索・共有・ブックマーク・デスクトップ表示・設定）。保存済みMyは保持、追加はMy編集から。
+- カスタム機能は初期8グループ折りたたみ（グループ→ジャンル→機能、検索は横断即表示）。
+- ページ読み込みエラー時はモノクロドットの3リールスロット（回す/止める×3、3揃い・チェリーで当たり演出、GOGOランプ点滅）＋再読み込み/閉じる付きエラー画面。
+
+## 2026-12-19 翻訳トグル・カーソル・言語設定（iOS基準、全プラットフォーム適用）
+- 翻訳はオン/オフ別ボタンにせず1つのトグルに統一（Myカタログの「原文に戻す」別項目は削除、翻訳バー/AI翻訳ボタンは翻訳中「原文に戻す」表示で同じボタンが切替、Myの翻訳も同じトグル動作）。
+- 翻訳が効かなかった原因は廃止された `translate.google.com/translate?sl=auto&tl=..&u=..` へ新規タブで飛ばしていたこと（uのエンコードもURLQueryAllowedで&等が素通り）。現行の `*.translate.goog` プロキシ形式（ホストの-を--、.を-に変換し `_x_tr_sl=auto&_x_tr_tl=対象&_x_tr_hl=対象` 付与）で同じタブを翻訳表示に切り替え、もう一度押すと保存した原文URL（無ければホスト逆変換＋_x_tr_*除去）へ戻す。選択テキスト翻訳も対象言語追従＋厳密なパーセントエンコードに修正。
+- ツールバーの文字入力カーソル: 設定「見た目」→「カーソル」で色相/鮮やかさ/明るさスライダー、カラーコード（#rrggbb）指定、太さ1〜8、プレビュー、標準に戻す。アドレス欄はtintColor＋caretRect幅で即反映（baccus.cursor.color / baccus.cursor.width）。
+- 言語設定: 設定「基本」→「言語」で表示言語とWeb言語を主要約80言語（検索可・現地名表示）から選択。表示言語はAppleLanguages＋設定画面タイトル/セクション名（主要8言語）に反映し全体は再起動後。Web言語はintl.accept_languages（選択言語→基底→ja→en-US→en）、intl.locale.requested、general.useragent.locale、翻訳先言語に反映。Web言語未設定時は表示言語、それも未設定時は従来のlang19（日本語優先/英語優先）。
+
+## 2026-12-19 エラー画面スロット本格化
+- 全エラー（HTTP/DNS/TLS/接続拒否/タイムアウト/ファイル不在/権限/エンジン初期化失敗/タブクラッシュ/拡張機能/ダウンロード/アップデート等）をモノクロドット＋英語のスロット画面で表示。Failed open pages! Why? をタップでエラーコード数字→英語メッセージ→コピーしてWhy?に戻る。ランプ表記はLet's Go!!。リール21コマ個別配列、内部抽選・フラグ持ち越し・最大4コマ引き込み停止制御、払い出し、CREDIT/PAY/WIN。図柄・表記はオリジナル。
+
+## 2026-12-19 拡張ストア・AdGuard・長押し（iOS基準、全プラットフォーム適用）
+- ストアボタン書き換え: ページ注入はjavascript: URL＋eval経由のため、AMO/Chrome Web StoreのCSP（script-srcにunsafe-inline/unsafe-evalなし）で注入自体が実行されなかった。iOSは内蔵拡張baccus-store@kyrokage-ame（manifest＋bridge.js＋store-content.jsを起動前にprofile/extensionsへ生成、内容変化時のみ差し替え、一覧には出さない）のcontent scriptでストア5ホストへ注入する。bridgeはpromptマーカー経由でbaccusStoreメッセージをネイティブへ渡す。AMOでcontent scriptを動かすためextensions.webextensions.restrictedDomainsを空にし、extensions.quarantinedDomains.enabledをfalseにする。注入到達はhtml要素のdata-baccus-store-injected属性で確認できる。store-content.jsはReact等の再描画でボタン文言が戻ってもcharacterData監視＋1秒間隔（最大120回）の再主張で「Baccusに追加」に戻す。
+- インストール完了: GeckoView:WebExtension:InstallPrompt/UpdatePrompt/OptionalPromptとOn*はruntimeだけでなくsession側ディスパッチャでも応答する（無応答だとAMOのInstallingで止まる）。On*で拡張一覧キャッシュを破棄してサイドバーを再構築し、extension.urlからUUIDを記録して次回起動のuuids prefに含める。ファイルインストールは配置先extensions/<id>.xpi自身ではなく元ファイル（同一なら一時コピー）をGeckoへ渡し、Install成功後のEnable失敗では失敗扱いにしない。待機はInstall 90秒・ネイティブ側100秒。
+- 長押し: 閾値は設定indev13を350〜1000msで尊重（既定500ms。従来は600ms下限＋ネイティブ600ms未満棄却の二重ガードで、Geckoの約500ms長押しcontextmenu/touchcancelに負けて発火しなかった）。contextmenuでもシートを出し、タイマー早期発火時は残り時間で再予約する。移動取消しは18px、スクロール取消しは8px、ネイティブ棄却は350ms未満のみ、発火後1200ms以内のclickは抑止。通常タップでは出ない。
+
+## 2026-12-19 ホームページ保管方式・広告配置（iOS基準、全プラットフォーム適用）
+- home://pageはネットへ直接参照せず、GitHub Pages（https://kyrokage-ame.github.io/Baccus/ 、Baccusリポジトリadsブランチdocs/index.html）から取得したHTMLをアプリ内（Application Support/BaccusHome/home.html）に保管し、保管したものを表示する。保管ファイルは0444読み取り専用、SHA-256を保存し、表示前に照合して改変・破損時は保管を捨てて取り直す（編集UIなし）。
+- 更新はその日最初にアプリを開いたとき（起動・前面化・ホーム表示時）に裏で取得して保管し直す。表示は保管済みを即出し、更新分は次回ホーム表示から使う。取得失敗・検証失敗（200以外、500B未満、2MB超、baccus://searchやhtmlを含まない）時は保管済みを維持する。保管が無い初回のみ同梱の最小ホーム（Resources/home/home.html、ロゴ＋丸い検索バー＋ウィジェット）を出す。Pagesが消えても保管済み/同梱ホームで表示できる。Tor有効時はTor経由（SOCKS5 9050）で取得する。
+- 見た目はBing式: 上にロゴ、その下に丸い検索バー。ロゴはHTML側プレースホルダ（img#baccus-logo、src=baccus://logo）をアプリが同梱home/logo.pngのfile URLへ差し替える（画像バイナリをPagesへ置かないため）。
+- 検索はHTMLからbaccus://search?q=...でアプリへ渡し、アプリが設定の検索エンジン（19種＋カスタムURL %s）で開く。URLらしく見える入力は通常のアドレス入力と同じ判定で開く。HTMLに検索エンジンを固定しない。
+- 広告配置: 検索バー下にNative Bannerをカード型枠、その下にウィジェット類、スクロール先にBanner 300x250、画面下部（ツールバーすぐ上想定）にBanner 320x50固定。検索バー上・検索入力中には広告を出さない。
+- 広告隔離: 広告スクリプトは第三者コードのため、ホームHTML本体と分けてsandbox iframe内だけで動かし、広告側から親ページ・検索・設定・ブリッジに触れない形にする。home://pageの特権経路（ウィジェット注入等）に広告JSを直接混ぜない。
+- ウィジェット互換: アプリは従来通りwindow.__baccusHomeWidgets / __baccusHomeDataを注入しbaccus-home-widgetsイベントを発火する。保管HTML側はそれを受けてウィジェット領域に描画する。
+- 広告ラベル・サイズ: 各広告枠（Native/300x250/320x50）の左上に小さい灰色背景で「広告」と表示し、薄い背景と境界線で区別する。320x50は固定サイズのまま、300x250は8割（240x200表示、transform scale .8）に縮小して下の方に置く。Nativeは枠幅に合わせて調整する。各枠にはdata-baccus-ad属性を付ける。
+- 広告解除鍵: 設定About「広告を消す」に名前入力欄・シークレット入力欄・OKボタン・有効状態表示・解除ボタンを置く。OKを押したそのときにGitHub Pages（adsブランチdocs/keys.json、https://kyrokage-ame.github.io/Baccus/keys.json）を取得して照合する。合えば有効化、合わなければその場で表示、取得失敗時はその旨表示して有効化しない。有効化後は名前をUserDefaults、シークレットをKeychain（service app.kyrokage-ame.baccus.adkey、account=名前、WhenUnlockedThisDeviceOnly）に保存し、その日最初の起動の日次更新時に再照合する。リストから消えていたら広告を戻し、取得失敗時は前回状態を維持する。普段のホーム表示ではリスト取得でネットに行かない（OK時と日次更新時のみ）。表示時は保管HTML自体を変更せず、表示用コピーから広告枠（ad-card/ad-300/ad-bottom）だけを取り除いて表示する。
+- 鍵リスト形式: {"keys":[{"name":"名前","salt":"ランダムな16進ソルト","hash":"SHA-256(salt + ':' + name + ':' + secret) の16進小文字"}]}。シークレット平文はリスト・リポジトリ・Pagesのどこにも置かない。広告なし用HTMLを公開URLに置く形にもしない。
+- 発行手順: ユーザーが「広告解除鍵を発行して」と言ったら、名前を決め、十分に長いランダムなシークレットとソルトを自動生成し、上記形式でhashだけをkeys.jsonへ追加してadsブランチへpushし、名前とシークレットをユーザーへ一度だけ渡す。無効化はkeys.jsonから該当エントリを削除してpushする（各端末は次回日次再照合で広告が戻る）。初期状態は空リスト {"keys":[]}。
+- 広告クリック後の非表示: ホームHTML側でwindow blur時にdocument.activeElementが広告枠（data-baccus-ad）内のiframeならクリックとみなし、全広告枠をその場で取り除いてBaccusBridge（kind=adClick）でアプリへ通知する。アプリは期限（現在時刻+5分）をUserDefaults baccus.adfree.hideUntilへ保存し、期限内はアプリ再起動・ホーム再表示でも表示用コピーから広告枠を取り除く（保管HTML自体は不変、広告解除鍵有効時と同じ経路）。期限後は広告が戻る。誘導文言は入れない。誤検知: 広告枠をタップして焦点が移るだけでも検知する（クリック完了は区別できない）。
+- ホームHTML最終形（2026-12-19、adsブランチcommit 71c6b91f69ed55cc3665d98bf124c96532e27474）: ロゴは透過PNG（platform/ios/Resources/home/logo.pngを184pxに縮小しbase64埋め込み、白背景logo.svg不使用、外部取得なしでオフラインでも表示）。広告はNative Banner1枠だけ（300x250と320x50は削除、クリックしても開かない/読み込まれないため）。その1枠も158x118pxの小さいタイル型で「広告」ラベル付き。クリック検知時は即削除せず1.2秒後に非表示にして広告先ページが開くのを邪魔しない（×ボタンなし、クリックで5分消える仕組みが代わり）。コンテンツはショートカット6件・最近の検索（cookie/localStorage）・ニュースRSS+cache・今日の日付/天気/乗換・よく見るサイト/ニュース/天気交通/買い物/調べもの/エンタメのリンクタイル群で、広告をタイルの中に紛れさせる。上の広告配置・サイズ・ロゴ差し替えの記述はこの最終形で上書きされる。
+- ホームHTMLコンテンツタイルはcommit 82ba3fb3f032be6d115844d1125abbb68ff385fcで入れ直し、Pages反映（タイル8件・広告1枠）確認済み（上のcommit表記の訂正）。
+- ホームHTML最新形（2026-12-19、adsブランチcommit fce60cc4f2bba6e0356e92629f256c22dea8449d、Pages反映確認済み）: ロゴはGitHubのlogo.svgそのまま（raw URL、mix-blend-mode:multiplyで白背景を馴染ませる。透過PNG埋め込みは廃止、グラデーションがおかしいため。オフライン時はロゴだけ出ない可能性あり、アプリ側注入で同梱logo.pngへ差し替える）。広告1枠はニュース枠の中に組み込み、広告の下はニュースリンクで埋めて枠も一体にする。上の透過PNG埋め込みの記述はこの形で上書きされる。
+- ホームHTML確定形（2026-12-19、adsブランチcommit 5b8870410395eddb0832452f7c161fa3e9da36e2、ユーザー承認済み）: アイコン一行・高画質ファビコンを含む現行形で確定。
+
+## 2026-12-19 21:14実機不具合修正（iOS先行、全プラットフォームへ同適用）
+- ホームアドレス乗っ取り: 広告srcdoc iframeのサブフレームLocationChange（about:srcdoc）が単一プロセス構成でトップレベル扱いになりtab.urlStringを上書きしていた。BCGeckoBackendでabout:srcdoc/about:secdocを無視し、Shellのホーム離脱判定はホーム表示中はhttp/httpsのみにした。
+- 広告不読: srcdoc＋file親＋不透明オリジンでは広告スクリプトのドメイン判定で空応答になるため、adsブランチdocs/ad.html（Native Bannerのみ、commit 72a68904c5603f1ce5049ae81406de41e7d2fa6f）を実URL iframe（sandbox維持）で読む形に変更。ホームHTMLは日次更新で差し替わる。
+- AMO: Android Firefox UAをやめデスクトップFirefox UA（Windows NT 10.0; rv:162.0）に変更。「Android版Firefox拡張機能」表示を解消。
+- Chromeウェブストア再読み込みループ: URL変更のたびにUA不一致でreload＋ストアJS再注入していたため、同一URLでは1回だけreloadし、URL変更時のJS再注入をやめた（読み込み完了時の注入は維持）。
+- 拡張追加ローディング: Tor未接続でもTor用セッションで取得して止まっていたため、取得系はTor「接続済み」のときだけTorセッションを使う。
+- Tor起動しない: 起動中フラグが残るとTor自体を無効化するクラッシュループ防止ガードが有効化を消していたため、フラグだけ消して通常起動する形に変更。
+- JITオンでクラッシュ: 単一プロセスでは子プロセス用ptrace JIT有効化が働かず、メインに当たっていなかった。起動時にts_ptrace_jitを自プロセスへ当て、失敗時はsm-nojitへ自動フォールバックして落ちない形にした（baccus.jit.ptrace既定ON化）。
+- ファビコン: ページ宣言link[rel~=icon]→/favicon.ico→/apple-touch-icon.png→Google s2（sz=128）→httpの順で実読み込み。ICO内蔵PNGも復号。タブ一覧・サイドバー両方、home://pageは背景白アプリアイコン維持。Tor接続中はTor経由取得。
+- アプリアイコン変更アラート: CFBundleIconNameをprimary/全alternateに明示し、Whiteもalternateとして登録してnil指定をやめた。
+- 内蔵ストア拡張baccus-store@kyrokage-ame生成処理を再実装（manifest＋bridge.js＋store-content.js、内容変化時のみ差し替え）。
+
+## 2026-12-19 22:11実機不具合修正（iOS先行）
+- Torクラッシュ真因: OPENSSL_armcapの0x7dはbit6=SHA512を含み、SHA512非対応A10で未定義命令SIGILL。0x3d固定に修正（CRC32ビットではない）。
+- JIT: ptrace後にCS_DEBUGGED確認＋リトライ、トグルON時はsm-nojitへフォールバックしない、wasm JITは当面OFF、トグル即時pref適用をやめ再起動後反映に統一。コア側（実行可能メモリ予約256MB→64MB、実行probe、pthread_jit_write_protect_np）はユーザー許可待ち。
+- ホーム検索入力不可: outsideTapがWeb入力中もendEditingしていたため、ネイティブ欄限定に修正。ホームHTMLはinput type=text/inputmode=search、caret-color明示、typing時の広告非表示はopacity方式、ロゴは相対logo.png（アプリがBaccusHomeへ同梱ロゴをコピー）。
+- 広告空表示: sandboxにallow-same-origin追加＋referrerpolicy、iframe実寸158x118でtransform縮小廃止。ホーム本体は取得→保管→file表示のまま、広告フレームのみ登録ドメインhttpsサブリソース（保管相対参照はドメイン不一致でno-fillのため）。
+- 拡張アイコン: manifest icons/action default_iconをxpiから読んで一覧表示。内蔵baccus-storeは一覧から除外。拡張ページは読み込み中/失敗表示とURLログを追加。
+- ストアモバイル表示: ストア特例デスクトップUAを廃止し、AMOはFirefox Android UA、Chrome/Operaは通常モバイルUA。store-content.jsのデスクトップ偽装を削除（両コピー）。
+- ツールバー近くの浮遊「Baccusに追加」ボタンを削除（ページ内書き換えボタンに一本化）。
+- サイトを開くたびクラッシュ判定: GeckoView:DOMWindowCloseをクラッシュ扱いしていたため削除。
+- エラー画面再設計: フルスクリーン占有をやめ、白背景・黒基調で画面より一回り小さいカード型（ツールバーが見えるOverFullScreen、スロットはカード内小表示、エラーコード/メッセージ/コピー/再読み込み/閉じる維持、外側タップで閉じる）。
+
+## 2026-12-19 JIT全方式対応（iOS先行、コア再ビルド前）
+- 判定順序（Shell.m BCResolveJit、Gecko初期化前）: simulator→dynamic-codesigning/allow-jit entitlement→起動時点でCS_DEBUGGED（AltJIT/StikDebug/SideStore/Jitterbug/idevicedebug/Xcode等のデバッガ接続、方式は区別不可）→ts_ptrace_jit自プロセス（TrollStore）→失敗時はsm-nojitへ落として設定「JIT状態」に有効化できなかった旨を表示。PT_TRACE_ME自己ptraceはiOS 14で塞がれたため使わない。
+- 実行probe: MAP_JITはentitlement有/simulator時のみ試し、W^X mprotect（RW→書込→RX→実行→42確認、SIGBUS/SIGSEGVはsigsetjmpで捕捉）を全方式で実際に実行してから通常JITを有効にする。結果はbaccus.jit.method/execProbe/appliedOff/fallbackへ記録し、BACCUS_JIT_EXEC_MODE=map-jit|mprotectをコアへ渡す。JITオフ時は従来通りMOZ_JS_NOJIT_TIER=1＋disable_jit。
+- 子プロセス: entitlement/simulator方式は子も自力JIT可として報告、trollstore-ptrace方式のみts_ptrace_jitを子へ当てる。デバッガ接続方式はメインのみ有効で子はJIT不可を正直に報告（単一プロセス前提）。
+- Info.plist: ALTDeviceID（空、AltStoreがUDIDへ置換）とNSBonjourServicesへ_altserver._tcpを追加。AltKit本体は未組み込みで、AltStore長押しEnable JIT等の外部接続で有効化する形。
+- コア改訂案（パッチ0018/0022改訂済み、エンジンビルド未開始）: MaxCodeBytesPerProcess 256MB→64MB、reserveは方式別（map-jit=MAP_JIT RWX、mprotect=PROT_NONE予約→commit/reprotect/decommitでmprotect W^X切替、MAP_JITなしRWXフォールバック廃止）、writeProtectCodeはmprotect方式のみtrue、AutoMarkJitCodeWritableForThreadはiOSではno-op維持（pthread_jit_write_protect_npはiOSに無いため、書込はAutoWritableJitCode/ReprotectRegion経由が前提）、0022のprobeは書込→実行→42確認まで行い失敗時はdisableJitBackend→sm-nojit（portable baseline）。
+- 未確認: 実機（TrollStore iPhone 7）・AltStore/SideStore/StikDebug実接続・simulator目視・パッチ適用とコア再ビルド後の通常JIT実効。A12+ iOS 15以降はdynamic-codesigning/com.apple.private.cs.debuggerが禁止entitlementで署名時点で起動クラッシュするため、現行entitlementsのままではTrollStore A12+では起動しない（AltStore等は再署名で剥がれる）。
+
+## 2026-12-19 DRM完全実装・JIT全方式（iOS先行、全プラットフォーム適用）
+- DRMコア（core/drm/）にGMP CDMシム（core/drm/gmp_shim/、CDM interface version 10、InitializeCdmModule_4/CreateCdmInstance/DeinitializeCdmModule/GetCdmVersionの4エクスポート、decrypt-only）を実装し、iOSビルドでgmp-baccus-drm/1.0/libbaccus-drm.dylibとして同梱（manifest、rpath、strip、ldid署名、chmodはlibclearkeyと同等）。profile/user.jsにmedia.eme.enabled=true、media.eme.require-app-approval=false。
+- プロトコル入口（core/drm/baccus_protocol.*）: Widevine/PlayReady/FairPlayのPSSH・init data形式解析、ライセンス要求・応答の封筒形式、robustness/セッション種別の能力交渉をC99で実装。正規CDM証明の偽装・鍵の不正取得はしない。bridge-onlyキーシステムはCDM生成時に拒否を維持。
+- テスト実測: コア単体90/90・クロス13/13、プロトコル161/161・クロス13/13、GMPシム46/46（ClearKey/Baccus DRMセッション往復とcenc/cbcs復号、モックホスト）。
+- リポジトリ直下にBaccus-DRM/フォルダ（sm-nojit方式: README日英、LICENSE MPL-2.0、src/にコア＋プロトコル＋gmp_shim、scripts/に単体・プロトコル・シムテスト）を作成し、単体でビルド・テストできる形にした。
+- 合法ルート確定: iOS自前Gecko内でNetflix等の実サービスの鍵取得まで合法に通るルートは無い（サービスは認めたCDM証明にしか鍵を出さない、iOSの認められたCDMはFairPlayのみで入口はWebKit/AVFoundation、NetflixはiPhoneブラウザ再生を対応外）。合法ルートはOS提供CDMへの受け渡しのみ: iOS=WKWebView/SFSafariViewController（FairPlay）、Android=MediaDrm/Widevine、Windows=Media Foundation/PlayReady、Linux=Widevine GMP。ClearKey/Baccus DRM/ChinaDRM形式は全OSでコア内復号。
+- JIT全方式対応: TrollStore専用でなく、ptrace系・AltStore/SideStore系・StikDebug等のデバッガ接続系を含め、実行時に使える方式を検出して自動選択する形をアプリ側に実装。JITオン時は通常JITが実際に有効な状態で落ちないこと、sm-nojitフォールバックで有効化したことにしない（JITオフ時のsm-nojitは従来通り）。コア側はパッチ0018/0022改訂（実行可能メモリ予約64MB化＋errnoログ、実行probe、write-protect切替）を確定し、エンジン再ビルドはユーザー確認後に開始する。
