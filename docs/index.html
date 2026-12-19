@@ -13,12 +13,12 @@ main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-item
 #baccus-logo{width:92px;height:auto;object-fit:contain;mix-blend-mode:multiply}
 form{width:100%;margin-top:26px;display:flex;align-items:center;background:#fff;border:1px solid #d7e3f2;border-radius:999px;padding:4px 6px 4px 20px}
 form:focus-within{border-color:#d7e3f2}
-input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;padding:12px 8px 12px 0;color:inherit}
+input{caret-color:#0b5cad;flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;padding:12px 8px 12px 0;color:inherit}
 input::placeholder{color:#8a94a6}
 button{flex:none;width:42px;height:42px;border:0;border-radius:50%;background:#0b5cad;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .ad-card{position:relative;width:158px;height:118px;margin-top:0;flex:none;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:16px;box-shadow:0 4px 18px rgba(20,50,90,.08);overflow:hidden}
-.ad-card iframe{display:block;width:320px;height:240px;border:0;transform:scale(.49);transform-origin:top left}
+.ad-card iframe{display:block;width:158px;height:118px;border:0}
 #baccus-widgets{width:100%;margin-top:16px}
 #shortcuts{display:flex;flex-wrap:nowrap;gap:8px;justify-content:center;margin-top:22px;width:100%}
 #shortcuts a{display:flex;flex-direction:column;align-items:center;gap:5px;color:inherit;text-decoration:none;font-size:11px;flex:1;min-width:0}
@@ -62,7 +62,7 @@ button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4
 .ad-bottom{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:224px;height:35px;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:8px;box-shadow:0 4px 18px rgba(20,50,90,.18);overflow:hidden;transition:transform .2s ease,opacity .2s ease;z-index:10}
 .ad-bottom iframe{display:block;width:320px;height:50px;border:0;transform:scale(.7);transform-origin:top left}
 body.typing .ad-bottom{transform:translate(-50%,140%);opacity:0;pointer-events:none}
-body.typing .ad-card,body.typing .ad-300{visibility:hidden}
+body.typing .ad-card{opacity:0;pointer-events:none}
 @media (prefers-color-scheme:dark){
 body{background:linear-gradient(180deg,#0d1b2e 0%,#111111 46%);color:#f2f2f2}
 form,.ad-card,.ad-bottom,.card{background:#1e1e1e;border-color:#333}
@@ -74,16 +74,16 @@ input::placeholder{color:#8a94a6}
 <body>
 <main>
 <div class="logo">
-<img id="baccus-logo" src="https://raw.githubusercontent.com/kyrokage-ame/Baccus/17c129fbeefd702ab23e184e9e8c04e2769b3e79/logo.svg" alt="Baccus">
+<img id="baccus-logo" src="logo.png" alt="Baccus">
 </div>
 <form id="search" action="baccus://search" method="get">
-<input id="q" name="q" type="search" placeholder="検索またはURLを入力" autocomplete="off" autocapitalize="none" enterkeyhint="search">
+<input id="q" name="q" type="text" inputmode="search" placeholder="検索またはURLを入力" autocomplete="off" autocapitalize="none" enterkeyhint="search">
 <button type="submit" aria-label="検索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5 21 21"></path></svg></button>
 </form>
 <nav id="shortcuts"></nav>
 <div id="recent"></div>
 <div id="feed">
-<section class="tile news-frame" id="news"><h2>ニュース</h2><div class="news-cols"><ul id="news-list"><li class="muted">読み込み中</li></ul><div class="news-side"><div class="ad-card" data-baccus-ad="1"><span class="ad-label">広告</span><iframe title="ad" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" src="https://kyrokage-ame.github.io/Baccus/ad.html"></iframe></div>
+<section class="tile news-frame" id="news"><h2>ニュース</h2><div class="news-cols"><ul id="news-list"><li class="muted">読み込み中</li></ul><div class="news-side"><div class="ad-card" data-baccus-ad="1"><span class="ad-label">広告</span><iframe title="ad" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" referrerpolicy="strict-origin-when-cross-origin" src="https://kyrokage-ame.github.io/Baccus/ad.html"></iframe></div>
 <ul class="news-more"><li><a href="https://news.yahoo.co.jp/">Yahoo!ニュース</a></li><li><a href="https://www3.nhk.or.jp/news/">NHKニュース</a></li><li><a href="https://news.google.com/">Googleニュース</a></li><li><a href="https://www.nikkei.com/">日経</a></li></ul></div></div></section>
 <section class="tile" id="today"><h2 id="today-date"></h2><ul><li><a href="https://weather.yahoo.co.jp/weather/">天気</a></li><li><a href="https://transit.yahoo.co.jp/">乗換案内</a></li><li><a href="https://news.yahoo.co.jp/">Yahoo!ニュース</a></li></ul></section>
 <section class="tile"><h2>よく見るサイト</h2><ul><li><a href="https://www.youtube.com/">YouTube</a></li><li><a href="https://x.com/">X</a></li><li><a href="https://www.nicovideo.jp/">ニコニコ動画</a></li><li><a href="https://www.twitch.tv/">Twitch</a></li><li><a href="https://note.com/">note</a></li></ul></section>
