@@ -11,7 +11,6 @@ body{min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Hiragino San
 main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
 .logo{margin-top:11vh;display:flex;flex-direction:column;align-items:center;gap:6px}
 #baccus-logo{width:76px;height:auto;aspect-ratio:393/512;object-fit:contain;opacity:0;transition:opacity .2s ease}
-.wordmark{font-size:34px;font-weight:700;letter-spacing:.5px;color:#0b5cad;line-height:1.1}
 form{width:100%;margin-top:26px;display:flex;align-items:center;background:#fff;border:1px solid #d7e3f2;border-radius:999px;box-shadow:0 6px 24px rgba(11,92,173,.14);padding:4px 6px 4px 20px}
 form:focus-within{border-color:#0b5cad;box-shadow:0 6px 24px rgba(11,92,173,.22)}
 input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;padding:12px 8px 12px 0;color:inherit}
@@ -48,7 +47,6 @@ body{background:linear-gradient(180deg,#0d1b2e 0%,#111111 46%);color:#f2f2f2}
 form,.ad-card,.ad-bottom,.card{background:#1e1e1e;border-color:#333}
 .card li{border-top-color:#333}
 input::placeholder{color:#8a94a6}
-.wordmark{color:#6db3f2}
 }
 </style>
 </head>
@@ -56,7 +54,6 @@ input::placeholder{color:#8a94a6}
 <main>
 <div class="logo">
 <img id="baccus-logo" src="baccus://logo" alt="Baccus" onload="this.style.opacity=1">
-<div class="wordmark">Baccus</div>
 </div>
 <form id="search" action="baccus://search" method="get">
 <input id="q" name="q" type="search" placeholder="検索またはURLを入力" autocomplete="off" autocapitalize="none" enterkeyhint="search">
