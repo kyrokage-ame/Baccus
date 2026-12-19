@@ -78,28 +78,10 @@ input::placeholder{color:#8a94a6}
 <div id="feed">
 <div class="ad-card" data-baccus-ad="1"><span class="ad-label">広告</span><iframe title="ad" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{display:flex;justify-content:center;align-items:flex-start}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;script async fetchpriority=&quot;high&quot; data-cfasync=&quot;false&quot; src=&quot;https://bicea.org/21/68a423523d046d9437aa58d4969c590c&quot;&gt;&lt;/script&gt;&lt;div id=&quot;container-68a423523d046d9437aa58d4969c590c&quot;&gt;&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;"></iframe></div>
 <section class="tile" id="news"><h2>ニュース</h2><ul><li class="muted">読み込み中</li></ul></section>
-<div class="ad-300" data-baccus-ad="1"><span class="ad-label">広告</span><iframe title="ad" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{display:flex;justify-content:center;align-items:flex-start}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;script&gt;
-  atOptions = {
-    &#x27;key&#x27; : &#x27;8d6c4a9e69a849d11131aa7728515bac&#x27;,
-    &#x27;format&#x27; : &#x27;iframe&#x27;,
-    &#x27;height&#x27; : 250,
-    &#x27;width&#x27; : 300,
-    &#x27;params&#x27; : {}
-  };
-&lt;/script&gt;&lt;script data-cfasync=&quot;false&quot; src=&quot;https://bicea.org/22/8d6c4a9e69a849d11131aa7728515bac&quot;&gt;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe></div>
 <section class="tile" id="today"><h2 id="today-date"></h2><ul><li><a href="https://weather.yahoo.co.jp/weather/">天気</a></li><li><a href="https://transit.yahoo.co.jp/">乗換案内</a></li><li><a href="https://news.yahoo.co.jp/">Yahoo!ニュース</a></li></ul></section>
 </div>
 <section id="baccus-widgets"><nav id="speed"></nav><div id="grid"></div></section>
 </main>
-<div class="ad-bottom" data-baccus-ad="1"><span class="ad-label">広告</span><iframe title="ad" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{display:flex;justify-content:center;align-items:flex-start}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;script&gt;
-  atOptions = {
-    &#x27;key&#x27; : &#x27;29606149f37edd29e5ddcc1bed172ea8&#x27;,
-    &#x27;format&#x27; : &#x27;iframe&#x27;,
-    &#x27;height&#x27; : 50,
-    &#x27;width&#x27; : 320,
-    &#x27;params&#x27; : {}
-  };
-&lt;/script&gt;&lt;script data-cfasync=&quot;false&quot; src=&quot;https://bicea.org/22/29606149f37edd29e5ddcc1bed172ea8&quot;&gt;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe></div>
 <script>
 var form=document.getElementById("search"),input=document.getElementById("q");
 form.addEventListener("submit",function(e){e.preventDefault();var q=input.value.trim();if(!q)return;try{var r=JSON.parse(localStorage.getItem("baccus.recent")||"[]");r=[q].concat(r.filter(function(x){return x!==q;})).slice(0,8);localStorage.setItem("baccus.recent",JSON.stringify(r));document.cookie="baccus_recent="+encodeURIComponent(r.join("|"))+";max-age=2592000;path=/";}catch(err){}location.href="baccus://search?q="+encodeURIComponent(q);});
