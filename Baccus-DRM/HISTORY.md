@@ -57,3 +57,15 @@
 - マイナーキーシステム: ChinaDRM/WisePlayは非Huawei端末非対応。Marlin/Intertrust/Verimatrixは配信側multi-DRM。ACCESS NetFrontはWidevine/PlayReady統合済み組み込みブラウザ。Nagravision PRMのNetflix対応実績はNOCSハードウェアroot of trust＋Netflix SDK契約のSTB/TV事業者限定。広く支持されるのはFairPlay/PlayReady/Widevineの3つのみ（CTA WAVE調査）。
 - ブラウザベンダー前例: Brave/Opera/Vivaldi/Arcは会社形態＋Widevine CDM＋VMP署名で再生可。Zen/Floorp/Helium/ungoogled-chromiumはライセンス・VMP無しでWin/mac再生不可（LinuxはVMP対象外の例外）。条件は会社形態＋ライセンス＋VMPの3層で、iOS向けブラウザCDM自体が配布されていないためBaccus iOSへ移植不可。
 - 結論: 新たに実装で通せる合法ルートは見つからなかった。iOSで合法なのはWKWebView FairPlay受け渡し（iPhone Safari対応公表サービスでは通る見込み、Netflixは対応外で保証なし）と、サービス提供HLSに対するAVPlayer FairPlay委譲のみ。デスクトップ版BaccusではcastLabs 3PL見積もりが残る。
+
+## 最終精査（2026-12-19 23:23指示分）
+
+- AirPlay: AirPlayビデオの正規経路はAVPlayer再生で、GeckoのMSEサンプル列を渡す公開APIは無い。WKWebViewのallowsAirPlayForMediaPlaybackはDRM再生タブで既に有効化済みだが、最終可否はサービス側ポリシー次第。Netflixは2019年4月にiOSアプリのAirPlay対応を終了しており、公式アプリからでも送れない。https://developer.apple.com/airplay/ https://www.macrumors.com/2019/04/05/netflix-app-no-longer-supports-airplay/
+- Netflix公式アプリ連携: ユニバーサルリンクが正規形で、外部アプリで開くメニューからnetflix.comの/title/・/watch/のときだけuniversalLinksOnlyで開く形を実装した。nflx://は非公式のため使わない。現行NetflixアプリはiOS 26.0以降要求でiPhone 7には新規インストールできず、実機成立は旧版の有無とサーバー受け付け次第。
+- Kodi: InputStream AdaptiveはCDM同梱なしのアダプタで、成立するのはCDMバイナリが存在するOSのみ。InputStream Helper対応OSにiOS/tvOSは含まれず、Netflixアドオンは開発停止・SD限定・iOS/tvOS Not supported。ESN差し替えは端末証明偽装側で不採用。https://github.com/xbmc/inputstream.adaptive/wiki/Integration-DRM
+- WASM/Shaka offline/persistent session: WASM自作CDMはClearKey相当以上の証明にならず、Widevine名乗り再実装は抽出済みデバイスアイデンティティ必須で不採用。persistent licenseは縮小・廃止方向で証明の代替にならない。Web Environment IntegrityはGoogleが放棄済み。
+- 拡張機能経由: Widevine CDMはブラウザコンポーネントで拡張からkey systemを登録するAPIは無い。Linux向けCDM配置ヘルパーはVMP免除のLinux限定でiOS/Geckoへ転用不可。Firefoxアドオンのバイナリ読み込みはMozillaポリシーで拒否対象。
+- 規制: EU代替エンジン制度はiOS 17.4以降・EU内のみ、日本スマホ新法はiOS 26.2以降・日本のみで、どちらもiPhone 7/iOS 15.8.2には届かない。CDM配布・鍵発行を義務づける条項は無く、代替エンジン化はFairPlay入口を失う方向。
+- Meta Quest前例: 認められたのはプラットフォーム事業者自身の標準ブラウザで、同じQuest上の第三者ブラウザWolvicではNetflix再生不可。第三者ブラウザ向け公開申請手続きは無い。Vision Pro Safari、Xbox Edgeも同型。
+- その他: TV/STB SDK、PWA/TWA/WebView、ゲーム機、HbbTV/TVKeyはいずれも自社コンテンツ向けにOS提供CDMを借りる形までで、既存商用サービスの鍵がBaccusに出る形は無かった。
+- 結論: 新たに当たった8角度でも、iPhone 7のBaccus内でNetflix等の鍵が新たに出る合法経路は無かった。実装したのはNetflix公式アプリへのユニバーサルリンク連携のみ。

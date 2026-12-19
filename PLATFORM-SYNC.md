@@ -295,3 +295,9 @@
 ## DRM残存合法ルート精査（2026-12-19 23:18指示分）
 
 Netflix公式パートナー経路、iPad Safari条件・名乗り合法性、AVPlayer FairPlay、Widevine/PlayReady/FPS正規ライセンス、マイナーキーシステム、ブラウザベンダー前例を精査済み。新たに実装で通せる合法ルートは無し。Widevine iOS CDMは2024-01-01 EOL。iOSで合法なのはWKWebView FairPlay受け渡しとサービス提供HLSへのAVPlayer委譲のみ。デスクトップ版ではcastLabs 3PLが残る。詳細はBaccus-DRM/HISTORY.md。
+
+## DRM最終精査（2026-12-19 23:23指示分）
+
+- AirPlayはWKWebView DRM再生タブでallowsAirPlayForMediaPlayback有効化済み。ただしNetflixは2019年にiOS AirPlay対応を終了しており送れない。許可サービスのみ条件付き。
+- Netflix公式アプリ連携を実装: 外部アプリで開くメニューでnetflix.comの/title/・/watch/のときだけ「Netflixアプリで開く」を出し、universalLinksOnlyで開く。失敗時は飛ばさずアラートのみ。現行NetflixアプリはiOS 26.0以降要求でiPhone 7実機成立は保証できない。
+- Kodi/WASM/Shaka offline/persistent session/拡張機能経由/欧州DMA・日本スマホ新法/Meta Quest前例/TV SDK・PWA・ゲーム機等の未調査角度を精査し、iPhone 7のBaccus内でNetflix等の鍵が新たに出る合法経路は無いと確定。詳細はBaccus-DRM/HISTORY.md。

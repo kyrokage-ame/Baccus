@@ -7239,6 +7239,26 @@ static void BCHaptic(void) {
             UIAlertController *ac = [UIAlertController
                 alertControllerWithTitle:@"外部アプリで開く" message:address
                 preferredStyle:UIAlertControllerStyleActionSheet];
+            NSURL *pageURL = [NSURL URLWithString:address];
+            NSString *pageHost = pageURL.host.lowercaseString ?: @"";
+            NSString *pagePath = pageURL.path ?: @"";
+            if (([pageHost isEqualToString:@"netflix.com"]
+                    || [pageHost hasSuffix:@".netflix.com"])
+                && ([pagePath hasPrefix:@"/title/"]
+                    || [pagePath hasPrefix:@"/watch/"])) {
+                [ac addAction:[UIAlertAction
+                    actionWithTitle:@"Netflixアプリで開く"
+                    style:UIAlertActionStyleDefault
+                    handler:^(UIAlertAction *a) {
+                        [[UIApplication sharedApplication] openURL:pageURL
+                            options:@{UIApplicationOpenURLOptionUniversalLinksOnly: @YES}
+                            completionHandler:^(BOOL success) {
+                                if (!success)
+                                    [weak showAlertTitle:@"アプリが開けませんでした"
+                                        message:nil];
+                            }];
+                    }]];
+            }
             [ac addAction:[UIAlertAction actionWithTitle:@"共有シート"
                 style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
                     [weak shareCurrentPage];
