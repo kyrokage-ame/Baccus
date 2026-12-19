@@ -1,0 +1,20 @@
+{
+  "issuer_id": "00000000000000000000000000000001",
+  "issuer_key": "0000000000000000000000000000000000000000000000000000000000000000",
+  "device_kek": "00000000000000000000000000000000",
+  "token": "",
+  "keys": {
+    "00112233445566778899aabbccddeeff": "ffeeddccbbaa99887766554433221100"
+  },
+  "revoked_kids": [],
+  "policy": {
+    "scheme": "cenc",
+    "ttl_seconds": 86400,
+    "persistent": false,
+    "offline": false,
+    "hdcp_required": false,
+    "output_protection": false,
+    "max_width": 0,
+    "max_height": 0
+  }
+}

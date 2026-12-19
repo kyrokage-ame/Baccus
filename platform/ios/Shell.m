@@ -17,6 +17,7 @@
 #import <zlib.h>
 #import <stdlib.h>
 #import <AVFoundation/AVFoundation.h>
+#import <WebKit/WebKit.h>
 #import <CoreImage/CoreImage.h>
 #import <UserNotifications/UserNotifications.h>
 #import <LocalAuthentication/LocalAuthentication.h>
@@ -12431,6 +12432,16 @@ static NSDictionary *BCDrmService(NSString *address, NSString *host) {
         @[@"hulu", @"Hulu", @"hulu.jp"],
         @[@"unext", @"U-NEXT", @"u-next.jp"],
         @[@"abema", @"ABEMA", @"abema.tv"],
+        @[@"spotify", @"Spotify", @"spotify.com"],
+        @[@"dazn", @"DAZN", @"dazn.com"],
+        @[@"wowow", @"WOWOW", @"wowow.co.jp"],
+        @[@"lemino", @"Lemino", @"lemino.docomo.ne.jp"],
+        @[@"fod", @"FOD", @"fod.fujitv.co.jp"],
+        @[@"paravi", @"Paravi", @"paravi.jp"],
+        @[@"hulu", @"Hulu", @"hulu.com"],
+        @[@"max", @"Max", @"max.com"],
+        @[@"paramountplus", @"Paramount+", @"paramountplus.com"],
+        @[@"peacock", @"Peacock", @"peacocktv.com"],
     ];
     for (NSArray *row in rows)
         if (BCHostMatches(host, row[2]))
@@ -13023,6 +13034,10 @@ static void BCCompatCheck(NSString *address, UIViewController *presenter) {
     }
     NSDictionary *service = BCDrmService(address, host);
     if (!service) return;
+    if (![d objectForKey:@"baccus.drm.webtab"]
+        || [d boolForKey:@"baccus.drm.webtab"]) {
+        if (![d boolForKey:@"baccus.tor.enabled"]) return;
+    }
     NSString *key = [@"baccus.drm.notice."
         stringByAppendingString:service[@"id"]];
     if ([d boolForKey:key]) return;
@@ -13037,8 +13052,8 @@ static void BCCompatCheck(NSString *address, UIViewController *presenter) {
         return;
     presenting = YES;
     [d setBool:YES forKey:key];
-    NSString *message = @"保護付き動画はBaccusでは再生できません。"
-        @"公式アプリで開くのが確実です。";
+    NSString *message = @"保護付き動画はDRM再生タブで開けます。"
+        @"Torがオンの間はDRM再生タブへ自動で切り替えません。";
     if ([d boolForKey:@"baccus.tor.enabled"])
         message = [message stringByAppendingString:
             @"Torがオンのため、このページは地域判定で開けない場合が"
@@ -13657,7 +13672,7 @@ static NSString *BCAnonReport(void) {
     numberOfRowsInSection:(NSInteger)section {
     if (![self.openSections containsObject:@(section)]) return 0;
     switch ([self logicalSection:section]) {
-        case 0: return 4;
+        case 0: return 5;
         case 1: return 5;
         case 2: return 1;
         case 3: return 7;
@@ -13945,7 +13960,12 @@ static NSString *BCAnonReport(void) {
         if (row == 2)
             return [self rowCell:@"JIT状態" detail:BCJitStatusText()
                 icon:nil];
-        return [self rowCell:@"Tor状態" detail:BCTorStatusText() icon:nil];
+        if (row == 3)
+            return [self rowCell:@"Tor状態" detail:BCTorStatusText() icon:nil];
+        return [self switchCell:@"DRM再生タブ"
+            key:@"baccus.drm.webtab"
+            detail:@"保護付き動画をOSの再生経路で開く（Tor ON時は無効）"
+            defaultOn:YES];
     }
     if (section == 1) {
         BOOL torOn = [[NSUserDefaults standardUserDefaults]
@@ -16341,6 +16361,8 @@ static NSString *BCAnonReport(void) {
 @property (nonatomic, copy) NSString *urlString;
 @property (nonatomic, copy) NSString *faviconURLString;
 @property (nonatomic, strong) BCEngineSession *session;
+@property (nonatomic, strong) WKWebView *drmWebView;
+@property (nonatomic) BOOL drmMode;
 @property (nonatomic, strong) UIImage *thumbnail;
 @property (nonatomic) BOOL isPrivate;
 @property (nonatomic) BOOL suspended;
@@ -16358,7 +16380,7 @@ static NSString *BCAnonReport(void) {
 }
 @end
 
-@interface BCBrowserVC () <BCEngineSessionDelegate>
+@interface BCBrowserVC () <BCEngineSessionDelegate, WKNavigationDelegate, WKUIDelegate>
 @property (nonatomic, strong) NSMutableArray<BCTab *> *tabs;
 @property (nonatomic) NSInteger currentIndex;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *closedTabs;
@@ -17832,7 +17854,8 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
               @"index": @(i), @"current": @(i == _currentIndex),
               @"suspended": @(tab.suspended),
               @"private": @(tab.isPrivate),
-              @"favicon": tab.faviconURLString ?: @""}];
+              @"favicon": tab.faviconURLString ?: @"",
+              @"drm": @(tab.drmMode)}];
         if (tab.thumbnail) entry[@"thumbnail"] = tab.thumbnail;
         [out addObject:entry];
     }
@@ -18168,8 +18191,20 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    BCTab *layoutTab = [self currentTab];
+    if (layoutTab.drmMode && layoutTab.drmWebView) {
+        BCSetFrameIfNeeded(layoutTab.drmWebView,
+            [self mainContentFrame]);
+        CGFloat barH = BCBarHeight() + BCBarMargin();
+        UIEdgeInsets safe = self.view.safeAreaInsets;
+        UIEdgeInsets inset = BCBarOnTop()
+            ? UIEdgeInsetsMake(safe.top + barH, 0, safe.bottom, 0)
+            : UIEdgeInsetsMake(safe.top, 0, safe.bottom + barH, 0);
+        layoutTab.drmWebView.scrollView.contentInset = inset;
+        layoutTab.drmWebView.scrollView.scrollIndicatorInsets = inset;
+    }
     BCEngineSession *session = [self currentSession];
-    if (session) {
+    if (session && !layoutTab.drmMode) {
         BCSetFrameIfNeeded(session.contentView,
             [self mainContentFrame]);
         CGFloat barH = BCBarHeight() + BCBarMargin();
@@ -18393,7 +18428,17 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
     return session;
 }
 
+- (void)releaseDrmWebViewOfTab:(BCTab *)tab {
+    if (!tab.drmWebView) return;
+    [tab.drmWebView stopLoading];
+    tab.drmWebView.navigationDelegate = nil;
+    tab.drmWebView.UIDelegate = nil;
+    [tab.drmWebView removeFromSuperview];
+    tab.drmWebView = nil;
+}
+
 - (void)releaseSessionOfTab:(BCTab *)tab {
+    [self releaseDrmWebViewOfTab:tab];
     if (!tab.session) return;
     [tab.session.contentView removeFromSuperview];
     [tab.session close];
@@ -18423,6 +18468,29 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
             [other.session.contentView removeFromSuperview];
     tab.lastUsed = [NSDate date];
     tab.suspended = NO;
+    if (tab.drmMode) {
+        for (BCTab *other in _tabs) {
+            if (other != tab && other.drmWebView.superview == self.view)
+                [other.drmWebView removeFromSuperview];
+            if (other.session.contentView.superview == self.view)
+                [other.session.contentView removeFromSuperview];
+        }
+        if (!tab.drmWebView) {
+            [self loadDrmURLString:tab.urlString inTab:tab];
+            return;
+        }
+        tab.drmWebView.frame = [self mainContentFrame];
+        if (tab.session.contentView.superview == self.view)
+            [tab.session.contentView removeFromSuperview];
+        if (tab.drmWebView.superview != self.view)
+            [self.view insertSubview:tab.drmWebView atIndex:0];
+        [self trimLiveTabs];
+        [self.view setNeedsLayout];
+        [BCSharedOverlay() refresh];
+        return;
+    }
+    if (tab.drmWebView.superview == self.view)
+        [tab.drmWebView removeFromSuperview];
     BOOL isNewSession = tab.session == nil;
     if (isNewSession) {
         BCStartupLog(@"showCurrentTab makeSession enter");
@@ -18484,6 +18552,198 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
     }
 }
 
+
+- (BOOL)drmWebTabEnabled {
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    if ([d objectForKey:@"baccus.drm.webtab"]
+        && ![d boolForKey:@"baccus.drm.webtab"]) return NO;
+    if ([d boolForKey:@"baccus.tor.enabled"]) return NO;
+    return YES;
+}
+
+- (BOOL)isDrmURLString:(NSString *)url {
+    if (![url hasPrefix:@"http://"] && ![url hasPrefix:@"https://"])
+        return NO;
+    return BCDrmService(url, BCHostOf(url)) != nil;
+}
+
+- (WKWebView *)makeDrmWebViewForTab:(BCTab *)tab {
+    WKWebViewConfiguration *config =
+        [[WKWebViewConfiguration alloc] init];
+    config.allowsInlineMediaPlayback = YES;
+    config.allowsAirPlayForMediaPlayback = YES;
+    if (@available(iOS 14.0, *))
+        config.allowsPictureInPictureMediaPlayback = YES;
+    config.mediaTypesRequiringUserActionForPlayback =
+        WKAudiovisualMediaTypeNone;
+    config.websiteDataStore = tab.isPrivate
+        ? [WKWebsiteDataStore nonPersistentDataStore]
+        : [WKWebsiteDataStore defaultDataStore];
+    WKWebView *webView = [[WKWebView alloc]
+        initWithFrame:[self mainContentFrame] configuration:config];
+    webView.navigationDelegate = self;
+    webView.UIDelegate = self;
+    webView.allowsBackForwardNavigationGestures = YES;
+    webView.backgroundColor = [UIColor whiteColor];
+    BOOL desktop = [[NSUserDefaults standardUserDefaults]
+        boolForKey:@"baccus.desktop.enabled"];
+    if (desktop)
+        webView.customUserAgent =
+            @"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            @"AppleWebKit/605.1.15 (KHTML, like Gecko) "
+            @"Version/18.7 Safari/605.1.15";
+    return webView;
+}
+
+- (void)loadDrmURLString:(NSString *)url inTab:(BCTab *)tab {
+    tab.drmMode = YES;
+    tab.urlString = url;
+    NSDictionary *service = BCDrmService(url, BCHostOf(url));
+    if (service && !tab.title.length) tab.title = service[@"name"];
+    if (!tab.drmWebView) tab.drmWebView = [self makeDrmWebViewForTab:tab];
+    NSURL *target = [NSURL URLWithString:url];
+    if (target) [tab.drmWebView loadRequest:
+        [NSURLRequest requestWithURL:target]];
+    if (tab == [self currentTab]) [self showCurrentTab];
+    [BCSharedOverlay() refresh];
+}
+
+- (BCTab *)tabForDrmWebView:(WKWebView *)webView {
+    for (BCTab *tab in _tabs)
+        if (tab.drmWebView == webView) return tab;
+    return nil;
+}
+
+- (void)syncDrmTab:(BCTab *)tab {
+    WKWebView *webView = tab.drmWebView;
+    if (!webView) return;
+    NSString *url = webView.URL.absoluteString;
+    if (url.length) tab.urlString = url;
+    if (webView.title.length) tab.title = webView.title;
+    NSString *host = BCHostOf(tab.urlString);
+    if (host.length)
+        tab.faviconURLString =
+            [NSString stringWithFormat:@"https://%@/favicon.ico", host];
+    [BCSharedOverlay() refresh];
+}
+
+- (void)webView:(WKWebView *)webView
+    decidePolicyForNavigationAction:(WKNavigationAction *)action
+    decisionHandler:(void (^)(WKNavigationActionPolicy))handler {
+    NSURL *url = action.request.URL;
+    NSString *scheme = url.scheme.lowercaseString;
+    if (!scheme.length || [scheme isEqualToString:@"http"]
+        || [scheme isEqualToString:@"https"]
+        || [scheme isEqualToString:@"about"]
+        || [scheme isEqualToString:@"data"]
+        || [scheme isEqualToString:@"blob"]) {
+        handler(WKNavigationActionPolicyAllow);
+        return;
+    }
+    handler(WKNavigationActionPolicyCancel);
+    if (url) [[UIApplication sharedApplication] openURL:url
+        options:@{} completionHandler:nil];
+}
+
+- (WKWebView *)webView:(WKWebView *)webView
+    createWebViewWithConfiguration:(WKWebViewConfiguration *)config
+    forNavigationAction:(WKNavigationAction *)action
+    windowFeatures:(WKWindowFeatures *)features {
+    NSString *url = action.request.URL.absoluteString;
+    BCTab *tab = [self tabForDrmWebView:webView];
+    if (url.length)
+        [self openURLString:url inNewTab:YES
+            private:tab ? tab.isPrivate : NO];
+    return nil;
+}
+
+- (void)webView:(WKWebView *)webView
+    didCommitNavigation:(WKNavigation *)navigation {
+    [self syncDrmTab:[self tabForDrmWebView:webView]];
+    [self saveSession];
+}
+
+- (void)webView:(WKWebView *)webView
+    didFinishNavigation:(WKNavigation *)navigation {
+    BCTab *tab = [self tabForDrmWebView:webView];
+    [self syncDrmTab:tab];
+    if (tab && !tab.isPrivate
+        && [tab.urlString hasPrefix:@"http"])
+        BCAddPlace(@"history", tab.title, tab.urlString);
+    [self saveSession];
+}
+
+- (void)webView:(WKWebView *)webView
+    didFailNavigation:(WKNavigation *)navigation
+    withError:(NSError *)error {
+    if (error.code == NSURLErrorCancelled) return;
+    [self syncDrmTab:[self tabForDrmWebView:webView]];
+}
+
+- (void)webView:(WKWebView *)webView
+    didFailProvisionalNavigation:(WKNavigation *)navigation
+    withError:(NSError *)error {
+    if (error.code == NSURLErrorCancelled) return;
+    [self syncDrmTab:[self tabForDrmWebView:webView]];
+}
+
+- (void)webView:(WKWebView *)webView
+    runJavaScriptAlertPanelWithMessage:(NSString *)message
+    initiatedByFrame:(WKFrameInfo *)frame
+    completionHandler:(void (^)(void))completion {
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:webView.title ?: @""
+        message:message
+        preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK"
+        style:UIAlertActionStyleDefault
+        handler:^(UIAlertAction *a) { completion(); }]];
+    [[self topPresenterForEngine] presentViewController:ac
+        animated:YES completion:nil];
+}
+
+- (void)webView:(WKWebView *)webView
+    runJavaScriptConfirmPanelWithMessage:(NSString *)message
+    initiatedByFrame:(WKFrameInfo *)frame
+    completionHandler:(void (^)(BOOL))completion {
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:webView.title ?: @""
+        message:message
+        preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"キャンセル"
+        style:UIAlertActionStyleCancel
+        handler:^(UIAlertAction *a) { completion(NO); }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK"
+        style:UIAlertActionStyleDefault
+        handler:^(UIAlertAction *a) { completion(YES); }]];
+    [[self topPresenterForEngine] presentViewController:ac
+        animated:YES completion:nil];
+}
+
+- (void)webView:(WKWebView *)webView
+    runJavaScriptTextInputPanelWithPrompt:(NSString *)prompt
+    defaultText:(NSString *)defaultText
+    initiatedByFrame:(WKFrameInfo *)frame
+    completionHandler:(void (^)(NSString *))completion {
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:webView.title ?: @""
+        message:prompt
+        preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = defaultText;
+    }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"キャンセル"
+        style:UIAlertActionStyleCancel
+        handler:^(UIAlertAction *a) { completion(nil); }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK"
+        style:UIAlertActionStyleDefault
+        handler:^(UIAlertAction *a) {
+            completion(ac.textFields.firstObject.text ?: @"");
+        }]];
+    [[self topPresenterForEngine] presentViewController:ac
+        animated:YES completion:nil];
+}
+
 - (void)loadURLString:(NSString *)url inTab:(BCTab *)tab {
     BCStartupLog([NSString stringWithFormat:
         @"loadURLString inTab url=%@ hasSession=%d",
@@ -18491,6 +18751,14 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
     if (!url.length || [url isEqualToString:@"baccus://home"])
         url = @"home://page";
     tab.urlString = url;
+    if ([self drmWebTabEnabled] && [self isDrmURLString:url]) {
+        [self loadDrmURLString:url inTab:tab];
+        return;
+    }
+    if (tab.drmMode) {
+        tab.drmMode = NO;
+        [self releaseDrmWebViewOfTab:tab];
+    }
     if (!tab.session) tab.session = [self makeSessionForTab:tab];
     [self applyUserAgentForTab:tab urlString:url];
     BOOL pdfScripting = [[NSUserDefaults standardUserDefaults]
@@ -18640,17 +18908,27 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
 }
 
 - (void)goBack {
-    [[self currentSession] goBack];
+    BCTab *tab = [self currentTab];
+    if (tab.drmMode && tab.drmWebView.canGoBack)
+        [tab.drmWebView goBack];
+    else if (!tab.drmMode)
+        [[self currentSession] goBack];
 }
 
 - (void)goForward {
-    [[self currentSession] goForward];
+    BCTab *tab = [self currentTab];
+    if (tab.drmMode && tab.drmWebView.canGoForward)
+        [tab.drmWebView goForward];
+    else if (!tab.drmMode)
+        [[self currentSession] goForward];
 }
 
 - (void)reloadPage {
     BCTab *tab = [self currentTab];
     if ([tab.urlString isEqualToString:@"home://page"]) {
         [self loadURLString:@"home://page" inTab:tab];
+    } else if (tab.drmMode && tab.drmWebView) {
+        [tab.drmWebView reload];
     } else {
         [[self currentSession] reload];
     }
@@ -18658,9 +18936,19 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
 }
 
 - (void)applyUserAgentAndReload {
-    for (BCTab *tab in _tabs)
+    for (BCTab *tab in _tabs) {
         if (tab.session) [self applyUserAgentForTab:tab
             urlString:tab.urlString];
+        if (tab.drmMode && tab.drmWebView) {
+            BOOL desktop = [[NSUserDefaults standardUserDefaults]
+                boolForKey:@"baccus.desktop.enabled"];
+            tab.drmWebView.customUserAgent = desktop
+                ? @"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                  @"AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                  @"Version/18.7 Safari/605.1.15"
+                : nil;
+        }
+    }
     BCApplyGeckoPrefs();
     [self reloadPage];
 }
@@ -18945,6 +19233,13 @@ static BOOL BCShowErrorGame(UIViewController *presenter, NSInteger code,
     if (isNewWindow && urlString.length) {
         [self openURLString:urlString inNewTab:YES
             private:tab ? tab.isPrivate : NO];
+        return NO;
+    }
+    if (tab && [self drmWebTabEnabled]
+        && [self isDrmURLString:urlString]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self loadDrmURLString:urlString inTab:tab];
+        });
         return NO;
     }
     return YES;

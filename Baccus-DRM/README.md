@@ -151,3 +151,15 @@ GMP モジュールとして置く場合は、`src/baccus-drm-manifest.json` を
 ## ライセンス
 
 Baccus-DRM は MPL-2.0 である。全文はこのフォルダの `LICENSE`（リポジトリ直下の `LICENSE` と同じ）。ファイル単位の区別はリポジトリ直下の `NOTICE` に書く。
+
+## 独自キーシステムとライセンスサーバー
+
+`app.kyrokageame.baccus.drm` は Baccus 独自のキーシステムである。コンテンツ提供者はこのキーシステムで配信できる。参照ライセンスサーバーは `server/baccus_drm_server.py`（Python 3 標準ライブラリのみ）にあり、CDM のライセンス要求（`BDR1` + 鍵 ID 列）を受けて wrapped license を発行する。鍵登録、ポリシー（有効期間、persistent、offline、HDCP、出力保護、最大解像度）、失効、デバイス束縛、トークン認証を持つ。コンテンツのパッケージング手順は `server/README.md`、EME プレイヤー例は `examples/player.html` にある。サーバー発行ライセンスを C コアで検証するテストは `scripts/server_test.py` である。
+
+既存の商用サービスは自社の認めた CDM にしか鍵を出さないため、この独自キーシステムで既存サービスのコンテンツは再生できない。既存サービスの再生は OS 提供 CDM への受け渡しが担う。
+
+## iOS の DRM 再生タブ
+
+iOS 版は保護付き動画サービス（Netflix、Prime Video、Disney+、TVer、Hulu、U-NEXT、ABEMA、Spotify、DAZN 等）を検出すると、そのタブを WKWebView ベースの DRM 再生タブで開く。タブ一覧、ツールバー、アドレス表示、戻る、進む、再読み込み、閉じるは Baccus 側の UI のまま効く。FairPlay の証明書取得とライセンス往復は WebKit とサービスの JS が処理し、Baccus は鍵に触らない。設定「DRM再生タブ」で無効化できる。Tor がオンの間は通信が Tor 経由にならないため自動切り替えしない。PC 表示がオンのときはデスクトップ Safari の名乗りで開く。
+
+WKWebView タブは Gecko タブと Cookie とストレージが分離される。Widevine / PlayReady のみを用意するサービスは WKWebView でも再生できない。

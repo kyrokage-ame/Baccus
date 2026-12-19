@@ -231,15 +231,31 @@ int baccus_gmp_cdm_update_session(BaccusGmpCdm *cdm, const char *session_id,
         if (session->session_type == BACCUS_GMP_SESSION_PERSISTENT_LICENSE) {
             options.require_policy_flags = BACCUS_DRM_POLICY_PERSISTENT;
         }
-        rc = baccus_drm_license_verify(cdm->device, response, response_len, &options,
-                                       &info, content_key);
-        if (rc != BACCUS_DRM_OK) return rc;
-        rc = session_add_key(cdm, session, info.kid, 16, content_key, info.expires);
-        baccus_drm_wipe(content_key, sizeof(content_key));
-        if (rc == BACCUS_DRM_OK && cdm->host.on_expiration_change) {
-            cdm->host.on_expiration_change(cdm->host.ctx, session->session_id, info.expires);
+        if (response_len == 0
+            || response_len % BACCUS_DRM_LICENSE_LEN != 0)
+            return BACCUS_DRM_ERR_FORMAT;
+        {
+            size_t offset;
+            for (offset = 0; offset < response_len;
+                 offset += BACCUS_DRM_LICENSE_LEN) {
+                rc = baccus_drm_license_verify(cdm->device,
+                    response + offset, BACCUS_DRM_LICENSE_LEN,
+                    &options, &info, content_key);
+                if (rc != BACCUS_DRM_OK) {
+                    baccus_drm_wipe(content_key, sizeof(content_key));
+                    return rc;
+                }
+                rc = session_add_key(cdm, session, info.kid, 16,
+                    content_key, info.expires);
+                baccus_drm_wipe(content_key, sizeof(content_key));
+                if (rc != BACCUS_DRM_OK) return rc;
+                if (cdm->host.on_expiration_change) {
+                    cdm->host.on_expiration_change(cdm->host.ctx,
+                        session->session_id, info.expires);
+                }
+            }
         }
-        return rc;
+        return BACCUS_DRM_OK;
     }
 }
 

@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Baccus DRM player</title>
+<video id="video" controls playsinline width="640"></video>
+<script>
+const KEY_SYSTEM = "app.kyrokageame.baccus.drm";
+const LICENSE_URL = "http://127.0.0.1:8765/license";
+const MANIFEST_URL = "manifest.mpd";
+
+async function start() {
+  const access = await navigator.requestMediaKeySystemAccess(KEY_SYSTEM, [{
+    initDataTypes: ["cenc"],
+    videoCapabilities: [{contentType: 'video/mp4; codecs="avc1.640028"'}],
+    audioCapabilities: [{contentType: 'audio/mp4; codecs="mp4a.40.2"'}]
+  }]);
+  const keys = await access.createMediaKeys();
+  const video = document.getElementById("video");
+  await video.setMediaKeys(keys);
+  video.addEventListener("encrypted", async (event) => {
+    const session = keys.createSession();
+    session.addEventListener("message", async (messageEvent) => {
+      const response = await fetch(LICENSE_URL, {
+        method: "POST",
+        headers: {"Content-Type": "application/octet-stream"},
+        body: messageEvent.message
+      });
+      if (!response.ok) throw new Error("license " + response.status);
+      await session.update(await response.arrayBuffer());
+    });
+    await session.generateRequest(event.initDataType, event.initData);
+  });
+  video.src = MANIFEST_URL;
+}
+start();
+</script>

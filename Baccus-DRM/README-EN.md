@@ -151,3 +151,15 @@ Results of running `scripts/drm_test.sh`. The unit tests cover published vectors
 ## License
 
 Baccus-DRM is MPL-2.0. The full text is in this folder's `LICENSE` (the same as the repository-root `LICENSE`). File-level distinctions are recorded in the repository-root `NOTICE`.
+
+## Own key system and license server
+
+`app.kyrokageame.baccus.drm` is Baccus's own key system. Content providers can distribute with it. The reference license server is `server/baccus_drm_server.py` (Python 3 standard library only); it accepts CDM license requests (`BDR1` plus key IDs) and issues wrapped licenses. It supports key registration, policy (expiry, persistent, offline, HDCP, output protection, maximum resolution), revocation, device binding, and token authentication. Packaging steps are in `server/README.md`, an EME player example is in `examples/player.html`, and `scripts/server_test.py` verifies a server-issued license with the C core.
+
+Existing commercial services only issue keys to CDMs they recognize, so this key system does not play existing services' content. Playback of existing services is handled by handing off to the OS-provided CDM.
+
+## iOS DRM playback tab
+
+On iOS, protected-video services (Netflix, Prime Video, Disney+, TVer, Hulu, U-NEXT, ABEMA, Spotify, DAZN, and others) open in a WKWebView-based DRM playback tab. The tab list, toolbar, address display, back, forward, reload, and close remain Baccus UI. FairPlay certificate and license exchange is handled by WebKit and the service's JS; Baccus never touches keys. The "DRM再生タブ" setting disables it. While Tor is on, tabs do not switch automatically because that traffic would not go through Tor. With desktop mode on, the tab opens with a desktop Safari identity.
+
+WKWebView tabs have separate cookies and storage from Gecko tabs. Services that only offer Widevine / PlayReady do not play in WKWebView either.
