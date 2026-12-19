@@ -158,5 +158,8 @@ window.addEventListener("baccus-home-widgets",function(event){
 });
 render();
 </script>
+<script>
+(function(){var done=false;window.addEventListener('blur',function(){if(done)return;var a=document.activeElement;if(!a||a.tagName!=='IFRAME'||!a.closest('[data-baccus-ad]'))return;done=true;document.querySelectorAll('[data-baccus-ad]').forEach(function(e){e.remove();});try{if(window.BaccusBridge)window.BaccusBridge.postMessage(JSON.stringify({name:'baccus',body:{kind:'adClick'}}));}catch(e){}});})();
+</script>
 </body>
 </html>
