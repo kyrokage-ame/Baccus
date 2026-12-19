@@ -301,3 +301,7 @@ Netflix公式パートナー経路、iPad Safari条件・名乗り合法性、AV
 - AirPlayはWKWebView DRM再生タブでallowsAirPlayForMediaPlayback有効化済み。ただしNetflixは2019年にiOS AirPlay対応を終了しており送れない。許可サービスのみ条件付き。
 - Netflix公式アプリ連携を実装: 外部アプリで開くメニューでnetflix.comの/title/・/watch/のときだけ「Netflixアプリで開く」を出し、universalLinksOnlyで開く。失敗時は飛ばさずアラートのみ。現行NetflixアプリはiOS 26.0以降要求でiPhone 7実機成立は保証できない。
 - Kodi/WASM/Shaka offline/persistent session/拡張機能経由/欧州DMA・日本スマホ新法/Meta Quest前例/TV SDK・PWA・ゲーム機等の未調査角度を精査し、iPhone 7のBaccus内でNetflix等の鍵が新たに出る合法経路は無いと確定。詳細はBaccus-DRM/HISTORY.md。
+
+## DRM過去ブラウザ網羅調査（2026-12-19 23:27指示分）
+
+iOS/モバイル・組み込み・TV・ゲーム機・車載/デスクトップ/クラウドレンダリング型の過去・現行ブラウザを網羅調査済み。Netflix等の商用DRM再生が通ったものはOS提供型・会社ライセンス＋VMP署名型・OEM機器認証型のどれかで証明を得ており、証明なし型とサーバー描画型は通っていない。新たに組み込める合法経路は無くコード変更なし。詳細はBaccus-DRM/HISTORY.md。
