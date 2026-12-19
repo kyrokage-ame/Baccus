@@ -108,7 +108,7 @@
 - 設定「同期・入力＞アップデート」。更新方法 `baccus.update.mode`: `manual`（手動確認のみ、既定）/`notify`（通知のみ）/`auto`（自動更新）/`off`（オフ）。通知 `baccus.update.notify`（既定オフ）。タップで切替。
 - 確認: GitHub API `repos/kyrokage-ame/Baccus/releases/latest`、iOS用 `.ipa` アセットを選ぶ。`baccus.update.lastTag` に記録。
 - 適用: Documents/BaccusUpdatesへダウンロード、GitHub asset digest（sha256）と照合、不一致なら破棄。前回分は `previous.ipa` に退避し「前版に戻す」で共有シートから再適用（ロールバック）。iOSはTrollStore前提のため最終インストールは共有シート経由（アプリ内無言インストールは不可）。AndroidはAPKをPackageInstaller、PC/Phosh/PocketMarketOSは各パッケージ形式を同じReleasesから取得し置換・再起動、という形で各OSに合わせる。
-- 自動化: `.github/workflows/security-update.yml`（毎日、Mozilla版確認 `scripts/check_mozilla_security.py`、新版あればIssue作成）、`release.yml`（全OSマトリクスビルド、SHA256SUMS、Releases公開）、`combo-test.yml`。GitHubへは未push（許可待ち）。
+- 自動化: `.github/workflows/security-update.yml`（毎日、Mozilla版確認 `scripts/check_mozilla_security.py`、新版あればIssue作成）、`release.yml`（全OSマトリクスビルド、SHA256SUMS、Releases公開）、`combo-test.yml`。GitHubへはソース663ファイルをpush済み。`.github/workflows/` 5件はGitHub Appの権限不足（403）で未push。
 
 ### バグ報告・組み合わせテスト
 - 設定「同期・入力＞バグ報告」。GitHub Issue作成URLへ匿名化環境情報（版/Gecko/iOS/機種/Tor/JIT/互換/同期/カスタム機能キー数/拡張数/更新方法）付きで送る。URL・履歴・個人情報は含めない。環境情報コピー、再現情報コピー、ログコピー（既存機構を呼ぶだけ、ログ機能自体は変更なし）。
