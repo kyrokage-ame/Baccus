@@ -2,35 +2,163 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ads</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Baccus</title>
 <style>
-html,body{margin:0;padding:0;background:transparent}
-body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;overflow-x:hidden}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:linear-gradient(180deg,#eaf3ff 0%,#ffffff 46%);color:#1b1b1b;padding:0 16px calc(84px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
+.logo{margin-top:11vh;display:flex;flex-direction:column;align-items:center;gap:6px}
+#baccus-logo{width:76px;height:auto;aspect-ratio:393/512;object-fit:contain;opacity:0;transition:opacity .2s ease}
+.wordmark{font-size:34px;font-weight:700;letter-spacing:.5px;color:#0b5cad;line-height:1.1}
+form{width:100%;margin-top:26px;display:flex;align-items:center;background:#fff;border:1px solid #d7e3f2;border-radius:999px;box-shadow:0 6px 24px rgba(11,92,173,.14);padding:4px 6px 4px 20px}
+form:focus-within{border-color:#0b5cad;box-shadow:0 6px 24px rgba(11,92,173,.22)}
+input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;padding:12px 8px 12px 0;color:inherit}
+input::placeholder{color:#8a94a6}
+button{flex:none;width:42px;height:42px;border:0;border-radius:50%;background:#0b5cad;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.ad-card{width:100%;margin-top:28px;background:#fff;border:1px solid #e3ebf5;border-radius:16px;box-shadow:0 4px 18px rgba(20,50,90,.08);overflow:hidden}
+.ad-card iframe{display:block;width:100%;height:300px;border:0}
+#baccus-widgets{width:100%;margin-top:20px}
+#speed{display:none;flex-wrap:wrap;gap:14px;justify-content:center;margin:0 auto 16px}
+#speed a{display:flex;flex-direction:column;align-items:center;gap:6px;color:inherit;text-decoration:none;font-size:12px;width:64px;text-align:center}
+#speed img{width:52px;height:52px;border-radius:22%;background:#fff;object-fit:contain}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){#grid{grid-template-columns:1fr}}
+.card{background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:14px;min-height:120px;text-align:left}
+.card.wide{grid-column:1/-1}
+.card.tall{min-height:280px}
+.card h2{font-size:14px;margin:0 0 10px;font-weight:600}
+.card iframe{width:100%;height:220px;border:0;border-radius:10px;background:#fafafa}
+.card.tall iframe{height:340px}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{padding:7px 0;border-top:1px solid #f0f0f2;font-size:14px}
+.card li:first-child{border-top:0}
+.card a{color:inherit;text-decoration:none}
+.card .muted{color:#888;font-size:13px}
+.ad-300{margin-top:12px;width:300px;height:250px}
+.ad-300 iframe{display:block;width:300px;height:250px;border:0}
+.ad-bottom{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:320px;height:50px;background:#fff;border-radius:8px;box-shadow:0 4px 18px rgba(20,50,90,.18);overflow:hidden;transition:transform .2s ease,opacity .2s ease;z-index:10}
+.ad-bottom iframe{display:block;width:320px;height:50px;border:0}
+body.typing .ad-bottom{transform:translate(-50%,140%);opacity:0;pointer-events:none}
+body.typing .ad-card,body.typing .ad-300{visibility:hidden}
+@media (prefers-color-scheme:dark){
+body{background:linear-gradient(180deg,#0d1b2e 0%,#111111 46%);color:#f2f2f2}
+form,.ad-card,.ad-bottom,.card{background:#1e1e1e;border-color:#333}
+.card li{border-top-color:#333}
+input::placeholder{color:#8a94a6}
+.wordmark{color:#6db3f2}
+}
 </style>
 </head>
 <body>
-<script async fetchpriority="high" data-cfasync="false" src="https://bicea.org/21/68a423523d046d9437aa58d4969c590c"></script>
-<div id="container-68a423523d046d9437aa58d4969c590c"></div>
-<script>
+<main>
+<div class="logo">
+<img id="baccus-logo" src="baccus://logo" alt="Baccus" onload="this.style.opacity=1">
+<div class="wordmark">Baccus</div>
+</div>
+<form id="search" action="baccus://search" method="get">
+<input id="q" name="q" type="search" placeholder="検索またはURLを入力" autocomplete="off" autocapitalize="none" enterkeyhint="search">
+<button type="submit" aria-label="検索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5 21 21"></path></svg></button>
+</form>
+<div class="ad-card"><iframe title="ad" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{display:flex;justify-content:center;align-items:flex-start}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;script async fetchpriority=&quot;high&quot; data-cfasync=&quot;false&quot; src=&quot;https://bicea.org/21/68a423523d046d9437aa58d4969c590c&quot;&gt;&lt;/script&gt;&lt;div id=&quot;container-68a423523d046d9437aa58d4969c590c&quot;&gt;&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;"></iframe></div>
+<section id="baccus-widgets"><nav id="speed"></nav><div id="grid"></div></section>
+<div class="ad-300"><iframe title="ad" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{display:flex;justify-content:center;align-items:flex-start}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;script&gt;
   atOptions = {
-    'key' : '8d6c4a9e69a849d11131aa7728515bac',
-    'format' : 'iframe',
-    'height' : 250,
-    'width' : 300,
-    'params' : {}
+    &#x27;key&#x27; : &#x27;8d6c4a9e69a849d11131aa7728515bac&#x27;,
+    &#x27;format&#x27; : &#x27;iframe&#x27;,
+    &#x27;height&#x27; : 250,
+    &#x27;width&#x27; : 300,
+    &#x27;params&#x27; : {}
   };
-</script>
-<script data-cfasync="false" src="https://bicea.org/22/8d6c4a9e69a849d11131aa7728515bac"></script>
-<script>
+&lt;/script&gt;&lt;script data-cfasync=&quot;false&quot; src=&quot;https://bicea.org/22/8d6c4a9e69a849d11131aa7728515bac&quot;&gt;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe></div>
+</main>
+<div class="ad-bottom"><iframe title="ad" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;style&gt;html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{display:flex;justify-content:center;align-items:flex-start}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;script&gt;
   atOptions = {
-    'key' : '29606149f37edd29e5ddcc1bed172ea8',
-    'format' : 'iframe',
-    'height' : 50,
-    'width' : 320,
-    'params' : {}
+    &#x27;key&#x27; : &#x27;29606149f37edd29e5ddcc1bed172ea8&#x27;,
+    &#x27;format&#x27; : &#x27;iframe&#x27;,
+    &#x27;height&#x27; : 50,
+    &#x27;width&#x27; : 320,
+    &#x27;params&#x27; : {}
   };
+&lt;/script&gt;&lt;script data-cfasync=&quot;false&quot; src=&quot;https://bicea.org/22/29606149f37edd29e5ddcc1bed172ea8&quot;&gt;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe></div>
+<script>
+var form=document.getElementById("search"),input=document.getElementById("q");
+form.addEventListener("submit",function(e){e.preventDefault();var q=input.value.trim();if(!q)return;location.href="baccus://search?q="+encodeURIComponent(q);});
+input.addEventListener("focus",function(){document.body.classList.add("typing");});
+input.addEventListener("blur",function(){document.body.classList.remove("typing");});
 </script>
-<script data-cfasync="false" src="https://bicea.org/22/29606149f37edd29e5ddcc1bed172ea8"></script>
+<script>
+"use strict";
+var KEY="baccus.home.widgets",NEWS_FEED="https://www3.nhk.or.jp/rss/news/cat0.xml";
+function stored(){try{var v=JSON.parse(localStorage.getItem(KEY));return Array.isArray(v)?v:null;}catch(e){return null;}}
+var widgets=Array.isArray(window.__baccusHomeWidgets)?window.__baccusHomeWidgets:(stored()||[]);
+var grid=document.getElementById("grid"),speed=document.getElementById("speed");
+function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+function safeUrl(u){try{var x=new URL(u);return (x.protocol==="http:"||x.protocol==="https:")?x.href:"";}catch(e){return "";}}
+function loadFeed(card,feed,count){
+  var list=el("ul");list.append(el("li","muted","読み込み中"));card.append(list);
+  function done(text){
+    list.textContent="";
+    if(!text){list.append(el("li","muted","取得できませんでした"));return;}
+    var doc=new DOMParser().parseFromString(text,"text/xml");
+    var limit=Math.max(1,Math.min(30,Number(count)||10));
+    var items=[].slice.call(doc.querySelectorAll("item, entry")).slice(0,limit);
+    if(!items.length)list.append(el("li","muted","記事がありません"));
+    items.forEach(function(item){
+      var t=item.querySelector("title"),l=item.querySelector("link");
+      var title=t?t.textContent:"",link=l?l.textContent:"";
+      if(!link&&l)link=l.getAttribute("href")||"";
+      var li=el("li"),a=el("a",null,title);a.href=safeUrl(link)||"#";li.append(a);list.append(li);
+    });
+  }
+  if(window.BaccusBridge){
+    var id="f"+Date.now()+Math.random().toString(36).slice(2);
+    window.__baccusFeedCallbacks=window.__baccusFeedCallbacks||{};
+    window.__baccusFeedCallbacks[id]=done;
+    window.BaccusBridge.postMessage(JSON.stringify({name:"baccus",body:{kind:"feed",id:id,url:feed}}));
+    setTimeout(function(){if(window.__baccusFeedCallbacks[id]){delete window.__baccusFeedCallbacks[id];done(null);}},20000);
+  }else if(window.fetch){
+    fetch(feed).then(function(r){return r.text();}).then(done).catch(function(){done(null);});
+  }else done(null);
+}
+function renderSpeed(){
+  var c=window.__baccusFeatureConfig||{},mode=c.speedDial||"スピードダイヤル",data=window.__baccusHomeData||{};
+  var entries=[];
+  if(mode==="スピードダイヤル"||mode==="ショートカット"||mode==="すべて")entries=entries.concat(data.bookmarks||[]);
+  if(mode==="よく見るサイト"||mode==="すべて")entries=entries.concat(data.history||[]);
+  var count=Math.max(1,Math.min(24,Number(c.start203)||8));
+  entries=entries.filter(function(e){return e&&safeUrl(e.url);}).slice(0,count);
+  speed.textContent="";
+  speed.style.display=entries.length&&mode!=="オフ"?"flex":"none";
+  entries.forEach(function(entry){
+    var a=el("a");a.href=safeUrl(entry.url);
+    var host="";try{host=new URL(entry.url).host;}catch(e){}
+    var img=el("img");img.src="https://"+host+"/favicon.ico";img.alt="";
+    a.append(img,el("span",null,(entry.title||host).slice(0,14)));
+    speed.append(a);
+  });
+}
+function render(){
+  grid.textContent="";renderSpeed();
+  widgets.forEach(function(w){
+    if(!w||typeof w!=="object")return;
+    var card=el("section","card"+(w.size?" "+w.size:""));
+    card.append(el("h2",null,w.title||w.type||""));
+    if(w.type==="site"){
+      var frame=el("iframe");frame.loading="lazy";frame.src=safeUrl(w.url)||"about:blank";card.append(frame);
+    }else loadFeed(card,safeUrl(w.feed)||NEWS_FEED,w.count);
+    grid.append(card);
+  });
+}
+window.addEventListener("baccus-home-widgets",function(event){
+  if(!Array.isArray(event.detail))return;
+  widgets=event.detail;
+  try{localStorage.setItem(KEY,JSON.stringify(widgets));}catch(e){}
+  render();
+});
+render();
+</script>
 </body>
 </html>
