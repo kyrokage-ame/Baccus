@@ -18,6 +18,19 @@
 
 extern char **environ;
 
+extern size_t malloc_good_size(size_t size);
+static size_t BCMallocGoodSize(size_t size) {
+    return size < 8 ? 8 : size;
+}
+typedef struct {
+    const void *replacement;
+    const void *replacee;
+} BCInterpose;
+__attribute__((used, section("__DATA,__interpose")))
+static const BCInterpose BCInterposers[] = {
+    {(const void *)BCMallocGoodSize, (const void *)malloc_good_size},
+};
+
 typedef int (*BCMainProcessInitFn)(int, char **, id);
 typedef void (*BCChildProcessInitFn)(void *, id, id);
 typedef id (*BCOpenWindowFn)(NSString *, id, NSDictionary *, BOOL);
@@ -769,6 +782,7 @@ static void BCPrepareEnvironment(void) {
 @property (nonatomic, strong) NSMutableArray *queue;
 @property (nonatomic, strong) NSMutableDictionary *listeners;
 @property (nonatomic) BOOL activated;
+@property (nonatomic) BOOL activateRequested;
 @property (nonatomic, copy) void (^onActivated)(void);
 @end
 
@@ -842,6 +856,7 @@ static void BCTrafficLog(NSString *message) {
         @"dispatcher attach gecko=%@ queued=%lu",
         gecko ? @"yes" : @"no", (unsigned long)self.queue.count]);
     self.gecko = gecko;
+    if (gecko && self.activateRequested) [self activate];
 }
 
 - (void)dispatchToSwift:(NSString *)type
@@ -855,6 +870,13 @@ static void BCTrafficLog(NSString *message) {
 }
 
 - (void)activate {
+    self.activateRequested = YES;
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self activate];
+        });
+        return;
+    }
     BCStartupLog([NSString stringWithFormat:
         @"dispatcher activate gecko=%@ queued=%lu",
         self.gecko ? @"yes" : @"no",
@@ -862,7 +884,7 @@ static void BCTrafficLog(NSString *message) {
     if (!self.gecko) return;
     NSArray *pending;
     @synchronized (self) {
-        if (self.activated) return;
+        if (self.activated && !self.queue.count) return;
         self.activated = YES;
         pending = self.queue;
         self.queue = nil;
@@ -895,6 +917,12 @@ static void BCTrafficLog(NSString *message) {
 - (void)dispatchType:(NSString *)type
              message:(id)message
             callback:(id<EventCallback>)callback {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self dispatchType:type message:message callback:callback];
+        });
+        return;
+    }
     NSArray *handlers = [self handlersForType:type];
     BCTrafficLog([NSString stringWithFormat:
         @"dispatch type=%@ handlers=%lu queued=%d gecko=%d", type,
@@ -1257,24 +1285,32 @@ void BCGeckoKillContentProcesses(void) {
 
 static NSDictionary *BCLightweightPrefs(void) {
     BOOL hw = [NSProcessInfo processInfo]
-        .operatingSystemVersion.majorVersion >= 17;
+        .operatingSystemVersion.majorVersion >= 17
+        && ![NSProcessInfo processInfo]
+               .environment[@"SIMULATOR_DEVICE_NAME"];
     return @{
         @"gfx.webrender.all": @(hw),
         @"gfx.webrender.software": @((BOOL)(!hw)),
         @"layers.acceleration.disabled": @((BOOL)(!hw)),
         @"dom.ipc.processCount": @1,
-        @"dom.ipc.processCount.webIsolated": @1,
-        @"dom.ipc.processCount.extension": @1,
-        @"dom.ipc.processCount.file": @1,
-        @"dom.ipc.processCount.privilegedabout": @1,
-        @"dom.ipc.processCount.privilegedmozilla": @1,
-        @"dom.ipc.processCount.inference": @1,
+        @"dom.ipc.processCount.webIsolated": @0,
+        @"dom.ipc.processCount.extension": @0,
+        @"dom.ipc.processCount.file": @0,
+        @"dom.ipc.processCount.privilegedabout": @0,
+        @"dom.ipc.processCount.privilegedmozilla": @0,
+        @"dom.ipc.processCount.inference": @0,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"browser.sessionhistory.max_total_viewers": @2,
-        @"browser.cache.memory.capacity": @32768,
+        @"browser.cache.memory.capacity": @8192,
+        @"fission.autostart": @NO,
+        @"network.process.enabled": @NO,
+        @"layers.gpu-process.enabled": @NO,
+        @"media.rdd-process.enabled": @NO,
         @"image.mem.max_decoded_image_kb": @32768,
         @"media.memory_cache_max_size": @16384,
         @"network.http.max-connections": @48,
+        @"devtools.debugger.remote-enabled": @NO,
+        @"devtools.chrome.enabled": @NO,
         @"toolkit.telemetry.enabled": @NO,
         @"datareporting.healthreport.uploadEnabled": @NO,
         @"datareporting.policy.dataSubmissionEnabled": @NO,

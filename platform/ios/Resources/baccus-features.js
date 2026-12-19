@@ -1,11 +1,11 @@
 (function () {
 "use strict";
-var C = window.__baccusFeatureConfig || {};
+function cfg(){return window.__baccusFeatureConfig||{};} var C = cfg();
 var root = document.documentElement;
-function v(k, d) { return C[k] === undefined ? d : C[k]; }
-function on(k) { var x = C[k]; return x === true || x === 1 || x === "1"; }
-function num(k, d) { var x = parseFloat(C[k]); return isNaN(x) ? d : x; }
-function str(k, d) { return typeof C[k] === "string" ? C[k] : (d || ""); }
+function v(k, d) { var c=cfg(); return c[k] === undefined ? d : c[k]; }
+function on(k) { var x = cfg()[k]; return x === true || x === 1 || x === "1"; }
+function num(k, d) { var x = parseFloat(cfg()[k]); return isNaN(x) ? d : x; }
+function str(k, d) { var c=cfg(); return typeof c[k] === "string" ? c[k] : (d || ""); }
 function post(kind, data) {
   try {
     if (window.BaccusBridge) window.BaccusBridge.postMessage(
@@ -14,7 +14,7 @@ function post(kind, data) {
 }
 window.__baccusPost = post;
 var css = [];
-function add(s) { if (s) css.push(s); }
+function add(s) { if (s) { css.push(s); var st=document.getElementById("baccus-style"); if(st) st.textContent=css.join("\n"); } }
 var dark = str("darkPage", "オフ");
 if (dark === "セピア") add("html{filter:sepia(.65) contrast(.95);background:#f4ecd8}");
 if (dark === "ダーク") add("html{filter:invert(1) hue-rotate(180deg);background:#111}img,video,canvas{filter:invert(1) hue-rotate(180deg)}");
@@ -126,6 +126,7 @@ if (!style) { style = document.createElement("style"); style.id = "baccus-style"
 style.textContent = css.join("\n");
 Object.keys(C).forEach(function (k) { root.dataset["baccus_" + k] = String(C[k]); });
 function each(sel, fn) { try { document.querySelectorAll(sel).forEach(fn); } catch (e) {} }
+window.__baccusStr=str; window.__baccusEach=each; window.__baccusAdd=add;
 function applyMedia() {
   var speed = parseFloat(str("videoSpeed", "1.0")) || 1;
   var start = str("media202");
@@ -180,10 +181,27 @@ function applyMedia() {
       each("video,audio", function (m) {
         var ctx = new AudioContext();
         var src = ctx.createMediaElementSource(m);
-        var comp = ctx.createDynamicsCompressor();
-        var filter = ctx.createBiquadFilter();
-        filter.type = "peaking"; filter.frequency.value = 1000;
-        src.connect(comp); comp.connect(filter); filter.connect(ctx.destination);
+        var mode = str("media212");
+        var nodes = [src];
+        if (mode === "音量均一化" || mode === "ノイズ抑制" || mode === "すべて")
+          nodes.push(ctx.createDynamicsCompressor());
+        if (mode === "イコライザ" || mode === "すべて") {
+          var filter = ctx.createBiquadFilter();
+          filter.type = "peaking"; filter.frequency.value = 1000;
+          filter.gain.value = 3;
+          nodes.push(filter);
+        }
+        if (mode === "ノイズ抑制" || mode === "すべて") {
+          var hp = ctx.createBiquadFilter();
+          hp.type = "highpass"; hp.frequency.value = 80;
+          nodes.push(hp);
+        }
+        if (mode === "空間オーディオ" || mode === "すべて") {
+          var panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+          if (panner) { panner.pan.value = 0.3; nodes.push(panner); }
+        }
+        for (var ni = 0; ni + 1 < nodes.length; ni++) nodes[ni].connect(nodes[ni + 1]);
+        nodes[nodes.length - 1].connect(ctx.destination);
       });
     } catch (e) {}
   }
@@ -629,7 +647,9 @@ if (on("trx12")) {
 }
 if (str("blurTheme") === "ブラー" || str("blurTheme") === "ブラー＋ネオン") add("body{backdrop-filter:blur(2px)}");
 if (str("blurTheme") === "ネオン" || str("blurTheme") === "ブラー＋ネオン") add("a{color:#0ff!important;text-shadow:0 0 8px #0ff}button{box-shadow:0 0 10px #f0f}");
-if (str("anim05") !== "オフ" && str("anim05")) add("body{animation:baccusFade .35s ease}");
+if (str("anim05") === "フェードイン" || str("anim05") === "すべて") add("body{animation:baccusFade .35s ease}");
+if (str("anim05") === "スライドイン" || str("anim05") === "すべて") add("@keyframes baccusSlide{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}body{animation:baccusSlide .35s ease}");
+if (str("anim05") === "ズームイン" || str("anim05") === "すべて") add("@keyframes baccusZoom{from{transform:scale(.97);opacity:0}to{transform:none;opacity:1}}body{animation:baccusZoom .35s ease}");
 if (str("anim08") === "スピナー" || str("anim08") === "両方") {
   var spin = document.createElement("div");
   spin.textContent = "◌";
@@ -716,7 +736,7 @@ if (on("pwa10") && navigator.storage && navigator.storage.estimate) {
 }
 if (str("print02") || str("print18")) {
   var printCss = document.createElement("style");
-  printCss.textContent = "@media print{body{" + (str("print02") === "白黒" ? "filter:grayscale(1);" : "") + (str("print02") === "背景" ? "-webkit-print-color-adjust:exact;" : "") + "} @page{size:" + (str("print02") === "用紙サイズ" ? "A4" : "auto") + " " + (str("print02") === "向き" ? "landscape" : "portrait") + "}}";
+  printCss.textContent = "@media print{body{" + (str("print02") === "白黒" ? "filter:grayscale(1);" : "") + (str("print02") === "背景" ? "-webkit-print-color-adjust:exact;" : "") + "}img{" + (str("print18") === "高品質" ? "image-rendering:high-quality;-webkit-print-color-adjust:exact" : str("print18") === "高速" ? "image-rendering:pixelated" : "image-rendering:auto") + "} @page{size:" + (str("print02") === "用紙サイズ" ? "A4" : "auto") + " " + (str("print02") === "向き" ? "landscape" : "portrait") + "}}";
   document.head.appendChild(printCss);
 }
 if (str("print11")) root.dataset.baccusPdfMode = str("print11");
@@ -743,3 +763,51 @@ window.__baccusPageText = function () {
   return JSON.stringify({title: document.title, url: location.href, selection: sel, text: (main ? main.innerText : "").slice(0, 120000)});
 };
 })();
+
+if(!window.__baccusClickBound){window.__baccusClickBound=1;document.addEventListener("click", function (e) {
+  var a = e.target.closest ? e.target.closest("a[href]") : null;
+  if (a) {
+    if (a.dataset.baccusSplit === "1") { e.preventDefault(); window.__baccusPost("splitOpen", {url: a.href}); return; }
+    if (a.dataset.baccusPrivate === "1") { e.preventDefault(); window.__baccusPost("privateOpen", {url: a.href}); return; }
+    if (a.dataset.baccusExtProto === "1") { e.preventDefault(); window.__baccusPost("extProto", {url: a.href}); return; }
+  }
+  var img = e.target.closest ? e.target.closest("img") : null;
+  if (img && img.dataset.baccusSaveFormat && e.altKey) { window.__baccusPost("saveImage", {url: img.currentSrc || img.src, format: img.dataset.baccusSaveFormat}); }
+}, true);
+(function () {
+  var q = window.__baccusStr("media205");
+  if (q && q !== "自動") window.__baccusEach("video", function (m) {
+    var w = q === "低" ? 640 : q === "中" ? 854 : 1280;
+    m.style.maxWidth = w + "px";
+    try {
+      var srcs = m.querySelectorAll("source");
+      srcs.forEach(function (src) {
+        var label = (src.getAttribute("label") || src.dataset.quality || "");
+        if (label && ((q === "低" && /360|480/.test(label)) || (q === "中" && /720/.test(label)) || (q === "高" && /1080|1440|2160/.test(label)))) { m.src = src.src; m.load(); }
+      });
+    } catch (err) {}
+  });
+  var dev = window.__baccusStr("indev04");
+  if (dev && dev !== "オフ") {
+    if (dev === "ペン" || dev === "すべて") document.documentElement.style.touchAction = "manipulation";
+    if (dev === "視線" || dev === "すべて") window.__baccusAdd("a,button{outline:2px solid rgba(0,122,255,.35);outline-offset:2px}");
+    if (dev === "スイッチ" || dev === "すべて") window.__baccusAdd(":focus{outline:3px solid #007aff!important;outline-offset:3px}");
+    if (dev === "ゲームパッド" || dev === "すべて") window.addEventListener("gamepadconnected", function () { window.__baccusPost("netStats", {url: "gamepad"}); });
+  }
+  var geo = window.__baccusStr("geo11");
+  if (geo && geo !== "オフ" && navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      var lang = navigator.language;
+      window.__baccusPost("geoLink", {lat: pos.coords.latitude, lon: pos.coords.longitude, tz: tz, lang: lang, mode: geo});
+    }, function () {}, {timeout: 5000});
+  }
+  var pdf = window.__baccusStr("print11");
+  if (pdf && /pdf/i.test(location.href)) {
+    if (pdf === "注釈") window.__baccusAdd("body{outline:2px solid #ffd60a}");
+    if (pdf === "検索") window.__baccusPost("pdfMode", {mode: "search"});
+    if (pdf === "共有") window.__baccusPost("pdfMode", {mode: "share"});
+    if (pdf === "編集") window.__baccusPost("pdfMode", {mode: "edit"});
+  }
+})();
+}

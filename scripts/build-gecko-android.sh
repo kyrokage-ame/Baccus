@@ -100,7 +100,7 @@ export CC="$NDK_BIN/clang"
 export CXX="$NDK_BIN/clang++"
 ln -sf clang "$NDK_BIN/clang,--target=$CLANG_TARGET"
 ln -sf clang++ "$NDK_BIN/clang++,-std=gnu++20,--target=$CLANG_TARGET"
-python3 - "$NDK_BIN" "$CLANG_TARGET" "$WASI_CC" "$WASI_CXX" "$WASI_SYSROOT" "$HOST_CXX" <<'PYEOF'
+python3 - "$NDK_BIN" "$CLANG_TARGET" "$WASM_CC" "$WASM_CXX" "$WASI_SYSROOT" "$HOST_CXX" <<'PYEOF'
 import pathlib
 import sys
 ndk = pathlib.Path(sys.argv[1])

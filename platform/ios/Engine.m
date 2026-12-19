@@ -3,6 +3,7 @@
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #import <string.h>
+#import <sys/stat.h>
 
 static NSError *BCEngineError(NSString *message) {
     return [NSError errorWithDomain:@"BaccusEngine" code:1
@@ -418,7 +419,7 @@ static NSError *BCEngineError(NSString *message) {
 
 + (NSString *)desktopUserAgent {
     return @"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) "
-        @"Gecko/20100101 Firefox/162.0";
+        @"Gecko/20100101 Firefox/162.0 Baccus/1.0";
 }
 
 + (NSString *)chromeDesktopUserAgent {
@@ -504,6 +505,20 @@ static NSError *BCEngineError(NSString *message) {
             [self.profileDir stringByAppendingPathComponent:@"chrome"]]) {
         [fm createDirectoryAtPath:dir withIntermediateDirectories:YES
             attributes:nil error:nil];
+    }
+    static BOOL dbChecked = NO;
+    if (dbChecked) return;
+    dbChecked = YES;
+    for (NSString *name in @[@"cookies.sqlite", @"storage.sqlite",
+            @"permissions.sqlite", @"places.sqlite", @"favicons.sqlite",
+            @"webappsstore.sqlite", @"protections.sqlite"]) {
+        NSString *path = [self.profileDir
+            stringByAppendingPathComponent:name];
+        struct stat st;
+        if (stat(path.fileSystemRepresentation, &st) != 0) continue;
+        if ((st.st_mode & 0200) == 0) {
+            chmod(path.fileSystemRepresentation, 0600);
+        }
     }
 }
 

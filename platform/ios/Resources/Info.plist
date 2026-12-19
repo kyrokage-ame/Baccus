@@ -199,6 +199,11 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1.0</string>
+	<key>LSEnvironment</key>
+	<dict>
+		<key>MallocNanoZone</key>
+		<string>0</string>
+	</dict>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIFileSharingEnabled</key>
@@ -214,6 +219,15 @@
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>同期</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>同期</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_baccus-sync._tcp</string>
+		<string>_baccus-sync._udp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>QRコード</string>
 	<key>NSPhotoLibraryUsageDescription</key>

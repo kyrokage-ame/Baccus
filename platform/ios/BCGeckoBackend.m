@@ -387,6 +387,10 @@ static NSError *BCBackendError(NSString *message) {
     self.settings[@"userAgentOverride"] =
         userAgent.length ? userAgent : [NSNull null];
     self.settings[@"userAgentMode"] = @0;
+    BOOL desktop = [userAgent containsString:@"Macintosh"]
+        || [userAgent containsString:@"Windows NT"]
+        || [userAgent containsString:@"X11;"];
+    self.settings[@"viewportMode"] = @(desktop ? 1 : 0);
     [self applySettings];
 }
 
@@ -609,10 +613,10 @@ static NSError *BCBackendError(NSString *message) {
         self.loading = NO;
         BCNoteFrame();
         BCStartupMarkReady();
+        [self injectBridge];
         [engine backendDidFinishLoad];
         [self notifyNavigation];
-        [self injectBridge];
-        return YES;
+                return YES;
     }
     if ([type isEqualToString:@"GeckoView:OnLoadRequest"]
         || [type isEqualToString:@"GeckoView:OnPreNavigation"]) {
@@ -672,8 +676,10 @@ static NSError *BCBackendError(NSString *message) {
     }
     if ([type isEqualToString:@"GeckoView:Prompt"]) {
         NSDictionary *prompt = BCDictValue(dict[@"prompt"]) ?: dict;
-        NSString *promptType = BCStringValue(prompt[@"type"]) ?: @"";
-        NSString *text = BCStringValue(prompt[@"text"])
+        NSString *promptType = BCStringValue(prompt[@"type"])
+            ?: BCStringValue(prompt[@"promptType"]) ?: @"";
+        NSString *text = BCStringValue(prompt[@"msg"])
+            ?: BCStringValue(prompt[@"text"])
             ?: BCStringValue(prompt[@"message"]) ?: @"";
         if ([text hasPrefix:BCPromptMarker]) {
             [self handleBridgePayload:
@@ -682,16 +688,19 @@ static NSError *BCBackendError(NSString *message) {
                 [callback sendSuccess:@{@"button": @0, @"text": @""}];
             return YES;
         }
-        if ([promptType isEqualToString:@"confirm"]
-            || [promptType isEqualToString:@"confirmCheck"]) {
+        if ([promptType isEqualToString:@"button"]
+            || [promptType isEqualToString:@"confirm"]
+            || [promptType isEqualToString:@"confirmCheck"]
+            || [promptType isEqualToString:@"confirmEx"]) {
             [engine backendRunJavaScriptConfirmWithMessage:text
                 completion:^(BOOL ok) {
                     if (callback) [callback sendSuccess:
-                        @{@"button": ok ? @0 : @1}];
+                        @{@"button": ok ? @0 : @2}];
                 }];
             return YES;
         }
-        if ([promptType isEqualToString:@"prompt"]
+        if ([promptType isEqualToString:@"text"]
+            || [promptType isEqualToString:@"prompt"]
             || [promptType isEqualToString:@"promptCheck"]) {
             NSString *value = BCStringValue(prompt[@"value"]) ?: @"";
             [engine backendRunJavaScriptPromptWithMessage:text
@@ -699,16 +708,63 @@ static NSError *BCBackendError(NSString *message) {
                     if (callback) {
                         if (result) [callback sendSuccess:
                             @{@"button": @0, @"text": result}];
-                        else [callback sendSuccess:@{@"button": @1}];
+                        else [callback sendSuccess:@{@"button": @2}];
                     }
                 }];
             return YES;
         }
-        [engine backendRunJavaScriptAlertWithMessage:text
-            completion:^{
-                if (callback)
-                    [callback sendSuccess:@{@"button": @0}];
-            }];
+        if ([promptType isEqualToString:@"auth"]) {
+            NSDictionary *options = BCDictValue(prompt[@"options"]);
+            NSString *username =
+                BCStringValue(options[@"username"]) ?: @"";
+            NSString *message = text.length ? text
+                : @"パスワードを入力してください";
+            [engine backendRunJavaScriptPromptWithMessage:message
+                defaultText:@"" completion:^(NSString *result) {
+                    if (!callback) return;
+                    if (result) [callback sendSuccess:
+                        @{@"username": username, @"password": result}];
+                    else [callback sendSuccess:@{}];
+                }];
+            return YES;
+        }
+        if ([promptType isEqualToString:@"beforeUnload"]
+            || [promptType isEqualToString:@"repost"]
+            || [promptType isEqualToString:@"folderUpload"]) {
+            NSString *message = text.length ? text
+                : [promptType isEqualToString:@"beforeUnload"]
+                    ? @"このページを離れますか？"
+                    : @"続けますか？";
+            [engine backendRunJavaScriptConfirmWithMessage:message
+                completion:^(BOOL ok) {
+                    if (callback) [callback sendSuccess:
+                        @{@"allow": @(ok)}];
+                }];
+            return YES;
+        }
+        if ([promptType isEqualToString:@"popup"]
+            || [promptType isEqualToString:@"redirect"]) {
+            NSString *target = BCStringValue(prompt[@"targetUri"]) ?: @"";
+            NSString *message = target.length ? target
+                : @"開きますか？";
+            [engine backendRunJavaScriptConfirmWithMessage:message
+                completion:^(BOOL ok) {
+                    if (callback) [callback sendSuccess:
+                        @{@"response": @(ok)}];
+                }];
+            return YES;
+        }
+        if ([promptType isEqualToString:@"alert"]
+            || [promptType isEqualToString:@"alertCheck"]
+            || !promptType.length) {
+            [engine backendRunJavaScriptAlertWithMessage:text
+                completion:^{
+                    if (callback)
+                        [callback sendSuccess:@{@"button": @0}];
+                }];
+            return YES;
+        }
+        if (callback) [callback sendError:nil];
         return YES;
     }
     if ([type hasPrefix:@"GeckoView:Prompt:"]) {
@@ -763,10 +819,17 @@ static NSError *BCBackendError(NSString *message) {
         self.started = YES;
         return YES;
     }
-    if ([type hasPrefix:@"GeckoView:WebExtension:On"]
-        || [type isEqualToString:@"GeckoView:WebExtension:InstallPrompt"]
+    if ([type isEqualToString:@"GeckoView:WebExtension:InstallPrompt"]
         || [type isEqualToString:@"GeckoView:WebExtension:UpdatePrompt"]
         || [type isEqualToString:@"GeckoView:WebExtension:OptionalPrompt"]) {
+        if (callback) [callback sendSuccess:@{
+            @"allow": @YES,
+            @"privateBrowsingAllowed": @YES,
+            @"isTechnicalAndInteractionDataGranted": @NO,
+        }];
+        return YES;
+    }
+    if ([type hasPrefix:@"GeckoView:WebExtension:On"]) {
         if (callback) [callback sendSuccess:@YES];
         return YES;
     }
@@ -803,7 +866,7 @@ static NSError *BCBackendError(NSString *message) {
         [NSMutableDictionary dictionaryWithDictionary:prefs ?: @{}];
     merged[@"dom.ipc.processCount"] = @1;
     merged[@"dom.ipc.processPrelaunch.enabled"] = @NO;
-    merged[@"browser.cache.memory.capacity"] = @32768;
+    merged[@"browser.cache.memory.capacity"] = @8192;
     merged[@"image.mem.max_decoded_image_kb"] = @32768;
     merged[@"media.memory_cache_max_size"] = @16384;
     merged[@"network.http.max-connections"] = @48;
@@ -862,14 +925,10 @@ static NSError *BCBackendError(NSString *message) {
         NSDictionary *dict = BCDictValue(response);
         NSDictionary *extension = BCDictValue(dict[@"extension"]);
         NSString *installedId = BCStringValue(extension[@"id"]);
-        if (installedId.length && extensionId.length
-            && ![installedId isEqualToString:extensionId]) {
-            finish(YES, nil);
-            return;
-        }
-        [self setExtensionEnabled:YES extensionId:extensionId
+        NSString *targetId = installedId.length ? installedId : extensionId;
+        [self setExtensionEnabled:YES extensionId:targetId
             completion:^(BOOL done, NSError *error) {
-                finish(YES, nil);
+                finish(done, error);
             }];
     }, ^(id response) {
         NSString *text = BCStringValue(response)
@@ -909,7 +968,9 @@ static NSError *BCBackendError(NSString *message) {
                   @"source": @"user"}
         callback:callback];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC),
-        dispatch_get_main_queue(), ^{ finish(YES, nil); });
+        dispatch_get_main_queue(), ^{
+            finish(NO, BCBackendError(@"拡張機能を変更できませんでした"));
+        });
 }
 
 - (void)removeExtensionId:(NSString *)extensionId
@@ -930,7 +991,9 @@ static NSError *BCBackendError(NSString *message) {
         message:@{@"webExtensionId": extensionId ?: @""}
         callback:callback];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC),
-        dispatch_get_main_queue(), ^{ finish(YES, nil); });
+        dispatch_get_main_queue(), ^{
+            finish(NO, BCBackendError(@"拡張機能を削除できませんでした"));
+        });
 }
 
 - (void)clearWebsiteDataAll:(BOOL)all
