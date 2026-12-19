@@ -45,3 +45,15 @@
 
 - 実装済み: iOS DRM再生タブ（WKWebView、タブ/ツールバー統合）、Baccus独自キーシステム＋参照ライセンスサーバー＋プレイヤー例＋パッケージング手順、複数wrapped license受付。
 - コア再ビルド時に入れる確定事項: JITパッチ0018/0022改訂、DRM登録パッチ（GMPParent plugin type追加、KeySystemConfigへapp.kyrokageame.baccus.drm/ChinaDRM追加、MOZ_GMP_PATH設定）。再ビルドは未開始、ユーザー確認後。
+
+## 残存合法ルート精査（2026-12-19 23:18指示分）
+
+- Netflix公式経路: NRDP/デバイス認証の対象はsmart TV・STB・streaming-stick makers、chipset vendors、pay-TV operatorsで、自社OS/機器上のNetflixアプリ認証が目的。ブラウザ開発者・個人向け公開申請フォーム・費用は無い。Hailstorm/Self Serve/ScalingはAndroid TV事業者・ISP・ODM向け。Partner Help Centerは制作パートナー向けで再生クライアント申請の入口ではない。Open ConnectはISP向けCDNでDRM情報を保持しない。公開APIは2014-11-14終了。対応ブラウザ一覧掲載が第三者許可の唯一の形だが申請手続き・費用は非公開で個人・小規模ブラウザの前例なし。
+- Netflix対応表: iPadはiPadOS 14以降・Safari 14以降・Safariのみ・最大1080p。iPhone/Androidスマホはブラウザ対応なし。判定はUA単独ではなく画面・タッチ等の複合信号とみられ、iPhoneでデスクトップ表示を要求しても再生エラーだった二次実測がある。汎用PC表示の手動ONは通常ブラウザ機能だが、Netflix狙いの自動名乗り切替・信号偽装は利用規約のコンテンツ保護回避禁止に触れるリスクが高く不採用。
+- AVPlayer FairPlay: サービスがHLSマニフェスト（skd://）・FPS証明書取得先・鍵エンドポイント・認証方式を提供する場合にだけ証明書→SPC→CKC往復が完結する。FPS配布資格（Account Holder申請・審査、第三者代行不可）を取ってもNetflixの鍵は出ない。Netflix内部マニフェスト/証明書の流用は提供範囲外で不採用。
+- Widevine: iOS CDMは2024-01-01にEnd of Life、新規統合は承認されない（CWIPパートナー公表）。Google公式アクセスは法人メール必須＋Master License Agreement前提。castLabs無料EVSは無改変Electron派生（Win/macOS）のみ、カスタムビルドは有償監査（3PL、価格非公開）。デスクトップ版に限ればcastLabs 3PLが正規ルートとして残る。
+- PlayReady: Porting Kit金額は二次情報。契約上SL2000は取得可でもNetflixがiOS向けに鍵を出す根拠は無い。Windows内蔵クライアントはWindows版のみ通る。
+- FairPlay Streaming: 承認は消費者向け配信サービスを提供するチームのみ、第三者の代理申請は不承認。配信側（KSM）用で受信側CDMにはならない。
+- マイナーキーシステム: ChinaDRM/WisePlayは非Huawei端末非対応。Marlin/Intertrust/Verimatrixは配信側multi-DRM。ACCESS NetFrontはWidevine/PlayReady統合済み組み込みブラウザ。Nagravision PRMのNetflix対応実績はNOCSハードウェアroot of trust＋Netflix SDK契約のSTB/TV事業者限定。広く支持されるのはFairPlay/PlayReady/Widevineの3つのみ（CTA WAVE調査）。
+- ブラウザベンダー前例: Brave/Opera/Vivaldi/Arcは会社形態＋Widevine CDM＋VMP署名で再生可。Zen/Floorp/Helium/ungoogled-chromiumはライセンス・VMP無しでWin/mac再生不可（LinuxはVMP対象外の例外）。条件は会社形態＋ライセンス＋VMPの3層で、iOS向けブラウザCDM自体が配布されていないためBaccus iOSへ移植不可。
+- 結論: 新たに実装で通せる合法ルートは見つからなかった。iOSで合法なのはWKWebView FairPlay受け渡し（iPhone Safari対応公表サービスでは通る見込み、Netflixは対応外で保証なし）と、サービス提供HLSに対するAVPlayer FairPlay委譲のみ。デスクトップ版BaccusではcastLabs 3PL見積もりが残る。
