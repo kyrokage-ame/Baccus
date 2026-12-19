@@ -742,8 +742,11 @@ static NSError *BCBackendError(NSString *message) {
                 }];
             return YES;
         }
-        if ([promptType isEqualToString:@"popup"]
-            || [promptType isEqualToString:@"redirect"]) {
+        if ([promptType isEqualToString:@"popup"]) {
+            if (callback) [callback sendSuccess:@{@"response": @YES}];
+            return YES;
+        }
+        if ([promptType isEqualToString:@"redirect"]) {
             NSString *target = BCStringValue(prompt[@"targetUri"]) ?: @"";
             NSString *message = target.length ? target
                 : @"開きますか？";
@@ -865,6 +868,7 @@ static NSError *BCBackendError(NSString *message) {
     NSMutableDictionary *merged =
         [NSMutableDictionary dictionaryWithDictionary:prefs ?: @{}];
     merged[@"dom.ipc.processCount"] = @1;
+    merged[@"browser.tabs.remote.autostart"] = @NO;
     merged[@"dom.ipc.processPrelaunch.enabled"] = @NO;
     merged[@"browser.cache.memory.capacity"] = @8192;
     merged[@"image.mem.max_decoded_image_kb"] = @32768;
@@ -881,6 +885,7 @@ static NSError *BCBackendError(NSString *message) {
     NSMutableDictionary *merged =
         [NSMutableDictionary dictionaryWithDictionary:prefs];
     merged[@"dom.ipc.processCount"] = @1;
+    merged[@"browser.tabs.remote.autostart"] = @NO;
     merged[@"dom.ipc.processPrelaunch.enabled"] = @NO;
     BCGeckoSetDefaultPrefs(merged);
 }

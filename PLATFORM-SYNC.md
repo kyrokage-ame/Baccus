@@ -144,3 +144,34 @@
 - 負荷が高いとSpringBoardが間に合わず約90秒で停止する。X86SIM_MAX_LOAD=10x で start baccus --wait 方式（約9分でホーム到達の実績）。
 - シェル差し替え時はLC_BUILD_VERSIONのplatformを2→7に書き換える（IPA自体は無改変）。simulatorから外部へ直接出られず、サイト表示はホスト側中継経由・描画はGecko。
 - simulator新画面の目視・実機・DRM実再生は未検証のまま分けて報告する。simulator起動待ちで作業を止めない。
+
+## 2026-12-19 追加（タブクラッシュ修正、iOS基準）
+
+### 子プロセスbootstrap競合・JIT ptrace
+- 子（Helper）の順序を「BCGeckoChildMainでraw XPCハンドラ設置→ping」に変更。ping受信で親が即bootstrapを送るため、旧順序（ping→ハンドラ設置）ではbootstrapがNSXPC内部ハンドラに食われて接続が落ち、`Failed to launch tab subprocess` になっていた（実機iOS 15.8.2ログで確定した競合）。
+- Helperが `NSExtensionContext` を保持するよう変更（request assertion維持）。
+- JIT用ptraceヘルパー（ts_ptrace_jit）は既定OFF。`baccus.jit.ptrace`（NSUserDefaults、既定false）で有効化。OFF時は子へ即座にJIT不可を報告し、子はJIT無効（sm-nojit経路）で初期化する。実機ログでptrace停止中に子が死んでいたため。未検証: 実機でタブが生きるか、jetsam説。
+- 他プラットフォーム: 子プロセス起動でping相当の合図より先にbootstrap受信ハンドラを設置すること。JIT ptrace相当は既定OFFとし設定でのみ有効化。
+
+## 2026-12-19 タブ子プロセス死亡と単一プロセス化（iOS）
+
+- 実機 iPhone9,1 iOS 15.8.2: 親は stage=ready まで到達するが、タブ子プロセス（Helper）が起動後 859ms / 562ms で死に oop-frameloader-crashed / GeckoView:ContentKill。simulator iOS 27.2 では再現せず子は約17分55秒生存し example.com 表示。
+- 死因は未確定。候補1: appex sandbox による親コンテナ（Library/Application Support/Baccus/Profile、Library/Caches/Baccus）とホストバンドル Frameworks 配下へのアクセス拒否（Documents 読み取りトークンのみでは不足）。候補2: appex jetsam（メモリ上限）kill。sandbox lockdown と JIT ptrace 無効はコード上死因から排除済み。
+- 対処: 単一プロセス化。dom.ipc.processCount=0、browser.tabs.remote.autostart=false、webIsolated/extension/file/privilegedabout/privilegedmozilla/inference=0、fission.autostart=false。既存プロファイル対策として起動前に user.js 末尾へ同設定を追記（BCGecko.m BCPrepareEnvironment）。Shell.m BCBuildGeckoPrefs と BCGecko.m BCLightweightPrefs の両方に設定。BCGeckoBackend.m の processCount=1 上書きは 0 に修正（repo 反映済み、次回ビルドで IPA に入る。SetDefaultPrefs は listener 未登録で破棄されるため現 IPA でも実効は user.js 側）。
+- prefs だけでは子が止まらないことを simulator で確認: chrome/geckoview/content/geckoview.js createBrowser が remote="true" / maychangeremoteness="true" / remoteType を直書き。remote="false"、maychangeremoteness="false"、remoteType 属性削除に変更して IPA に反映（エンジン chrome 側パッチとして全プラットフォームの GeckoView 系に同等適用が必要。Android 等で単一プロセス化するかは各プラットフォームで要判断、タブクラッシュ隔離は失われる）。
+- IPA: Baccus-v1.0-ios-arm64.ipa 82,768,712 bytes sha256 676f5be15a19ad3ac708bed35d8724cd671cdef45ec89a3f18af810cdfd474ba。バージョン1.0、ログ機能変更なし、GitHub 未書き込み。simulator での in-process 表示確認と実機確認は未完了。
+- 続報: remote="false" では hasAttribute 判定のため子が立った。属性削除で子0件になったが processCount=0 では NS_ERROR_CONTENT_BLOCKED で真っ白。processCount=1 に戻し属性削除を維持した版を再ビルド（82,768,153 bytes、sha256 d1e16e025ba6434dfe3788cf84eee3654ccc1685b29b6628b467cecbb9865fee、パッチ0048として patches/gecko/ に保存）。simulator・実機確認は未完了のまま受け渡し。
+- 続報2: in-process読み込みブロックの真因は e10s 強制。Gecko は MOZ_FORCE_DISABLE_E10S=1 が無いと BrowserTabsRemoteAutostart が常に true で、browser.tabs.remote.autostart=false では切れない。BCPrepareEnvironment で MOZ_FORCE_DISABLE_E10S=1 / MOZ_FORCE_DISABLE_FISSION=1 を設定して解消。simulator確認: child started 0件・children=[]、home/example.com表示、NS_ERROR_CONTENT_BLOCKED 0件、file⇔web遷移成功、内蔵Tor Bootstrapped 100%（既存プロファイルでTor ON状態、トグル操作自体は未確認）。
+- session-held ガード修正: クラッシュ画面OKで BCStartupAllowSessionOpen＋現在のタブ再表示。従来はOKで画面を隠すだけで backend ensureOpen blocked が残り、Tor操作も含めページ表示が解除されなかった。
+- IPA: 82,768,741 bytes sha256 41e8a7034d7b90bfc7b7f73656960fd77ac0d1ce38904da2de774417f5687690。実機確認は未実施。
+
+## 2026-12-19 実機Google表示後の修正（iOS基準、全プラットフォーム適用）
+
+- UA: 既定スマホUAから FxiOS/162.0 を削除。実測（Google応答、ja-JP各2回）現行216,850 bytes平均 / 除去版217,389 bytes平均、どちらも新スマホ表示（古い表示約32KBではない）。Firefox/162.0 Baccus/1.0 併記は維持。新UA: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0
+- 色にじみ真因確定: カスタム機能 blurTheme（テーマスタイル）既定値「ブラー＋ネオン」が全ページに a{color:#0ff;text-shadow} button{box-shadow:#f0f} を注入していた。既定値を「標準」に変更（features.json / packs / core/src/features_table.c / Android・desktop複製すべて）。機能自体は残す。保存済み値がある端末は設定で「標準」に戻す必要あり。
+- Myボタン画像: 設定「見た目」に Myボタン画像（写真選択・編集画面で位置/拡大調整・丸切り抜き保存 Documents/baccus-my-icon.png）/ Myボタン画像を削除 / Myボタン画像サイズ（baccus.my.iconSize、16-48、既定22）追加。サイドバー一番下ボタンに即反映、未設定時は従来の円+M。設定zipに my-icon.png として含め、読み込みで復元。サイズは baccus.* キーとして settings.json に入る。
+- 設定画面折りたたみ: 13セクションすべて初期は畳んだ状態、ヘッダータップで開閉（行番号・導線は不変）。設定検索・カスタム機能入口はセクション展開後に従来通り。
+- Tor ON実機クラッシュ: 真因候補確定級。tor.a の map_anon が呼ぶ minherit シムが実機で生 syscall(250) を実行し、許容外errnoで Tor が assert abort する経路だった（simulatorは成功偽装で未実行）。minherit は無条件 return 0 に変更。加えて起動マーカー baccus.tor.starting で、Tor起動直後に落ちた場合は次回起動でTor自動開始を止め enabled も落とす（クラッシュループ防止、20秒生存またはbootstrap完了でマーカー解除）。
+- ポップアップ確認: GeckoView:Prompt type=popup は確認ダイアログを出さず即許可し、新規タブで開く（target=_blank と同挙動）。redirect は従来通り確認。
+- sm-nojit: 単一プロセス＋iOS既定 main_process_disable_jit=true のため、JITオフ設定ON/OFFにかかわらず常時 portable baseline（sm-nojit）経路。トグルON時は javascript.options.disable_jit が user.js 経由で届き、MOZ_JS_NOJIT_TIER=1 も設定。起動ログに jitOff/disable_jit を記録。匿名レポートのキー誤り baccus.jit.disabled を baccus.jit.off に修正。
+- 軽量化: BCFeatureForKey を辞書索引化（444件線形探索→O(1)）、BCTheme キャッシュ、機能スライダー副作用を200msデバウンス集約（従来はドラッグ毎に prefs全再構築+user.js書込+57.8KB JS再注入）、user.js は内容不変なら書かない、features.js は style/dataset 差分更新と MutationObserver 関連ノード判定（a/input/video等を含む追加のみ applyAll）。

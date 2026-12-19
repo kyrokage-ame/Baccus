@@ -14,7 +14,7 @@ function post(kind, data) {
 }
 window.__baccusPost = post;
 var css = [];
-function add(s) { if (s) { css.push(s); var st=document.getElementById("baccus-style"); if(st) st.textContent=css.join("\n"); } }
+function add(s) { if (s) { css.push(s); var st=document.getElementById("baccus-style"); if(st){var t=css.join("\n"); if(st.textContent!==t) st.textContent=t;} } }
 var dark = str("darkPage", "オフ");
 if (dark === "セピア") add("html{filter:sepia(.65) contrast(.95);background:#f4ecd8}");
 if (dark === "ダーク") add("html{filter:invert(1) hue-rotate(180deg);background:#111}img,video,canvas{filter:invert(1) hue-rotate(180deg)}");
@@ -123,8 +123,8 @@ if (on("largeTouchTarget")) add("a,button,input,select,textarea{min-height:48px!
 if (num("indev17", 100) !== 100) add("html{cursor:crosshair}");
 var style = document.getElementById("baccus-style");
 if (!style) { style = document.createElement("style"); style.id = "baccus-style"; root.appendChild(style); }
-style.textContent = css.join("\n");
-Object.keys(C).forEach(function (k) { root.dataset["baccus_" + k] = String(C[k]); });
+var cssText = css.join("\n"); if (style.textContent !== cssText) style.textContent = cssText;
+Object.keys(C).forEach(function (k) { var val = String(C[k]); if (root.dataset["baccus_" + k] !== val) root.dataset["baccus_" + k] = val; });
 function each(sel, fn) { try { document.querySelectorAll(sel).forEach(fn); } catch (e) {} }
 window.__baccusStr=str; window.__baccusEach=each; window.__baccusAdd=add;
 function applyMedia() {
@@ -459,8 +459,20 @@ function applyAll() { applyMedia(); applyImages(); applyInputs(); applyLinks(); 
 applyAll();
 if (!window.__baccusFeatureObserver) {
   var timer = null;
-  window.__baccusFeatureObserver = new MutationObserver(function () {
+  window.__baccusFeatureObserver = new MutationObserver(function (records) {
     if (timer) return;
+    var relevant = false;
+    for (var i = 0; i < records.length && !relevant; i++) {
+      var nodes = records[i].addedNodes;
+      for (var j = 0; j < nodes.length; j++) {
+        var n = nodes[j];
+        if (n.nodeType === 1 && (n.matches("a,input,textarea,video,audio,img,form,button")
+            || n.querySelector("a,input,textarea,video,audio,img,form,button"))) {
+          relevant = true; break;
+        }
+      }
+    }
+    if (!relevant) return;
     timer = setTimeout(function () { timer = null; applyAll(); }, 800);
   });
   window.__baccusFeatureObserver.observe(document.documentElement, {childList: true, subtree: true});

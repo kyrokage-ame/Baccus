@@ -28,6 +28,7 @@ int NSExtensionMain(int argc, char *argv[]) {
 
 @interface BaccusHelperMain : NSObject <GeckoProcessExtension, NSExtensionRequestHandling>
 @property (nonatomic, strong) NSXPCConnection *connection;
+@property (nonatomic, strong) NSExtensionContext *extensionContext;
 @property (nonatomic) BOOL started;
 @end
 
@@ -47,6 +48,7 @@ int NSExtensionMain(int argc, char *argv[]) {
     }
     static BaccusHelperMain *retained = nil;
     retained = self;
+    self.extensionContext = context;
     BCStartupLog([NSString stringWithFormat:
         @"Helper beginRequest items=%lu started=%d %@",
         (unsigned long)context.inputItems.count, self.started,
@@ -91,10 +93,10 @@ int NSExtensionMain(int argc, char *argv[]) {
             BCStartupLog([NSString stringWithFormat:
                 @"Helper ping error=%@", error]);
         }];
-    [proxy ping];
-    BCStartupLog(@"Helper ping sent");
     BCGeckoChildMain((BCXpcConnection)xpc, self);
     BCStartupLog(@"Helper ChildProcessInit returned");
+    [proxy ping];
+    BCStartupLog(@"Helper ping sent");
 }
 
 - (void)cancelRequestWithError:(NSError *)error {

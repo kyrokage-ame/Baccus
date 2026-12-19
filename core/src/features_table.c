@@ -133,7 +133,7 @@ const BaccusFeature baccus_features[] = {
 {131,"font18","フォント・文字","コードブロックの折り返し","GitHub",'b',"false","",0,0,"css","pre{white-space:pre-wrap!important}"},
 {132,"font19","フォント・文字","選択色の変更","CSS",'b',"false","",0,0,"css","::selection{background:#ffd54f!important;color:#000!important}"},
 {133,"font20","フォント・文字","フォントスムージング","macOS",'b',"false","",0,0,"css","body{-webkit-font-smoothing:antialiased}"},
-{134,"blurTheme","カスタマイズ","テーマスタイル","iOS 12",'c',"ブラー＋ネオン","標準;ブラー;ネオン;ブラー＋ネオン",0,0,"choice",""},
+{134,"blurTheme","カスタマイズ","テーマスタイル","iOS 12",'c',"標準","標準;ブラー;ネオン;ブラー＋ネオン",0,0,"choice",""},
 {135,"accentColor","カスタマイズ","アクセントカラー選択","Vivaldi",'c',"オレンジ","オレンジ;ブルー;パープル;グリーン;ピンク",0,0,"legacy",""},
 {136,"cornerRadius","カスタマイズ","角丸半径調整","iOS",'s',"16","",0,28,"legacy",""},
 {137,"borderWidth","カスタマイズ","境界線の太さ調整","BlackBerry OS",'s',"2","",0,4,"legacy",""},

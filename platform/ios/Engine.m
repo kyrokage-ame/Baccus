@@ -534,6 +534,9 @@ static NSError *BCEngineError(NSString *message) {
     }
     NSString *path = [self.profileDir
         stringByAppendingPathComponent:@"user.js"];
+    NSString *existing = [NSString stringWithContentsOfFile:path
+        encoding:NSUTF8StringEncoding error:nil];
+    if ([existing isEqualToString:text]) return YES;
     return [text writeToFile:path atomically:YES
         encoding:NSUTF8StringEncoding error:nil];
 }

@@ -769,8 +769,24 @@ static void BCPrepareEnvironment(void) {
     if (!getenv("HOME") || !getenv("HOME")[0])
         setenv("HOME", BCContainerPath().fileSystemRepresentation, 1);
     setenv("TMPDIR", tmp.fileSystemRepresentation, 1);
+    setenv("MOZ_FORCE_DISABLE_E10S", "1", 1);
+    setenv("MOZ_FORCE_DISABLE_FISSION", "1", 1);
     setenv("MOZ_DISABLE_CRASHREPORTER", "1", 0);
     setenv("MOZ_CRASHREPORTER_DISABLE", "1", 0);
+    NSString *userJs = [profile stringByAppendingPathComponent:@"user.js"];
+    NSString *existing = [NSString stringWithContentsOfFile:userJs
+        encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSString *singleProcess =
+        @"user_pref(\"dom.ipc.processCount\", 1);\n"
+        @"user_pref(\"dom.ipc.processCount.webIsolated\", 0);\n"
+        @"user_pref(\"dom.ipc.processCount.extension\", 0);\n"
+        @"user_pref(\"dom.ipc.processCount.file\", 0);\n"
+        @"user_pref(\"browser.tabs.remote.autostart\", false);\n";
+    if (![existing hasSuffix:singleProcess]) {
+        [[existing stringByAppendingString:singleProcess]
+            writeToFile:userJs atomically:YES
+            encoding:NSUTF8StringEncoding error:nil];
+    }
     BCStartupLog([NSString stringWithFormat:
         @"prepareEnvironment appData=%@ localData=%@ tmp=%@ profile=%@ "
         @"home=%s", appData, localData, tmp, profile,
@@ -1013,7 +1029,12 @@ static void BCTrafficLog(NSString *message) {
         NSString *helper = [[[NSBundle mainBundle] bundlePath]
             stringByAppendingPathComponent:@"ts_ptrace_jit"];
         BOOL ok = NO;
-        if ([[NSFileManager defaultManager] isExecutableFileAtPath:helper]) {
+        BOOL usePtrace = [[NSUserDefaults standardUserDefaults]
+            boolForKey:@"baccus.jit.ptrace"];
+        BCStartupLog([NSString stringWithFormat:
+            @"jit ptrace pid=%d enabled=%d", childPid, usePtrace]);
+        if (usePtrace &&
+            [[NSFileManager defaultManager] isExecutableFileAtPath:helper]) {
             char pidText[32];
             snprintf(pidText, sizeof(pidText), "%d", childPid);
             char *args[] = {(char *)helper.fileSystemRepresentation, pidText, NULL};
@@ -1293,6 +1314,7 @@ static NSDictionary *BCLightweightPrefs(void) {
         @"gfx.webrender.software": @((BOOL)(!hw)),
         @"layers.acceleration.disabled": @((BOOL)(!hw)),
         @"dom.ipc.processCount": @1,
+        @"browser.tabs.remote.autostart": @NO,
         @"dom.ipc.processCount.webIsolated": @0,
         @"dom.ipc.processCount.extension": @0,
         @"dom.ipc.processCount.file": @0,

@@ -1742,7 +1742,7 @@
   "type": "c",
   "effect": "choice",
   "param": "",
-  "default": "ブラー＋ネオン",
+  "default": "標準",
   "options": [
    "標準",
    "ブラー",

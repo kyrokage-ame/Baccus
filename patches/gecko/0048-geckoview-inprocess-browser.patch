@@ -1,0 +1,30 @@
+--- a/mobile/shared/chrome/geckoview/geckoview.js
++++ b/mobile/shared/chrome/geckoview/geckoview.js
+@@
+   browser.setAttribute("nodefaultsrc", "true");
+   browser.setAttribute("type", "content");
+   browser.setAttribute("primary", "true");
+   browser.setAttribute("flex", "1");
+-  browser.setAttribute("maychangeremoteness", "true");
+-  browser.setAttribute("remote", "true");
+   const pipPlacement = settings.pictureInPictureToken
+     ? GeckoViewPictureInPictureController.consumePlacement(
+         settings.pictureInPictureToken
+       )
+     : null;
+   let remoteType;
+   if (pipPlacement) {
+     browser.setAttribute(
+       "initialBrowsingContextGroupId",
+       pipPlacement.browsingContextGroupId
+     );
+     remoteType = pipPlacement.remoteType;
+   } else {
+     remoteType = ChromeUtils.predictRemoteTypeForURI(null, {
+       window,
+       geckoViewSessionContextId: settings.sessionContextId ?? undefined,
+     });
+   }
+-  browser.setAttribute("remoteType", remoteType);
+   browser.setAttribute("messagemanagergroup", "browsers");
+   browser.setAttribute("manualactiveness", "true");

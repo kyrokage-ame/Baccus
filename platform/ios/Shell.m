@@ -184,9 +184,14 @@ static void BCRegisterDefaults(void) {
 }
 
 static NSDictionary *BCFeatureForKey(NSString *key) {
-    for (NSDictionary *f in BCFeatures())
-        if ([f[@"key"] isEqualToString:key]) return f;
-    return nil;
+    static NSDictionary *index = nil;
+    if (!index) {
+        NSMutableDictionary *built = [NSMutableDictionary dictionary];
+        for (NSDictionary *f in BCFeatures())
+            if (f[@"key"]) built[f[@"key"]] = f;
+        index = built;
+    }
+    return key ? index[key] : nil;
 }
 static id BCFeatureValue(NSDictionary *f) {
     if (!f) return nil;
@@ -826,8 +831,8 @@ static NSDictionary *BCGopherFetch(NSString *urlString) {
 
 
 int minherit(void *addr, size_t len, int inherit) {
-    if (getenv("SIMULATOR_DEVICE_NAME")) return 0;
-    return (int)syscall(250, addr, len, inherit);
+    (void)addr; (void)len; (void)inherit;
+    return 0;
 }
 
 typedef struct tor_main_configuration_t tor_main_configuration_t;
@@ -936,7 +941,11 @@ static void BCTorPollBootstrap(void) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 BCTorSetStatus(progress >= 100 ? @"接続済み" : @"未接続");
             });
-            if (progress >= 100) return;
+            if (progress >= 100) {
+                [[NSUserDefaults standardUserDefaults] setBool:NO
+                    forKey:@"baccus.tor.starting"];
+                return;
+            }
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             if (![BCTorStatus isEqualToString:@"接続済み"])
@@ -979,6 +988,13 @@ static void BCTorStop(void) {
 }
 
 static void BCTorStart(void) {
+    [[NSUserDefaults standardUserDefaults] setBool:YES
+        forKey:@"baccus.tor.starting"];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+        (int64_t)(20 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [[NSUserDefaults standardUserDefaults] setBool:NO
+            forKey:@"baccus.tor.starting"];
+    });
     if (BCTorStarted) {
         BCTorPollBootstrap();
         return;
@@ -1042,7 +1058,14 @@ static void BCTorStart(void) {
 }
 
 static void BCTorStartIfEnabled(void) {
-    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"baccus.tor.enabled"])
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if ([defaults boolForKey:@"baccus.tor.starting"]) {
+        [defaults setBool:NO forKey:@"baccus.tor.starting"];
+        [defaults setBool:NO forKey:@"baccus.tor.enabled"];
+        BCTorSetStatus(@"未接続");
+        return;
+    }
+    if ([defaults boolForKey:@"baccus.tor.enabled"])
         BCTorStart();
 }
 
@@ -1197,8 +1220,9 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
         @"browser.sessionhistory.max_entries": @25,
         @"browser.privatebrowsing.autostart": @NO,
         @"dom.ipc.processCount": @1,
-        @"dom.ipc.processCount.webIsolated": @1,
-        @"dom.ipc.processCount.extension": @1,
+        @"browser.tabs.remote.autostart": @NO,
+        @"dom.ipc.processCount.webIsolated": @0,
+        @"dom.ipc.processCount.extension": @0,
         @"dom.ipc.processPrelaunch.enabled": @NO,
         @"dom.ipc.processPrelaunch.fission.number": @0,
         @"fission.autostart": @NO,
@@ -1517,13 +1541,13 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
                 @"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
         else if ([ua isEqualToString:@"Firefox"])
             prefs[@"general.useragent.override"] =
-                @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/162.0 Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
+                @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
         else if ([ua isEqualToString:@"デスクトップ"])
             prefs[@"general.useragent.override"] =
                 [BCEngineRuntime desktopUserAgent];
         else
             prefs[@"general.useragent.override"] =
-                @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/162.0 Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
+                @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
     }
     NSDictionary *uuids = [BCEngineRuntime shared].extensionUUIDs;
     if (uuids.count) {
@@ -1536,6 +1560,7 @@ static NSDictionary *BCBuildGeckoPrefs(void) {
     }
     if ([NSProcessInfo processInfo].physicalMemory <= 2147483648ULL) {
         prefs[@"dom.ipc.processCount"] = @1;
+        prefs[@"browser.tabs.remote.autostart"] = @NO;
         prefs[@"dom.ipc.processCount.webIsolated"] = @0;
         prefs[@"dom.ipc.processCount.extension"] = @0;
         prefs[@"dom.ipc.processCount.file"] = @0;
@@ -1624,8 +1649,16 @@ static NSDictionary *BCTheme(void) {
         } @catch (NSException *e) {}
         tid = dark ? @"dark" : @"white";
     }
+    static NSDictionary *cachedTheme = nil;
+    static NSString *cachedId = nil;
+    if (cachedTheme && [cachedId isEqualToString:tid])
+        return cachedTheme;
     for (NSDictionary *t in BCThemes())
-        if ([t[@"id"] isEqualToString:tid]) return t;
+        if ([t[@"id"] isEqualToString:tid]) {
+            cachedTheme = t;
+            cachedId = [tid copy];
+            return t;
+        }
     return BCThemes()[1];
 }
 static UIColor *BCBgC(void) { return BCHex(BCTheme()[@"bg"]); }
@@ -1907,8 +1940,46 @@ static BOOL BCSidebarItemOn(NSString *itemId) {
     return ![itemId hasPrefix:@"web:"];
 }
 
+static NSString *BCMyIconPath(void) {
+    return [BCAppDocumentsDir()
+        stringByAppendingPathComponent:@"baccus-my-icon.png"];
+}
+static UIImage *BCMyCustomIcon(void) {
+    static UIImage *cached = nil;
+    static NSDate *cachedDate = nil;
+    NSDictionary *attrs = [[NSFileManager defaultManager]
+        attributesOfItemAtPath:BCMyIconPath() error:nil];
+    NSDate *date = attrs[NSFileModificationDate];
+    if (!date) { cached = nil; cachedDate = nil; return nil; }
+    if (cached && [cachedDate isEqualToDate:date]) return cached;
+    cached = [UIImage imageWithContentsOfFile:BCMyIconPath()];
+    cachedDate = date;
+    return cached;
+}
 static UIImage *BCMyIcon(CGFloat size) {
     CGFloat side = MAX(14, size);
+    UIImage *custom = BCMyCustomIcon();
+    if (custom) {
+        UIGraphicsImageRendererFormat *cf =
+            [UIGraphicsImageRendererFormat defaultFormat];
+        cf.opaque = NO;
+        cf.scale = [UIScreen mainScreen].scale;
+        UIGraphicsImageRenderer *cr = [[UIGraphicsImageRenderer alloc]
+            initWithSize:CGSizeMake(side, side) format:cf];
+        UIImage *round = [cr imageWithActions:
+            ^(UIGraphicsImageRendererContext *context) {
+                [[UIBezierPath bezierPathWithOvalInRect:
+                    CGRectMake(0, 0, side, side)] addClip];
+                CGFloat scale = MAX(side / custom.size.width,
+                    side / custom.size.height);
+                CGSize draw = CGSizeMake(custom.size.width * scale,
+                    custom.size.height * scale);
+                [custom drawInRect:CGRectMake((side - draw.width) / 2,
+                    (side - draw.height) / 2, draw.width, draw.height)];
+            }];
+        return [round imageWithRenderingMode:
+            UIImageRenderingModeAlwaysOriginal];
+    }
     UIGraphicsImageRendererFormat *format =
         [UIGraphicsImageRendererFormat defaultFormat];
     format.opaque = NO;
@@ -2474,6 +2545,8 @@ static UITableViewCell *BCBaseCell(UITableViewCellStyle style) {
 @end
 
 @interface BCSettingsVC : UITableViewController <UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate>
+@property (nonatomic, strong) NSMutableSet<NSNumber *> *openSections;
+@property (nonatomic) BOOL pickingMyIcon;
 @end
 @interface BCPhotoEditVC : UIViewController
 @end
@@ -9145,11 +9218,15 @@ static void BCHaptic(void) {
     myButton.accessibilityLabel = @"My";
     [myButton addTarget:self action:@selector(sidebarItemTapped:)
         forControlEvents:UIControlEventTouchUpInside];
+    CGFloat myIconSize = MIN(48, MAX(16,
+        BCNum(@"baccus.my.iconSize", iconSize)));
     UIImageView *myIcon = [[UIImageView alloc] initWithFrame:
-        CGRectMake((52 - iconSize) / 2,
-            [labelMode isEqualToString:@"アイコンのみ"] ? 16 : 6,
-            iconSize, iconSize)];
-    myIcon.image = BCMyIcon(iconSize);
+        CGRectMake((52 - myIconSize) / 2,
+            [labelMode isEqualToString:@"アイコンのみ"]
+                ? (54 - myIconSize) / 2
+                : MAX(0, (30 - myIconSize) / 2),
+            myIconSize, myIconSize)];
+    myIcon.image = BCMyIcon(myIconSize);
     myIcon.tintColor = myActive ? BCAccentC() : BCMutedC();
     myIcon.contentMode = UIViewContentModeCenter;
     myIcon.userInteractionEnabled = NO;
@@ -11947,7 +12024,7 @@ static NSString *BCAnonReport(void) {
         UIDevice.currentDevice.systemVersion,
         UIDevice.currentDevice.model,
         [d boolForKey:@"baccus.tor.enabled"] ? @"オン" : @"オフ",
-        [d boolForKey:@"baccus.jit.disabled"] ? @"オン" : @"オフ",
+        [d boolForKey:@"baccus.jit.off"] ? @"オン" : @"オフ",
         [d boolForKey:@"baccus.compat.enabled"] ? @"オン" : @"オフ",
         [d boolForKey:@"baccus.sync.enabled"] ? @"オン" : @"オフ",
         (long)features, (long)exts,
@@ -12180,6 +12257,7 @@ static NSString *BCAnonReport(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"設定";
+    self.openSections = [NSMutableSet set];
     BCApplyThemeToVC(self);
     self.tableView.backgroundColor = BCBgC();
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
@@ -12215,6 +12293,8 @@ static NSString *BCAnonReport(void) {
     if (json) entries[@"settings.json"] = json;
     NSData *photo = [NSData dataWithContentsOfFile:BCPhotoThemePath()];
     if (photo) entries[@"theme-photo.jpg"] = photo;
+    NSData *myIcon = [NSData dataWithContentsOfFile:BCMyIconPath()];
+    if (myIcon) entries[@"my-icon.png"] = myIcon;
     NSString *scriptsDir = BCDocumentsDir(@"BaccusUserscripts");
     for (NSString *file in [[NSFileManager defaultManager]
             contentsOfDirectoryAtPath:scriptsDir error:nil] ?: @[]) {
@@ -12261,6 +12341,8 @@ static NSString *BCAnonReport(void) {
     }
     NSData *photo = BCZipEntry(url.path, @"theme-photo.jpg");
     if (photo) [photo writeToFile:BCPhotoThemePath() atomically:YES];
+    NSData *myIcon = BCZipEntry(url.path, @"my-icon.png");
+    if (myIcon) [myIcon writeToFile:BCMyIconPath() atomically:YES];
     for (NSString *name in BCZipEntryNames(url.path)) {
         if ([name hasPrefix:@"userscripts/"]
             && ![name containsString:@"../"]) {
@@ -12303,6 +12385,7 @@ static NSString *BCAnonReport(void) {
 
 - (NSInteger)tableView:(UITableView *)tableView
     numberOfRowsInSection:(NSInteger)section {
+    if (![self.openSections containsObject:@(section)]) return 0;
     switch (section) {
         case 0: return 3;
         case 1: return 5;
@@ -12311,7 +12394,7 @@ static NSString *BCAnonReport(void) {
         case 4: return 8;
         case 5: return 1;
         case 6: return 1;
-        case 7: return 35;
+        case 7: return 38;
         case 8: return 1;
         case 9: return 1;
         case 10: return 6;
@@ -12320,13 +12403,59 @@ static NSString *BCAnonReport(void) {
     }
 }
 
-- (NSString *)tableView:(UITableView *)tableView
-    titleForHeaderInSection:(NSInteger)section {
-    return [self sectionTitles][section];
+- (CGFloat)tableView:(UITableView *)tableView
+    heightForHeaderInSection:(NSInteger)section {
+    return 46;
+}
+
+- (UIView *)tableView:(UITableView *)tableView
+    viewForHeaderInSection:(NSInteger)section {
+    BOOL open = [self.openSections containsObject:@(section)];
+    UIView *header = [[UIView alloc] initWithFrame:
+        CGRectMake(0, 0, tableView.bounds.size.width, 46)];
+    header.backgroundColor = [UIColor clearColor];
+    header.tag = section;
+    UILabel *title = [[UILabel alloc] initWithFrame:
+        CGRectMake(20, 8, tableView.bounds.size.width - 80, 30)];
+    title.text = [self sectionTitles][section];
+    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    title.textColor = BCTextC();
+    title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [header addSubview:title];
+    UILabel *chevron = [[UILabel alloc] initWithFrame:
+        CGRectMake(tableView.bounds.size.width - 52, 8, 32, 30)];
+    chevron.text = open ? @"⌄" : @"›";
+    chevron.font = [UIFont systemFontOfSize:20];
+    chevron.textAlignment = NSTextAlignmentCenter;
+    chevron.textColor = BCMutedC();
+    chevron.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [header addSubview:chevron];
+    UIButton *tapArea = [UIButton buttonWithType:UIButtonTypeCustom];
+    tapArea.frame = header.bounds;
+    tapArea.tag = section;
+    tapArea.autoresizingMask = UIViewAutoresizingFlexibleWidth
+        | UIViewAutoresizingFlexibleHeight;
+    tapArea.accessibilityLabel = [self sectionTitles][section];
+    [tapArea addTarget:self action:@selector(sectionHeaderButton:)
+        forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:tapArea];
+    return header;
+}
+
+- (void)sectionHeaderButton:(UIButton *)sender {
+    NSNumber *section = @(sender.tag);
+    if ([self.openSections containsObject:section])
+        [self.openSections removeObject:section];
+    else
+        [self.openSections addObject:section];
+    [self.tableView reloadSections:
+        [NSIndexSet indexSetWithIndex:(NSUInteger)sender.tag]
+        withRowAnimation:UITableViewRowAnimationAutomatic];
 }
 
 - (NSString *)tableView:(UITableView *)tableView
     titleForFooterInSection:(NSInteger)section {
+    if (![self.openSections containsObject:@(section)]) return nil;
     if (section == 0)
         return @"Tor本体を同梱し、ONでSOCKS5（127.0.0.1:9050）が起動します。"
             @"Geckoのプロキシ設定でページ通信と.onion表示も"
@@ -12774,6 +12903,19 @@ static NSString *BCAnonReport(void) {
             case 34:
                 return [self rowCell:@"設定zipを読み込む"
                     detail:@"zipを選ぶ" icon:@"square.and.arrow.down"];
+            case 35:
+                return [self rowCell:@"Myボタン画像"
+                    detail:BCMyCustomIcon() ? @"設定済み" : @"写真を選ぶ"
+                    icon:@"photo"];
+            case 36:
+                return [self rowCell:@"Myボタン画像を削除"
+                    detail:BCMyCustomIcon() ? @"" : @"未設定"
+                    icon:@"trash"];
+            case 37:
+                return [self sliderCell:@"Myボタン画像サイズ"
+                    key:@"baccus.my.iconSize" min:16 max:48
+                    value:BCNum(@"baccus.my.iconSize", 22)
+                    format:@"%.0f"];
             default: {
                 NSString *accent = [[NSUserDefaults standardUserDefaults]
                     stringForKey:@"baccus.style.accent"];
@@ -13021,7 +13163,21 @@ static NSString *BCAnonReport(void) {
                       @{@"id": @"roomy", @"name": @"大きめ"}]
             key:@"baccus.style.density"
             onPick:^(NSString *value) { BCStore(@"baccus.style.height", nil); }];
+    } else if (section == 7 && row == 35) {
+        self.pickingMyIcon = YES;
+        UIImagePickerController *picker =
+            [[UIImagePickerController alloc] init];
+        picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+        picker.allowsEditing = YES;
+        picker.delegate = self;
+        [self presentViewController:picker animated:YES completion:nil];
+    } else if (section == 7 && row == 36) {
+        [[NSFileManager defaultManager]
+            removeItemAtPath:BCMyIconPath() error:nil];
+        [BCSharedOverlay() applyStyle];
+        [self.tableView reloadData];
     } else if (section == 7 && row == 16) {
+        self.pickingMyIcon = NO;
         UIImagePickerController *picker =
             [[UIImagePickerController alloc] init];
         picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
@@ -13144,6 +13300,30 @@ static NSString *BCAnonReport(void) {
     UIImage *image = info[UIImagePickerControllerOriginalImage];
     [picker dismissViewControllerAnimated:YES completion:nil];
     if (!image) return;
+    if (self.pickingMyIcon) {
+        self.pickingMyIcon = NO;
+        UIImage *edited = info[UIImagePickerControllerEditedImage];
+        UIImage *source = edited ?: image;
+        CGFloat side = MIN(512, MIN(source.size.width,
+            source.size.height));
+        UIGraphicsBeginImageContextWithOptions(
+            CGSizeMake(side, side), NO, 1);
+        [[UIBezierPath bezierPathWithOvalInRect:
+            CGRectMake(0, 0, side, side)] addClip];
+        CGFloat scale = MAX(side / source.size.width,
+            side / source.size.height);
+        CGSize draw = CGSizeMake(source.size.width * scale,
+            source.size.height * scale);
+        [source drawInRect:CGRectMake((side - draw.width) / 2,
+            (side - draw.height) / 2, draw.width, draw.height)];
+        UIImage *round = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        [UIImagePNGRepresentation(round ?: source)
+            writeToFile:BCMyIconPath() atomically:YES];
+        [BCSharedOverlay() applyStyle];
+        [self.tableView reloadData];
+        return;
+    }
     CGFloat maxSide = 828;
     CGFloat scale = MIN(1.0, maxSide / MAX(image.size.width,
         image.size.height));
@@ -14196,8 +14376,15 @@ static NSString *BCAnonReport(void) {
 
 - (void)featureSliderChanged:(UISlider *)sender {
     BCSet(sender.accessibilityIdentifier, @(sender.value));
-    BCApplyFeatureSideEffect(sender.accessibilityIdentifier,
-        @(sender.value));
+    static NSInteger sliderToken = 0;
+    NSInteger token = ++sliderToken;
+    NSString *key = sender.accessibilityIdentifier;
+    NSNumber *value = @(sender.value);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+        (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (token == sliderToken)
+            BCApplyFeatureSideEffect(key, value);
+    });
     UIView *view = sender.superview;
     while (view && ![view isKindOfClass:[UITableViewCell class]])
         view = view.superview;
@@ -14668,6 +14855,12 @@ static NSString *BCAnonReport(void) {
     BCStartupLog(@"crash screen OK, proceed to UI");
     self.crashView.hidden = YES;
     [self hideEngineBanner];
+    if (!BCGeckoDisabled() && BCStartupSessionHeld()) {
+        BCStartupAllowSessionOpen();
+        BCTab *tab = [self currentTab];
+        if (tab) [self releaseSessionOfTab:tab];
+        [self showCurrentTab];
+    }
     [BCSharedOverlay() refresh];
 }
 
@@ -15022,13 +15215,13 @@ static NSString *BCAnonReport(void) {
             @"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
     else if ([ua isEqualToString:@"Firefox"])
         tab.session.userAgentOverride =
-            @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/162.0 Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
+            @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
     else if ([ua isEqualToString:@"デスクトップ"])
         tab.session.userAgentOverride =
             [BCEngineRuntime desktopUserAgent];
     else
         tab.session.userAgentOverride =
-            @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/162.0 Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
+            @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/605.1.15 Firefox/162.0 Baccus/1.0";
 }
 
 - (BCEngineSession *)makeSessionForTab:(BCTab *)tab {
@@ -16314,7 +16507,13 @@ int main(int argc, char *argv[]) {
         BCRegisterDefaults();
         BCStartupLog(@"main defaults registered");
         BCPrepareGeckoProfile();
-        BCStartupLog(@"profile prepared");
+        BOOL jitOff = [[NSUserDefaults standardUserDefaults]
+            boolForKey:@"baccus.jit.off"];
+        if (jitOff) setenv("MOZ_JS_NOJIT_TIER", "1", 1);
+        BCStartupLog([NSString stringWithFormat:
+            @"profile prepared jitOff=%d disable_jit=%d "
+            @"main_process_disable_jit=iOS-default-true "
+            @"sm-nojit=portable-baseline", jitOff, jitOff]);
         if (mode == BCStartupModeGeckoDisabled) {
             BCStartupLog(@"main shell only gecko disabled");
             return UIApplicationMain(argc, argv, nil, @"BCAppDelegate");
