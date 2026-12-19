@@ -10,15 +10,15 @@ html,body{margin:0;padding:0}
 body{min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:linear-gradient(180deg,#eaf3ff 0%,#ffffff 46%);color:#1b1b1b;padding:0 16px calc(84px + env(safe-area-inset-bottom))}
 main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
 .logo{margin-top:11vh;display:flex;flex-direction:column;align-items:center;gap:6px}
-#baccus-logo{width:76px;height:auto;aspect-ratio:393/512;object-fit:contain;opacity:0;transition:opacity .2s ease}
+#baccus-logo{width:92px;height:auto;object-fit:contain}
 form{width:100%;margin-top:26px;display:flex;align-items:center;background:#fff;border:1px solid #d7e3f2;border-radius:999px;box-shadow:0 6px 24px rgba(11,92,173,.14);padding:4px 6px 4px 20px}
 form:focus-within{border-color:#0b5cad;box-shadow:0 6px 24px rgba(11,92,173,.22)}
 input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;padding:12px 8px 12px 0;color:inherit}
 input::placeholder{color:#8a94a6}
 button{flex:none;width:42px;height:42px;border:0;border-radius:50%;background:#0b5cad;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.ad-card{position:relative;width:100%;margin-top:28px;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:16px;box-shadow:0 4px 18px rgba(20,50,90,.08);overflow:hidden}
-.ad-card iframe{display:block;width:100%;height:300px;border:0}
+.ad-card{position:relative;width:min(320px,100%);margin-top:24px;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:16px;box-shadow:0 4px 18px rgba(20,50,90,.08);overflow:hidden}
+.ad-card iframe{display:block;width:100%;height:190px;border:0}
 #baccus-widgets{width:100%;margin-top:20px}
 #speed{display:none;flex-wrap:wrap;gap:14px;justify-content:center;margin:0 auto 16px}
 #speed a{display:flex;flex-direction:column;align-items:center;gap:6px;color:inherit;text-decoration:none;font-size:12px;width:64px;text-align:center}
@@ -36,11 +36,11 @@ button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4
 .card li:first-child{border-top:0}
 .card a{color:inherit;text-decoration:none}
 .card .muted{color:#888;font-size:13px}
-.ad-300{position:relative;margin-top:28px;width:240px;height:200px;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:10px;overflow:hidden}
-.ad-300 iframe{display:block;width:300px;height:250px;border:0;transform:scale(.8);transform-origin:top left}
+.ad-300{position:relative;margin-top:24px;width:180px;height:150px;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:10px;overflow:hidden}
+.ad-300 iframe{display:block;width:300px;height:250px;border:0;transform:scale(.6);transform-origin:top left}
 .ad-label{position:absolute;top:0;left:0;z-index:2;background:rgba(120,130,145,.85);color:#fff;font-size:10px;line-height:1;padding:3px 6px;border-radius:0 0 6px 0;pointer-events:none}
-.ad-bottom{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:320px;height:50px;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:8px;box-shadow:0 4px 18px rgba(20,50,90,.18);overflow:hidden;transition:transform .2s ease,opacity .2s ease;z-index:10}
-.ad-bottom iframe{display:block;width:320px;height:50px;border:0}
+.ad-bottom{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:272px;height:43px;background:#f7f9fc;border:1px solid #dbe4ef;border-radius:8px;box-shadow:0 4px 18px rgba(20,50,90,.18);overflow:hidden;transition:transform .2s ease,opacity .2s ease;z-index:10}
+.ad-bottom iframe{display:block;width:320px;height:50px;border:0;transform:scale(.85);transform-origin:top left}
 body.typing .ad-bottom{transform:translate(-50%,140%);opacity:0;pointer-events:none}
 body.typing .ad-card,body.typing .ad-300{visibility:hidden}
 @media (prefers-color-scheme:dark){
@@ -54,7 +54,7 @@ input::placeholder{color:#8a94a6}
 <body>
 <main>
 <div class="logo">
-<img id="baccus-logo" src="baccus://logo" alt="Baccus" onload="this.style.opacity=1">
+<img id="baccus-logo" src="https://raw.githubusercontent.com/kyrokage-ame/Baccus/17c129fbeefd702ab23e184e9e8c04e2769b3e79/logo.svg" alt="Baccus">
 </div>
 <form id="search" action="baccus://search" method="get">
 <input id="q" name="q" type="search" placeholder="検索またはURLを入力" autocomplete="off" autocapitalize="none" enterkeyhint="search">
